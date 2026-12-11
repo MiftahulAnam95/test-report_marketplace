@@ -28,6 +28,11 @@ php artisan key:generate
 php artisan serve            # http://127.0.0.1:8000
 ```
 
+`composer.lock` memuat 83 paket produksi + 33 paket dev (versi terkunci, termasuk
+PhpSpreadsheet 5.12.0 dan `phpunit/phpunit` 11.5.58). Folder `vendor/` **tidak** disertakan
+di repositori (lihat `.gitignore`); `composer install` wajib dijalankan sekali sebelum
+aplikasi bisa boot, karena perintah itu yang membuat autoloader dan `vendor/bin/*`.
+
 Windows/XAMPP: pastikan `php -v` menampilkan PHP 8.2+ dan `composer` tersedia, aktifkan
 ekstensi di `php.ini` (lihat `php --ini`), jalankan perintah di atas dari folder proyek, lalu
 buka `http://127.0.0.1:8000`. Apache: arahkan DocumentRoot ke `public/` dan aktifkan
@@ -52,6 +57,11 @@ Semua pengaturan Upload Center ada di `config/upload_center.php` dan dapat ditim
 | `UPLOAD_CELL_LIMIT` | `500000` | Batas posisi cell workbook XLSX |
 | `UPLOAD_RESULT_PAGE_SIZE` | `250` | Row per halaman endpoint hasil |
 | `UPLOAD_LOG_TAIL_LINES` | `200` | Baris log yang ditampilkan |
+| `UPLOAD_XLSX_UNCOMPRESSED_LIMIT` | `134217728` | Batas ukuran XLSX setelah dibuka (anti zip-bomb) |
+
+Daftar ekstensi yang diterima (`xlsx`, `xls`, `csv`, `txt`, `pdf`, `docx`, `doc`, `zip`,
+`png`, `jpg`, `jpeg`, `webp`, `json`) dan ekstensi yang benar-benar di-parse (`xlsx`, `csv`)
+diatur langsung di `config/upload_center.php`; ekstensi lain disimpan dengan status `SKIPPED`.
 
 Aplikasi **tidak memakai database**. Sesi file diperlukan untuk token CSRF:
 `SESSION_DRIVER=file`, `SESSION_ENCRYPT=true`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`.
@@ -75,6 +85,7 @@ app/Services/
   ExcelStatus.php                 kesiapan PhpSpreadsheet dan ekstensi PHP
 app/Support/helpers.php           helper view (h, asset_version, format_*)
 resources/views/upload-center.blade.php
+public/.htaccess                  rewrite Apache + tolak berkas titik
 public/assets/{css/app.css,js/app.js,vendor/bootstrap/}
 storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
 storage/app/results/              detail hasil parsing
@@ -95,6 +106,53 @@ storage/logs/upload_log.txt       log operasional
 
 Pola lama tetap bekerja untuk kompatibilitas: `/?action=health`, `/?action=logs`,
 `/?action=download`, `/?action=results`, `/?action=reject` dan `POST /api.php`.
+
+## Deployment
+
+**Apache.** Set `DocumentRoot` ke folder `public/`. File `public/.htaccess` sudah berisi
+rewrite ke `index.php`, penolakan berkas titik (`.env`, `.git`) dan header `nosniff`:
+
+```apache
+<VirtualHost *:80>
+    ServerName upload.example.com
+    DocumentRoot /var/www/upload-center/public
+    <Directory /var/www/upload-center/public>
+        AllowOverride All
+        Require all granted
+    </Directory>
+    LimitRequestBody 117440512
+</VirtualHost>
+```
+
+**Nginx.** Root ke `public/`, teruskan PHP ke PHP-FPM:
+
+```nginx
+server {
+    listen 80;
+    server_name upload.example.com;
+    root /var/www/upload-center/public;
+    index index.php;
+    client_max_body_size 110m;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_read_timeout 600;
+    }
+
+    location ~ /\.(?!well-known).* { deny all; }
+}
+```
+
+Sebelum production set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` hasil
+`php artisan key:generate`, `SESSION_SECURE_COOKIE=true` (HTTPS), dan jalankan
+`php artisan optimize` (config + route cache). Folder `storage/`, `bootstrap/cache/`
+harus writable oleh user PHP-FPM/Apache.
 
 ## Alur upload & parsing
 
@@ -129,12 +187,31 @@ bukan audit trail immutable. Hasil parsing berisi data asli sehingga wajib dilin
 ## Pengujian
 
 ```sh
-php artisan test
+php artisan test          # atau: vendor/bin/phpunit
 ```
 
-Test mencakup validasi ID upload, dashboard, health, hasil parsing (dengan `ResultStore`),
-log, unduh log, dan payload reject. Uji end-to-end manual yang disarankan: upload CSV dengan
-row kosong/kolom kurang, upload XLSX > 7.000 row, retry file yang sama, dan file > 100 MB.
+Hasil yang sudah diverifikasi di lingkungan pengembangan:
+
+- `vendor/bin/phpunit` (PHPUnit 11.5.58, PHP 8.2/8.4) — **16 test, 39 assertion, OK**.
+  Mencakup dashboard + token CSRF, `/api/health`, action tak dikenal, pagination hasil
+  parsing (dengan `ResultStore`), validasi payload reject, log, dan unduh log.
+- Uji end-to-end lewat kernel HTTP (20 skenario) — dashboard, CSRF, upload CSV
+  (`PARTIAL` 1 sukses / 2 gagal dengan `EMPTY_ROW` + `COLUMN_MISMATCH`), halaman hasil,
+  retry tanpa duplikasi file, penolakan `.exe`, `.txt` → `SKIPPED`, log, unduh, reject,
+  POST tanpa token → 419, serta XLSX nyata yang ditulis dan dibaca ulang PhpSpreadsheet
+  (2 row `SUCCESS`) — semuanya lulus.
+
+Uji manual yang tetap disarankan di mesin Anda: upload XLSX > 7.000 row (progress
+NDJSON), retry file yang sama, dan file > 100 MB (harus ditolak rapi).
+
+## Catatan repositori
+
+- `storage/logs/upload_log.txt` **tidak** lagi dilacak git (isinya data operasional).
+  File dibuat otomatis saat upload pertama; `.gitignore` di folder itu hanya mengizinkan
+  `.gitignore`.
+- `vendor/` tidak dilacak git (`.gitignore`). Setelah clone, jalankan `composer install`
+  agar seluruh dependensi terpasang sesuai `composer.lock`. Jangan mengedit isi `vendor/`
+  secara manual.
 
 ## Lisensi & aset
 
