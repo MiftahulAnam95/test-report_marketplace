@@ -1,62 +1,142 @@
-# V5 — PhpSpreadsheet setup
+# Upload Center — Laravel 12
 
-**PHP 8.2+ dan Composer diperlukan untuk XLSX.** Paket ini memuat konfigurasi dan installer, bukan folder vendor; download dependency memerlukan koneksi internet saat instalasi. Tidak ada database atau Python.
+Fitur Upload Center dipindahkan ke **Laravel 12** mengikuti struktur dan konvensi
+proyek [`saimed-digital-link-hub`](https://github.com/MiftahulAnam95/saimed-digital-link-hub):
+`bootstrap/app.php` bergaya Laravel 12, `routes/web.php` dengan dispatch `?page=`/`?action=`,
+helper di `app/Support`, logika di `app/Services`, dan view Blade/`resources/views`.
 
-## Windows / XAMPP
-1. Pastikan PHP 8.2+ dan Composer terpasang (https://getcomposer.org/download/).
-2. Buka PHP configuration yang benar (`php --ini`); aktifkan ekstensi `gd`, `mbstring`, `zip` dan ekstensi XML jika belum aktif. Jangan gunakan --ignore-platform-reqs.
-3. Jalankan `install-windows.bat` dari root proyek. Jika berhasil, folder `vendor` dan `composer.lock` dibuat Composer.
-4. Jalankan `start-windows.bat` dan buka http://127.0.0.1:8000. Alternatif: gunakan server lama dengan document root `public/` dan restart setelah mengubah php.ini.
+Semua perilaku V5 dipertahankan: upload 100 MB, parsing XLSX/CSV per row, progress
+NDJSON real-time, tabel hasil lengkap (Berhasil/Gagal), log TXT dan halaman health
+PhpSpreadsheet — **tanpa database**.
 
-## macOS/Linux atau terminal manual
-Jalankan `composer install --no-dev --prefer-dist` dari root proyek, lalu `php check-excel.php`. Atau `sh install.sh`. Jika menggunakan Apache/PHP-FPM, pastikan versi dan ekstensi PHP web server juga cocok. Dashboard menampilkan status runtime web server.
+## Kebutuhan
 
-`composer.json` memakai PhpSpreadsheet ^5.12; Composer memilih versi kompatibel dan aman sesuai resolver. Setelah instalasi, simpan composer.lock dan gunakan composer install untuk deployment. Cek dengan `composer check-platform-reqs --no-dev` dan `composer audit`.
+- PHP **8.2+** dan Composer 2.
+- Ekstensi wajib Laravel: `openssl`, `mbstring`, `xml`, `tokenizer`, `ctype`, `fileinfo`, `dom`, `json`.
+- Untuk XLSX (PhpSpreadsheet): `zip`, `gd`, `simplexml`, `xmlreader`, `xmlwriter`, `iconv`, `zlib`.
+  `composer check-platform-reqs --no-dev` membantu memverifikasi.
+- `storage/` dan `bootstrap/cache/` harus dapat ditulis proses PHP.
+- Document root web server **wajib** `public/`, bukan root proyek (`.env`, `storage/` dan
+  `vendor/` tidak boleh dapat diakses dari web).
 
-Tidak bisa mengunduh dependency di lingkungan pembuatan paket ini. XLSX belum diuji end-to-end. Semua fitur tabel, progress, TXT log, dan CSV dari V4 tetap dipertahankan. Catatan V3/V4 di bawah bersifat historis; gunakan instruksi V5 untuk instalasi.
-
----
-
-# Smooth File Upload Center
-HTML + CSS + JavaScript (XMLHttpRequest) + Bootstrap 5.3.3 + PHP 8.1+; tanpa database. File disimpan, kemudian data XLSX/CSV dibaca dan divalidasi tanpa database.
-
-## Menjalankan di Windows/macOS/Linux
-1. Ekstrak ZIP. Pastikan PHP 8.1+ tersedia (`php -v`). Jika menggunakan XAMPP di Windows, jalankan dengan `C:\xampp\php\php.exe` sebagai pengganti `php`.
-2. Buka terminal pada folder `smooth-upload-php` (folder yang berisi `public` dan `storage`).
-3. Jalankan:
+## Instalasi
 
 ```sh
-php -d upload_max_filesize=100M -d post_max_size=110M -d max_execution_time=600 -S 127.0.0.1:8000 -t public
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan serve            # http://127.0.0.1:8000
 ```
 
-4. Buka http://127.0.0.1:8000 di browser. Jangan membuka index.html langsung dari file explorer.
-5. Pilih file lalu klik Mulai upload. Log otomatis diperbarui setiap 5 detik dan setelah tiap upload. Download .txt untuk log penuh.
+Windows/XAMPP: pastikan `php -v` menampilkan PHP 8.2+ dan `composer` tersedia, aktifkan
+ekstensi di `php.ini` (lihat `php --ini`), jalankan perintah di atas dari folder proyek, lalu
+buka `http://127.0.0.1:8000`. Apache: arahkan DocumentRoot ke `public/` dan aktifkan
+`.htaccess`/`mod_rewrite` (`public/.htaccess` sudah disertakan).
+
+Batas upload PHP (`php.ini`/`php -d`) perlu disesuaikan agar sama dengan batas aplikasi:
+
+```sh
+php -d upload_max_filesize=100M -d post_max_size=110M -d max_execution_time=600 -d memory_limit=512M artisan serve
+```
+
+## Konfigurasi
+
+Semua pengaturan Upload Center ada di `config/upload_center.php` dan dapat ditimpa `.env`:
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `UPLOAD_MAX_BYTES` | `104857600` | Batas 100 MB per file |
+| `UPLOAD_MAX_REQUEST_KB` | `112640` | Batas request (post_max_size) |
+| `UPLOAD_ROW_LIMIT` | `250000` | Baris maksimum per sheet/CSV |
+| `UPLOAD_COLUMN_LIMIT` | `1024` | Kolom maksimum |
+| `UPLOAD_CELL_LIMIT` | `500000` | Batas posisi cell workbook XLSX |
+| `UPLOAD_RESULT_PAGE_SIZE` | `250` | Row per halaman endpoint hasil |
+| `UPLOAD_LOG_TAIL_LINES` | `200` | Baris log yang ditampilkan |
+
+Aplikasi **tidak memakai database**. Sesi file diperlukan untuk token CSRF:
+`SESSION_DRIVER=file`, `SESSION_ENCRYPT=true`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`.
+
+Setelah mengubah konfigurasi jalankan `php artisan config:clear`.
 
 ## Struktur
-- public/index.html: dashboard Bootstrap
-- public/style.css: styling
-- public/app.js: antrean, progress transfer, retry dan log viewer
-- public/api.php: backend upload, validasi dan log
-- storage/uploads/: file tersimpan dengan ID acak dan ekstensi asli; nama asli dicatat pada log. File .lock kecil digunakan untuk mengunci retry.
-- storage/logs/upload_log.txt: log dibuat otomatis saat aktivitas pertama.
 
-Antrean mengirim satu file setiap kali sehingga tidak membanjiri server. Progress adalah transfer HTTP, bukan pemrosesan isi file; status Berhasil hanya diberikan sesudah server mengonfirmasi penyimpanan dan pencatatan log. Retry dalam sesi yang sama menggunakan ID stabil untuk mencegah salinan ganda ketika respons terputus. Antrean UI hilang ketika halaman direfresh, namun file dan log server tetap ada. File yang gagal validasi di browser dicatat sebagai CLIENT_REJECTED jika server dapat dihubungi. Gangguan jaringan sebelum request sampai ke server tidak dapat dijamin tercatat di log server. Batas 100 MiB (ditampilkan 100 MB) per file. Ekstensi diizinkan di app.js, index.html dan api.php; sinkronkan jika diubah. File kosong diizinkan.
+```
+bootstrap/app.php                 bootstrap Laravel 12 + middleware keamanan
+routes/web.php                    halaman, endpoint ?action= dan /api/*
+app/Http/Controllers/
+  UploadCenterController.php      dashboard, health, logs, download, results, reject
+  UploadController.php            upload + parsing dengan streaming NDJSON
+app/Services/
+  UploadService.php               validasi, penyimpanan idempoten, retry tanpa duplikat
+  ParseService.php                orkestrasi parsing, status SUCCESS/PARTIAL/FAILED/EMPTY/SKIPPED
+  RowParser.php                   validasi header/row CSV & XLSX
+  ResultStore.php                 results/<id>/<attempt>/{success,failed}.jsonl + summary.json
+  UploadLog.php                   log TXT (200 baris terakhir di UI, unduh lengkap)
+  ExcelStatus.php                 kesiapan PhpSpreadsheet dan ekstensi PHP
+app/Support/helpers.php           helper view (h, asset_version, format_*)
+resources/views/upload-center.blade.php
+public/assets/{css/app.css,js/app.js,vendor/bootstrap/}
+storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
+storage/app/results/              detail hasil parsing
+storage/logs/upload_log.txt       log operasional
+```
 
-## Sebelum production
-Server bawaan PHP hanya untuk pengembangan lokal. Jangan mengekspos API tanpa autentikasi dan otorisasi (termasuk log/download), CSRF protection, HTTPS, rate limit/quota, validasi tipe/konten dan malware scanning sesuai kebutuhan, permission storage, monitoring disk, retensi/rotasi log, dan konfigurasi web server yang tepat. Validasi saat ini hanya ekstensi/ukuran/status upload, bukan jaminan file aman. Document root wajib public/, bukan folder proyek. Bootstrap CSS diambil dari CDN; koneksi internet diperlukan untuk tampilan Bootstrap, atau host CSS secara lokal. Log merupakan catatan operasional, bukan audit trail immutable. Penggunaan banyak pengguna memerlukan pemisahan akses dan identitas pengguna.
+### Endpoint
 
-## V3 — PHP-only parsing
-- PHP 8.1+; untuk XLSX install Composer dan jalankan `composer require phpoffice/phpspreadsheet` dari root proyek. Composer memilih versi yang kompatibel dengan PHP dan ekstensi yang aktif. Gunakan PHP yang masih didukung dan perbarui dependency secara berkala. Vendor tidak disertakan. CSV tidak membutuhkan Composer.
-- Jalankan server seperti di atas, dengan tambahan `-d memory_limit=512M` sebelum `-S`. Batas 500.000 posisi cell workbook dan 128 MiB ZIP terdekompresi untuk XLSX; batas 250.000 row data per sheet dan 1.024 kolom. Ini batas awal, bukan jaminan terhadap memory exhaustion atau timeout. Untuk file lebar/besar, gunakan streaming atau worker terpisah.
-- Baris pertama adalah header. CSV menggunakan UTF-8, BOM opsional; delimiter koma, titik koma atau tab dipilih dari jumlah kolom pada record pertama. Nomor row CSV adalah record logis. `fgetcsv` toleran terhadap sebagian sintaks quoting rusak; validasi tidak menjamin seluruh CSV sesuai RFC. XLSX membaca semua worksheet termasuk hidden, tanpa evaluasi rumus. Row kosong antara header dan data terakhir dicatat gagal, tetapi trailing blank di luar data tidak dihitung.
-- Validasi struktural: header tidak kosong/duplikat, row kosong, jumlah kolom, error cell Excel/UTF-8 CSV. Cell Excel kosong sebagian boleh. Business rule dan mandatory field belum ditentukan. XLS lama dan format lain hanya disimpan (SKIPPED).
-- Setiap row masuk log TXT dengan ID upload, attempt, sheet, row, status dan alasan. Isi data tidak dicatat. Ringkasan JSON disimpan di storage/uploads; retry ID sama tidak mengulang parsing yang selesai. Parsing tidak tuntas diberi COMPLETE=NO dan dapat diulang dengan attempt baru.
-- Progress bar adalah transfer HTTP; dashboard menampilkan jumlah row setelah parsing selesai. Log viewer menampilkan 200 baris terakhir; download TXT berisi semuanya. PHP built-in server single-worker bisa menunda refresh log selama parsing. Untuk production gunakan worker/background queue yang sesuai dengan arsitektur server, serta pengamanan yang disebutkan sebelumnya.
-- Uji lokal: CSV 7.500 row via HTTP; XLSX membutuhkan Composer dan ekstensi PHP yang belum tersedia di lingkungan pengujian ini. Jangan anggap XLSX sudah diuji end-to-end.
+| Metode | URL | Fungsi |
+| --- | --- | --- |
+| GET | `/` | Dashboard Upload Center |
+| GET | `/api/health` | Status PhpSpreadsheet/ekstensi |
+| GET | `/api/logs` | 200 baris log terakhir |
+| GET | `/api/download` | Unduh log lengkap (txt) |
+| GET | `/api/results?id=&attempt=&kind=&page=` | Detail hasil parsing (pagination 250) |
+| POST | `/api/reject` | Catat file yang ditolak browser |
+| POST | `/api/upload` | Upload + parsing, respons NDJSON |
 
-## V4 — Semua data hasil parsing dan live progress
-- Dashboard menampilkan tab Berhasil (default) dan Gagal. Semua record hasil parsing dalam sesi halaman ini tersedia, lengkap dengan nama file, worksheet, row, status, kolom asli, dan alasan gagal. Filter file default Semua file. Data dari worksheet/format header berbeda dikelompokkan dalam tabel masing-masing. Tidak ada pagination manual: aplikasi mengambil 250 row per request dan menambahkan semuanya bertahap ke tabel scrollable. Untuk ribuan kolom/row yang sangat besar, DOM dapat berat; gunakan virtual scrolling jika dibutuhkan. Refresh halaman menghapus daftar sesi UI, bukan file/log/JSONL pada server; belum ada riwayat upload lintas sesi.
-- Detail disimpan di storage/results/<upload-id>/<attempt-id>/success.jsonl dan failed.jsonl, summary.json. Tidak ada database. Semua nilai sel mentah yang dibaca parser ditampilkan sebagai teks, bukan HTML; formula XLSX tidak dihitung ulang. Hasil berisi data asli sehingga wajib dilindungi dengan autentikasi dan otorisasi sebelum production.
-- Transfer menggunakan XHR upload progress. PHP mengirim event NDJSON setelah file tersimpan, saat menghitung row, setiap 50 row diproses, dan saat selesai. CSS mengatur transisi progress bar; saat total belum diketahui, bar pembacaan bersifat indeterminate. Progress parsing berlaku untuk file aktif; counter row di bagian atas mencakup antrean. Tabel dimuat setelah hasil file tersedia. Server/proxy dapat membuffer NDJSON, sehingga konfigurasi buffering/compression perlu disesuaikan untuk progress real-time. Tidak ada background queue atau checkpoint.
-- Jalankan `composer require phpoffice/phpspreadsheet` dari root proyek untuk dukungan XLSX (vendor tidak disertakan). CSV langsung bisa diproses. Batas validasi V3 tetap berlaku. XLS bukan XLSX dan masih hanya disimpan.
-- Pengujian V4: syntax PHP dan JS valid, upload CSV 7.500 row melalui HTTP berhasil, 153 event progress dikirim (termasuk pembacaan, total dan final), API mengembalikan 7.497 row sukses dan 3 gagal tanpa row duplikat. Browser lokal tidak dapat dibuka karena pembatasan lingkungan pengujian; XLSX end-to-end dan load test production belum dilakukan.
+Pola lama tetap bekerja untuk kompatibilitas: `/?action=health`, `/?action=logs`,
+`/?action=download`, `/?action=results`, `/?action=reject` dan `POST /api.php`.
+
+## Alur upload & parsing
+
+1. File divalidasi di browser (ekstensi + 100 MB) lalu dikirim satu per satu.
+2. Server menyimpan file dengan ID acak dan mengirim event `stored`.
+3. Parsing berjalan sinkron; setiap 50 row dikirim event `progress`, dan `done`
+   berisi ringkasan (`status`, `total`, `success`, `failed`, `attempt`).
+4. Detail setiap row ditulis ke `success.jsonl` / `failed.jsonl`; ringkasan ke `summary.json`.
+5. Retry memakai ID yang sama: file yang sudah ada dibandingkan ukuran + SHA-256 sehingga
+   tidak terjadi salinan ganda, dan hasil parsing yang selesai dipakai ulang.
+
+Validasi bersifat struktural: header tidak kosong/duplikat, row kosong, jumlah kolom tidak
+cocok (`COLUMN_MISMATCH`), dan cell error Excel. Business rule/mandatory field belum
+ditentukan. Isi sel selalu ditampilkan sebagai teks (bukan HTML), formula tidak dievaluasi.
+Tidak ada background queue atau checkpoint.
+
+## Keamanan
+
+- CSRF Laravel aktif untuk semua POST; endpoint hanya menerima data upload.
+- Header `X-Frame-Options`, `Content-Security-Policy`, `X-Content-Type-Options`,
+  `Referrer-Policy` dan `Permissions-Policy` dipasang middleware `SecurityHeaders`.
+- ID upload divalidasi (`^[a-f0-9]{32}$`), nama file di-`basename`, ekstensi diizinkan dibatasi.
+- Nama file di log di-encode JSON agar tidak merusak format baris.
+- Rate limit `throttle:60,1` pada endpoint upload.
+
+**Sebelum production:** tambahkan autentikasi/otorisasi (termasuk untuk log dan hasil
+parsing), HTTPS (`SESSION_SECURE_COOKIE=true`), `APP_DEBUG=false`, pemantauan disk,
+retensi/rotasi log, malware scanning, dan worker/queue jika file sangat besar. Validasi saat
+ini hanya ekstensi/ukuran/struktur, bukan jaminan file aman. Log adalah catatan operasional,
+bukan audit trail immutable. Hasil parsing berisi data asli sehingga wajib dilindungi.
+
+## Pengujian
+
+```sh
+php artisan test
+```
+
+Test mencakup validasi ID upload, dashboard, health, hasil parsing (dengan `ResultStore`),
+log, unduh log, dan payload reject. Uji end-to-end manual yang disarankan: upload CSV dengan
+row kosong/kolom kurang, upload XLSX > 7.000 row, retry file yang sama, dan file > 100 MB.
+
+## Lisensi & aset
+
+Bootstrap 5.3.3 disajikan lokal dari `public/assets/vendor/bootstrap/` (MIT, lisensi
+disertakan). PhpSpreadsheet dipasang lewat Composer (MIT).
