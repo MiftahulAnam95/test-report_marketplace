@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Services\ExcelStatus;
+use App\Services\ResultStore;
+use App\Services\UploadLog;
+use App\Services\UploadService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+
+/**
+ * Dashboard Upload Center dan endpoint JSON-nya.
+ *
+ * Endpoint mengikuti struktur lama agar app.js tetap kompatibel:
+ *   GET  /?action=health     status PhpSpreadsheet
+ *   GET  /?action=logs      200 baris log terakhir
+ *   GET  /?action=download  unduh log lengkap
+ *   GET  /?action=results    detail hasil parsing (pagination)
+ *   POST /?action=reject    catat file yang ditolak browser
+ *   POST /api/upload        simpan file + parsing (NDJSON streaming)
+ */
+final class UploadCenterController extends Controller
+{
+    public function __construct(
+        private readonly UploadLog $log,
+        private readonly ResultStore $results,
+        private readonly ExcelStatus $excel,
+        private readonly UploadService $uploads,
+    ) {}
+
+    public function index(): Response
+    {
+        return response()
+            ->view('upload-center', [
+                'extensions' => (array) uc_config('extensions', []),
+                'maxBytes' => (int) uc_config('max_file_bytes'),
+                'maxRequestKb' => (int) uc_config('max_request_kilobytes'),
+            ])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Router kecil untuk ?action=... pada halaman utama. */
+    public function action(Request $request, string $action): Response|JsonResponse|StreamedResponse
+    {
+        return match ($action) {
+            'health' => $this->health($request),
+            'logs' => $this->logs($request),
+            'download' => $this->download($request),
+            'results' => $this->results($request),
+            'reject' => $this->reject($request),
+            default => $this->json(['ok' => false, 'message' => 'Endpoint tidak ditemukan.'], 404),
+        };
+    }
+
+    public function health(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        return $this->json(['ok' => true, 'excel' => $this->excel->check()]);
+    }
+
+    public function logs(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        try {
+            return $this->json([
+                'ok' => true,
+                'log' => $this->log->tail((int) uc_config('log_tail_lines', 200)),
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Gagal membaca log.'], 500);
+        }
+    }
+
+    public function download(Request $request): Response|StreamedResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        try {
+            $handle = $this->log->openForDownload();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Log tidak dapat dibaca.'], 500);
+        }
+
+        if ($handle === null) {
+            return response('Belum ada aktivitas upload.', 200, [
+                'Content-Type' => 'text/plain; charset=utf-8',
+                'Content-Disposition' => 'attachment; filename="upload_log.txt"',
+                'Cache-Control' => 'no-store',
+            ]);
+        }
+
+        return response()->streamDownload(static function () use ($handle): void {
+            fpassthru($handle);
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }, 'upload_log.txt', [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function results(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        $id = $request->query('id');
+        $attempt = $request->query('attempt');
+        $kind = $request->query('kind');
+
+        if (! is_string($id) || ! UploadService::validId($id)
+            || ! is_string($attempt) || preg_match('/^[a-f0-9]{16}$/D', $attempt) !== 1
+            || ! in_array($kind, ['success', 'failed'], true)) {
+            return $this->json(['ok' => false, 'message' => 'Parameter hasil tidak valid.'], 400);
+        }
+
+        try {
+            $page = max(1, (int) $request->query('page', 1));
+            $data = $this->results->readRows($id, $attempt, $kind, $page, (int) uc_config('result_page_size', 250));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Hasil belum tersedia.'], 404);
+        }
+
+        return $this->json(['ok' => true, ...$data]);
+    }
+
+    public function reject(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('POST')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        $data = json_decode((string) $request->getContent(), true);
+        if (! is_array($data)
+            || ! is_string($data['id'] ?? null) || ! UploadService::validId($data['id'])
+            || ! is_string($data['name'] ?? null)
+            || ! is_int($data['size'] ?? null) || $data['size'] < 0
+            || ! is_string($data['reason'] ?? null)) {
+            return $this->json(['ok' => false, 'message' => 'Data penolakan tidak valid.'], 400);
+        }
+
+        if (! $this->log->append('WARN', 'CLIENT_REJECTED', $data['id'], $data['name'], $data['size'], $data['reason'])) {
+            return $this->json(['ok' => false, 'message' => 'Gagal menulis log.'], 500);
+        }
+
+        return $this->json(['ok' => true]);
+    }
+
+    private function json(array $payload, int $status = 200): JsonResponse
+    {
+        return response()->json($payload, $status, [
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+}
