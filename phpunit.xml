@@ -28,5 +28,6 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="UPLOAD_MAX_BYTES" value="104857600"/>
+        <env name="APP_RUNNING_IN_CONSOLE" value="true"/>
     </php>
 </phpunit>

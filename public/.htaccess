@@ -1,0 +1,48 @@
+# Apache: arahkan DocumentRoot ke folder public/ (bukan root proyek).
+# File ini dipakai bila mod_rewrite tersedia; tanpa mod_rewrite, gunakan
+# konfigurasi Nginx di README atau jalankan `php artisan serve`.
+
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Teruskan header Authorization (dipakai bila nanti ditambah autentikasi).
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Pertahankan slash di akhir URL.
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Kirim semua request ke front controller Laravel.
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Tolak akses berkas tersembunyi (.env, .git, .htaccess) bila masih ada.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Header keamanan minimal; middleware SecurityHeaders menambahkan sisanya.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Kompresi teks (aset statis).
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# Cache aset ber-hash (app.js?v= diperbarui lewat asset_version()).
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+</IfModule>
