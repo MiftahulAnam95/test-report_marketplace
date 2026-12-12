@@ -33,16 +33,61 @@ PhpSpreadsheet 5.12.0 dan `phpunit/phpunit` 11.5.58). Folder `vendor/` **tidak**
 di repositori (lihat `.gitignore`); `composer install` wajib dijalankan sekali sebelum
 aplikasi bisa boot, karena perintah itu yang membuat autoloader dan `vendor/bin/*`.
 
-Windows/XAMPP: pastikan `php -v` menampilkan PHP 8.2+ dan `composer` tersedia, aktifkan
-ekstensi di `php.ini` (lihat `php --ini`), jalankan perintah di atas dari folder proyek, lalu
-buka `http://127.0.0.1:8000`. Apache: arahkan DocumentRoot ke `public/` dan aktifkan
-`.htaccess`/`mod_rewrite` (`public/.htaccess` sudah disertakan).
+### Windows / XAMPP
+
+Cara tercepat: buka Command Prompt di folder proyek, lalu
+
+```bat
+setup.bat
+php artisan serve
+```
+
+`setup.bat` memeriksa PHP 8.2+ dan Composer, menjalankan `composer install`, menyalin
+`.env.example` → `.env`, serta membuat `APP_KEY`. Padanan manualnya:
+
+```bat
+composer install
+copy .env.example .env
+php artisan key:generate
+php artisan serve
+```
+
+Kesalahan umum:
+
+| Pesan | Penyebab & solusi |
+| --- | --- |
+| `require(...\vendor/autoload.php): Failed to open stream` | `vendor/` belum dibuat. Jalankan **`composer install`** di folder proyek (folder `vendor/` memang tidak disertakan di repo). |
+| `'composer' is not recognized` | Composer tidak ikut XAMPP. Unduh Composer-Setup.exe dari getcomposer.org, lalu buka ulang Command Prompt. |
+| `'php' is not recognized` | Tambahkan `C:\xampp\php` ke PATH, atau jalankan `C:\xampp\php\php.exe artisan serve`. |
+| `Class "ZipArchive" not found` (saat baca XLSX) | Aktifkan `extension=zip` (juga `fileinfo`, `gd`, `mbstring`, `openssl`) di `C:\xampp\php\php.ini`, lalu restart. Cek dengan `php -m`. |
+| `No application encryption key` | `.env` belum ada / `APP_KEY` kosong: `copy .env.example .env` lalu `php artisan key:generate`. |
+| Halaman tampil tanpa CSS/JS | Buka lewat `http://127.0.0.1:8000`, bukan `file://` atau `C:\xampp\htdocs\...` langsung. |
+| `php -v` menampilkan PHP < 8.2 | XAMPP lama. Perbarui XAMPP (PHP 8.2+) karena Laravel 12 membutuhkannya. |
+| `package:discover` gagal setelah `composer install` | Jalankan `composer install --no-scripts` lalu `php artisan package:discover`. |
+
+Jangan menaruh proyek di `C:\xampp\htdocs` lalu membuka `http://localhost/test-report_marketplace/public`
+sambil mengandalkan `.htaccess` bila `mod_rewrite` belum aktif; jalur paling aman untuk
+pengembangan adalah `php artisan serve`. Untuk Apache produksi, arahkan DocumentRoot ke
+`public/` dan aktifkan `.htaccess`/`mod_rewrite` (file `public/.htaccess` sudah disertakan).
 
 Batas upload PHP (`php.ini`/`php -d`) perlu disesuaikan agar sama dengan batas aplikasi:
 
 ```sh
 php -d upload_max_filesize=100M -d post_max_size=110M -d max_execution_time=600 -d memory_limit=512M artisan serve
 ```
+
+Di XAMPP ubah langsung `C:\xampp\php\php.ini` (bukan hanya `-d` di command line) agar
+`post_max_size` juga berlaku saat diakses lewat Apache:
+
+```ini
+upload_max_filesize = 100M
+post_max_size = 110M
+max_execution_time = 600
+max_input_time = 600
+memory_limit = 512M
+```
+
+Setelah mengubah `php.ini`, restart Apache/`php artisan serve`.
 
 ## Konfigurasi
 
@@ -203,6 +248,14 @@ Hasil yang sudah diverifikasi di lingkungan pengembangan:
 
 Uji manual yang tetap disarankan di mesin Anda: upload XLSX > 7.000 row (progress
 NDJSON), retry file yang sama, dan file > 100 MB (harus ditolak rapi).
+
+## Skrip bantu
+
+| Perintah | Fungsi |
+| --- | --- |
+| `composer setup` | Salin `.env` bila belum ada, buat `APP_KEY`, bersihkan cache config. |
+| `composer test` | Bersihkan cache lalu jalankan `php artisan test`. |
+| `setup.bat` (Windows) | Pemeriksaan PHP/Composer + `composer install` + `.env` + `APP_KEY`. |
 
 ## Catatan repositori
 
