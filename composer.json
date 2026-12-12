@@ -71,6 +71,7 @@
             "@php artisan key:generate --ansi"
         ],
         "setup": [
+            "@php tools/check-env.php",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate --ansi",
             "@php artisan config:clear --ansi"
@@ -81,6 +82,9 @@
         ],
         "check-platform": [
             "composer check-platform-reqs --no-dev"
+        ],
+        "check-env": [
+            "@php tools/check-env.php"
         ]
     }
 }

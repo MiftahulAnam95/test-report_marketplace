@@ -8,7 +8,6 @@
 /storage/app/uploads/*
 !.gitkeep
 /storage/app/results/*
-!.gitkeep
 /storage/logs/*
 !.gitignore
 /storage/framework/cache/data/*
@@ -36,3 +35,7 @@ _ide_helper.php
 Thumbs.db
 .DS_Store
 *.log
+tools/composer.phar
+tools/composer.phar.sig
+composer.phar
+composer-setup.php
