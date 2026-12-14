@@ -186,14 +186,15 @@ if ($composer === null) {
     exit(1);
 }
 
+$php = escapeshellarg(PHP_BINARY);
+
 say();
 say('[3/4] composer install');
-if (run($composer.' install --no-interaction') !== 0) {
+say('  Memakai --no-scripts agar tidak menggantung pada hook package:discover.');
+if (run($composer.' install --no-interaction --no-scripts') !== 0) {
     say('  GAGAL: composer install tidak selesai.');
     say('  Bila pesan menyebut ekstensi (ext-zip, ext-gd, dst), aktifkan di php.ini.');
-    say('  Bila gagal pada package:discover, coba:');
-    say('    '.$composer.' install --no-scripts');
-    say('    '.escapeshellarg(PHP_BINARY).' artisan package:discover');
+    say('  Coba manual: '.$composer.' install --no-interaction --no-scripts');
 
     exit(1);
 }
@@ -204,6 +205,18 @@ if (! is_file($root.'/vendor/autoload.php')) {
     exit(1);
 }
 say('  vendor/autoload.php tersedia.');
+
+// package:discover hanya mengisi cache manifest paket. Laravel membangunnya
+// ulang saat runtime bila file cache tidak ada, jadi kegagalan di sini tidak
+// menghalangi aplikasi berjalan.
+say('  Menjalankan artisan package:discover (opsional) ...');
+$discoverStatus = run($php.' artisan package:discover --ansi');
+if ($discoverStatus !== 0) {
+    say('  Catatan: package:discover tidak selesai (kode '.$discoverStatus.').');
+    say('  Tidak fatal — Laravel akan membuat manifest paket saat pertama dijalankan.');
+    @unlink($root.'/bootstrap/cache/packages.php');
+    @unlink($root.'/bootstrap/cache/services.php');
+}
 
 say();
 say('[4/4] .env dan APP_KEY');
@@ -219,7 +232,6 @@ if (! is_file($root.'/.env')) {
     say('  .env sudah ada, dibiarkan.');
 }
 
-$php = escapeshellarg(PHP_BINARY);
 if (run($php.' artisan key:generate --ansi') !== 0) {
     say('  GAGAL membuat APP_KEY. Coba manual: '.$php.' artisan key:generate --show');
 
@@ -231,8 +243,15 @@ say();
 say('Selesai. Jalankan:  '.$php.' artisan serve');
 say('lalu buka http://127.0.0.1:8000');
 say();
-say('Untuk upload 100 MB, sesuaikan php.ini lalu restart web server:');
+say('Untuk mengizinkan upload 100 MB, sesuaikan php.ini lalu restart web server:');
 say('  upload_max_filesize = 100M');
 say('  post_max_size = 110M');
 say('  max_execution_time = 600');
 say('  memory_limit = 512M');
+
+$iniPath = php_ini_loaded_file();
+if (is_string($iniPath) && $iniPath !== '') {
+    say('  File php.ini yang dipakai: '.$iniPath);
+}
+say();
+say('Cek cepat kapan saja:  '.$php.' tools/check-env.php');

@@ -58,9 +58,19 @@ if (run($php.' '.escapeshellarg($root.'/tools/bootstrap-app.php')) !== 0) {
 }
 say();
 
-$port = $argv[1] ?? '8000';
-if (! ctype_digit((string) $port)) {
-    say('Port tidak valid: '.$port);
+$port = (string) ($argv[1] ?? '8000');
+if (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
+    say('Port tidak valid: '.$port.' (pakai angka 1-65535, mis. 8080)');
+    exit(1);
+}
+
+// Beri tahu lebih awal bila port sudah dipakai, agar tidak bingung melihat
+// "Address already in use" dari server.
+$probe = @fsockopen('127.0.0.1', (int) $port, $errorCode, $errorMessage, 0.5);
+if (is_resource($probe)) {
+    fclose($probe);
+    say('Port '.$port.' sudah dipakai proses lain.');
+    say('Coba:  php serve.php '.((int) $port + 1));
     exit(1);
 }
 
