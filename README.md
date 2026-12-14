@@ -28,6 +28,10 @@ php artisan key:generate
 php artisan serve            # http://127.0.0.1:8000
 ```
 
+Pada clone baru, **`php artisan serve` saja tidak cukup**: `APP_KEY` belum ada sehingga
+muncul `No application encryption key has been specified`. Gunakan `php serve.php`
+(membuat `.env` + `APP_KEY` otomatis) atau jalankan `php artisan key:generate` lebih dulu.
+
 `composer.lock` memuat 83 paket produksi + 33 paket dev (versi terkunci, termasuk
 PhpSpreadsheet 5.12.0 dan `phpunit/phpunit` 11.5.58). Folder `vendor/` **tidak** disertakan
 di repositori (lihat `.gitignore`); `composer install` wajib dijalankan sekali sebelum
@@ -35,7 +39,23 @@ aplikasi bisa boot, karena perintah itu yang membuat autoloader dan `vendor/bin/
 
 ### Windows / XAMPP
 
-Cara tercepat: buka Command Prompt di folder proyek, lalu
+Cara tercepat — satu perintah, semua disiapkan otomatis:
+
+```bat
+serve.bat
+```
+
+`serve.bat` → `serve.php` akan: cek PHP 8.2+, jalankan `tools/setup.php` bila `vendor/`
+belum ada, membuat `.env` + `APP_KEY` bila belum ada, lalu menyalakan server di
+`http://127.0.0.1:8000`. Port lain: `serve.bat 8080`.
+
+**Jangan** menjalankan `php artisan serve` langsung pada clone baru: `artisan serve` tidak
+membuat `APP_KEY`, sehingga halaman akan gagal dengan
+`No application encryption key has been specified`. Kalau tetap ingin memakai `artisan`
+langsung, jalankan dulu `php tools\bootstrap-app.php` (atau
+`copy .env.example .env` + `php artisan key:generate`).
+
+Pilihan lain:
 
 ```bat
 setup.bat
@@ -74,7 +94,7 @@ Kesalahan umum:
 | `'composer' is not recognized` | Tidak masalah: `tools/setup.php` mengunduh Composer sendiri. Bila unduhan diblokir jaringan, simpan `composer.phar` ke `tools/composer.phar`. |
 | `'php' is not recognized` | Tambahkan `C:\xampp\php` ke PATH, atau pakai `C:\xampp\php\php.exe tools\setup.php`. |
 | `Class "ZipArchive" not found` (saat baca XLSX) | Aktifkan `extension=zip` (juga `fileinfo`, `gd`, `mbstring`, `openssl`) di `C:\xampp\php\php.ini`, lalu restart. Cek `php -m` atau `php tools\check-env.php`. |
-| `No application encryption key` | `.env` belum ada / `APP_KEY` kosong: jalankan `php tools\setup.php` atau `php artisan key:generate`. |
+| `No application encryption key has been specified` | `.env` belum ada atau `APP_KEY` kosong. Jalankan **`php tools\bootstrap-app.php`** (otomatis membuat `.env` + `APP_KEY`), lalu ulangi. Ini yang terjadi bila `php artisan serve` dijalankan pada clone baru tanpa `key:generate`. |
 | Halaman tampil tanpa CSS/JS | Buka lewat `http://127.0.0.1:8000`, bukan `file://` atau path `htdocs` langsung. |
 | `php -v` menampilkan PHP < 8.2 | XAMPP lama. Perbarui XAMPP karena Laravel 12 membutuhkan PHP 8.2+. |
 | `package:discover` gagal setelah install | `composer install --no-scripts` lalu `php artisan package:discover`. |
@@ -268,7 +288,9 @@ NDJSON), retry file yang sama, dan file > 100 MB (harus ditolak rapi).
 | --- | --- |
 | `composer setup` | Salin `.env` bila belum ada, buat `APP_KEY`, bersihkan cache config. |
 | `composer test` | Bersihkan cache lalu jalankan `php artisan test`. |
-| `php tools/setup.php` | Diagnosa + Composer (unduh otomatis bila perlu) + `composer install` + `.env` + `APP_KEY`. |
+| `serve.bat` / `php serve.php` | Persiapan lengkap + jalankan server (`serve.bat 8080` untuk port lain). |
+| `php tools/bootstrap-app.php` | Buat `.env` + `APP_KEY` + folder `storage/` tanpa Composer. |
+| `php tools/setup.php` | Diagnosa + Composer (unduh otomatis bila perlu) + `composer install`. |
 | `php tools/check-env.php` | Diagnosa saja: versi PHP, ekstensi, izin folder, batas upload. |
 | `setup.bat` (Windows) | Pembungkus tipis untuk `php tools/setup.php`. |
 

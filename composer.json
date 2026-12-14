@@ -85,6 +85,12 @@
         ],
         "check-env": [
             "@php tools/check-env.php"
+        ],
+        "serve": [
+            "@php serve.php"
+        ],
+        "bootstrap": [
+            "@php tools/bootstrap-app.php"
         ]
     }
 }
