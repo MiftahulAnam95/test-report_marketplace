@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Setup Upload Center di Windows / Linux / macOS.
+ *
+ *   php tools/setup.php
+ *
+ * Langkah:
+ *   1. diagnosa lingkungan (PHP, ekstensi, folder tulis)
+ *   2. cari Composer (PATH, lalu composer.phar lokal); unduh bila belum ada
+ *   3. composer install  → vendor/autoload.php
+ *   4. salin .env bila belum ada, buat APP_KEY, bersihkan cache config
+ *
+ * Tidak membutuhkan `composer` di PATH dan tidak memakai fungsi batch, jadi
+ * aman dipanggil dari Command Prompt, PowerShell, Git Bash, maupun setup.bat.
+ */
+
+$root = dirname(__DIR__);
+chdir($root);
+
+const COMPOSER_PHAR_URLS = [
+    'https://github.com/composer/composer/releases/download/2.8.10/composer.phar',
+    'https://github.com/composer/composer/releases/download/2.8.12/composer.phar',
+];
+
+function say(string $message = ''): void
+{
+    echo $message.PHP_EOL;
+}
+
+function isWindows(): bool
+{
+    return DIRECTORY_SEPARATOR === '\\';
+}
+
+/**
+ * Jalankan perintah dan teruskan keluarannya ke layar.
+ */
+function run(string $command): int
+{
+    say('  $ '.$command);
+    passthru($command.' 2>&1', $status);
+
+    return (int) $status;
+}
+
+/**
+ * Apakah perintah tersedia (tanpa menjalankan composer yang bisa menggantung).
+ */
+function commandExists(string $command): bool
+{
+    $finder = isWindows() ? 'where' : 'command -v';
+    exec($finder.' '.escapeshellarg($command).' 2>&1', $output, $status);
+
+    return $status === 0;
+}
+
+/**
+ * Unduh file; kembalikan true bila ukurannya masuk akal untuk composer.phar.
+ */
+function download(string $url, string $destination, int $minBytes = 500000): bool
+{
+    say('  Mengunduh '.$url);
+    $context = stream_context_create([
+        'http' => ['timeout' => 120, 'follow_location' => 1, 'max_redirects' => 5],
+        'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+    ]);
+
+    $bytes = @file_get_contents($url, false, $context);
+    if ($bytes === false || strlen($bytes) < $minBytes) {
+        say('    gagal atau ukuran tidak wajar ('.(is_string($bytes) ? strlen($bytes) : 0).' byte)');
+
+        return false;
+    }
+
+    if (@file_put_contents($destination, $bytes) === false) {
+        say('    gagal menulis '.$destination);
+
+        return false;
+    }
+
+    say('    tersimpan '.number_format(strlen($bytes)).' byte');
+
+    return true;
+}
+
+/**
+ * Cari cara memanggil Composer. Kembalikan null bila belum tersedia.
+ */
+function findComposer(string $root): ?string
+{
+    $php = escapeshellarg(PHP_BINARY);
+
+    foreach (['composer', 'composer.bat', 'composer.phar'] as $candidate) {
+        if (commandExists($candidate)) {
+            return $candidate === 'composer.phar' ? $php.' composer.phar' : $candidate;
+        }
+    }
+
+    foreach ([$root.'/composer.phar', $root.'/tools/composer.phar'] as $phar) {
+        if (is_file($phar) && filesize($phar) > 500000) {
+            return $php.' '.escapeshellarg($phar);
+        }
+    }
+
+    return null;
+}
+
+function ensureComposer(string $root): ?string
+{
+    $composer = findComposer($root);
+    if ($composer !== null) {
+        say('  Memakai: '.$composer);
+
+        return $composer;
+    }
+
+    say('  Composer tidak ditemukan, menyiapkan tools/composer.phar ...');
+    if (! is_dir($root.'/tools') && ! mkdir($root.'/tools', 0775, true) && ! is_dir($root.'/tools')) {
+        say('  GAGAL membuat folder tools/.');
+
+        return null;
+    }
+
+    $target = $root.'/tools/composer.phar';
+
+    // Cara resmi: installer dijalankan PHP (menghasilkan phar terverifikasi).
+    $installer = $root.'/tools/composer-setup.php';
+    if (download('https://getcomposer.org/installer', $installer, 1024)) {
+        run(escapeshellarg(PHP_BINARY).' '.escapeshellarg($installer)
+            .' --quiet --install-dir='.escapeshellarg($root.'/tools').' --filename=composer.phar');
+        @unlink($installer);
+    } else {
+        say('  getcomposer.org tidak terjangkau, memakai mirror GitHub.');
+    }
+
+    if (! is_file($target) || filesize($target) < 500000) {
+        foreach (COMPOSER_PHAR_URLS as $url) {
+            if (download($url, $target)) {
+                break;
+            }
+        }
+    }
+
+    if (! is_file($target) || filesize($target) < 500000) {
+        return null;
+    }
+
+    $composer = escapeshellarg(PHP_BINARY).' '.escapeshellarg($target);
+    say('  Composer siap: tools/composer.phar');
+
+    return $composer;
+}
+
+// ---------------------------------------------------------------------------
+// Bila di-include untuk pengujian (SETUP_NO_RUN), hanya fungsi di atas yang
+// dimuat; alur utama di bawah tidak dijalankan.
+if (defined('SETUP_NO_RUN')) {
+    return;
+}
+
+say('=== Setup Upload Center (Laravel 12) ===');
+say('    Folder: '.$root);
+say();
+
+say('[1/4] Diagnosa lingkungan');
+passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tools/check-env.php'), $checkStatus);
+if ((int) $checkStatus !== 0) {
+    say();
+    say('Diagnosa menemukan masalah wajib. Perbaiki dulu, lalu jalankan lagi.');
+
+    exit(1);
+}
+
+say();
+say('[2/4] Menyiapkan Composer');
+$composer = ensureComposer($root);
+if ($composer === null) {
+    say('  GAGAL mendapatkan Composer.');
+    say('  Unduh manual dari https://getcomposer.org/download/ atau');
+    say('  https://github.com/composer/composer/releases');
+    say('  simpan sebagai tools/composer.phar lalu jalankan perintah ini lagi.');
+
+    exit(1);
+}
+
+say();
+say('[3/4] composer install');
+if (run($composer.' install --no-interaction') !== 0) {
+    say('  GAGAL: composer install tidak selesai.');
+    say('  Bila pesan menyebut ekstensi (ext-zip, ext-gd, dst), aktifkan di php.ini.');
+    say('  Bila gagal pada package:discover, coba:');
+    say('    '.$composer.' install --no-scripts');
+    say('    '.escapeshellarg(PHP_BINARY).' artisan package:discover');
+
+    exit(1);
+}
+
+if (! is_file($root.'/vendor/autoload.php')) {
+    say('  GAGAL: vendor/autoload.php tidak terbentuk.');
+
+    exit(1);
+}
+say('  vendor/autoload.php tersedia.');
+
+say();
+say('[4/4] .env dan APP_KEY');
+if (! is_file($root.'/.env')) {
+    if (@copy($root.'/.env.example', $root.'/.env')) {
+        say('  .env dibuat dari .env.example');
+    } else {
+        say('  GAGAL menyalin .env.example ke .env');
+
+        exit(1);
+    }
+} else {
+    say('  .env sudah ada, dibiarkan.');
+}
+
+$php = escapeshellarg(PHP_BINARY);
+if (run($php.' artisan key:generate --ansi') !== 0) {
+    say('  GAGAL membuat APP_KEY. Coba manual: '.$php.' artisan key:generate --show');
+
+    exit(1);
+}
+run($php.' artisan config:clear --ansi');
+
+say();
+say('Selesai. Jalankan:  '.$php.' artisan serve');
+say('lalu buka http://127.0.0.1:8000');
+say();
+say('Untuk upload 100 MB, sesuaikan php.ini lalu restart web server:');
+say('  upload_max_filesize = 100M');
+say('  post_max_size = 110M');
+say('  max_execution_time = 600');
+say('  memory_limit = 512M');
