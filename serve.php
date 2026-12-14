@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Jalankan server pengembangan dengan persiapan otomatis.
+ *
+ *   php serve.php            → http://127.0.0.1:8000
+ *   php serve.php 8080       → port lain
+ *
+ * Langkah yang dilakukan sebelum server naik:
+ *   1. cek PHP 8.2+
+ *   2. pastikan vendor/ ada (kalau belum: jalankan tools/setup.php)
+ *   3. pastikan .env + APP_KEY + folder storage siap (tools/bootstrap-app.php)
+ *
+ * Ini mencegah error "No application encryption key has been specified"
+ * yang muncul bila `php artisan serve` dijalankan tanpa key:generate.
+ */
+
+$root = __DIR__;
+chdir($root);
+
+function say(string $message = ''): void
+{
+    echo $message.PHP_EOL;
+}
+
+function run(string $command): int
+{
+    passthru($command.' 2>&1', $status);
+
+    return (int) $status;
+}
+
+$php = escapeshellarg(PHP_BINARY);
+
+if (PHP_VERSION_ID < 80200) {
+    say('GAGAL: PHP '.PHP_VERSION.' terlalu lama. Laravel 12 butuh PHP 8.2+.');
+    exit(1);
+}
+
+if (! is_file($root.'/vendor/autoload.php')) {
+    say('vendor/ belum ada. Menjalankan tools/setup.php dulu ...');
+    say();
+    if (run($php.' '.escapeshellarg($root.'/tools/setup.php')) !== 0) {
+        say();
+        say('Setup belum berhasil, jadi server tidak dijalankan.');
+        exit(1);
+    }
+    say();
+}
+
+say('Menyiapkan .env, APP_KEY, dan folder storage ...');
+if (run($php.' '.escapeshellarg($root.'/tools/bootstrap-app.php')) !== 0) {
+    say();
+    say('Persiapan gagal, jadi server tidak dijalankan.');
+    exit(1);
+}
+say();
+
+$port = $argv[1] ?? '8000';
+if (! ctype_digit((string) $port)) {
+    say('Port tidak valid: '.$port);
+    exit(1);
+}
+
+say('Menjalankan server di http://127.0.0.1:'.$port.'  (Ctrl+C untuk berhenti)');
+say();
+
+exit(run($php.' artisan serve --host=127.0.0.1 --port='.escapeshellarg((string) $port)));
