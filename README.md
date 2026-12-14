@@ -89,11 +89,16 @@ Urutan yang dijalankan `tools/setup.php`:
 3. `composer install --no-interaction --no-scripts` → membuat `vendor/` dan `vendor/autoload.php`,
    lalu `artisan package:discover` dijalankan terpisah (opsional; kalau gagal, cache manifest
    dihapus dan Laravel membuatnya sendiri saat pertama dijalankan).
-   `--no-scripts` dipakai karena pada Windows/Herd hook `package:discover` di dalam Composer
-   kadang menggantung di `Generating optimized autoload files`.
+   `--no-scripts` dipakai agar hook `package:discover` tidak berjalan di dalam Composer, dan
+   `optimize-autoloader` dimatikan di `composer.json` karena membuat Composer membaca ±5.850
+   file vendor — di Windows dengan antivirus aktif langkah `Generating optimized autoload files`
+   bisa menggantung menit-an. Composer sekarang berhenti di baris `Generating autoload files`
+   (tanpa "optimized"), yang berjalan jauh lebih cepat.
 4. Salin `.env.example` → `.env` (bila belum ada), `php artisan key:generate`, `config:clear`.
-5. **Database**: buat database `test_report_marketplace` bila belum ada (butuh akun dengan
-   izin `CREATE DATABASE`, default `root` tanpa password), lalu `php artisan migrate --force`.
+5. **Database**: samakan `.env` lama (`DB_CONNECTION=sqlite` → `mysql`, `DB_DATABASE` →
+   `test_report_marketplace`; `DB_PASSWORD` tidak pernah ditimpa), buat database bila belum ada
+   (butuh akun dengan izin `CREATE DATABASE`, default `root` tanpa password), lalu
+   `php artisan migrate --force`.
 
 Diagnosa saja, tanpa memasang apa pun:
 
@@ -118,7 +123,9 @@ Kesalahan umum:
 | `SQLSTATE[HY000] [1049] Unknown database 'test_report_marketplace'` | Database belum dibuat. Jalankan `setup.bat` (membuat otomatis) atau buat manual di phpMyAdmin lalu `php artisan migrate`. |
 | `could not find driver` / `pdo_mysql` hilang | Aktifkan `extension=pdo_mysql` di `php.ini`, restart, cek `php tools\check-env.php`. |
 | Upload berhenti dengan pesan "Database belum siap" | Buka `/api/health` untuk melihat penyebabnya (server mati, database belum ada, atau migrasi belum dijalankan). |
-| Setup berhenti/menggantung di `Generating optimized autoload files` | Composer menjalankan hook `package:discover`. Jalankan `php tools\setup.php` (sudah memakai `--no-scripts`), atau hentikan dengan Ctrl+C lalu lanjutkan `php tools\bootstrap-app.php`. |
+| Berhenti/menggantung di `Generating optimized autoload files` | Pembuatan classmap optimal: Composer membaca ±5.850 file vendor, lambat di Windows + antivirus. `optimize-autoloader` kini `false`, jadi cukup `git pull` lalu ulangi `setup.bat` — Composer hanya menulis `Generating autoload files`. Bila sudah terlanjur macet: `Ctrl+C`, lalu `composer install --no-scripts --no-autoloader` dan `composer dump-autoload --no-scripts`. |
+| Setup diam lama tanpa pesan baru | Bukan macet: sejak versi ini `tools/setup.php` mencetak `... masih berjalan (N detik)` setiap 15 detik tanpa keluaran. |
+| Diagnosa menampilkan `(sqlite)` pada baris Database | `.env` lama sebelum fitur database. Versi terbaru `setup.bat`/`bootstrap-app.php` menyamakannya otomatis; atau ubah manual `DB_CONNECTION=mysql` dan `DB_DATABASE=test_report_marketplace`. |
 | `upload_max_filesize 2M` / `post_max_size 8M` | Batas bawaan Herd/XAMPP. Edit `php.ini` yang ditampilkan `php tools\check-env.php` (mis. `C:\Users\...\herd\bin\php84\php.ini`) menjadi `100M`/`110M`, lalu restart. |
 
 Jangan membuka proyek lewat `http://localhost/test-report_marketplace/public` bila
