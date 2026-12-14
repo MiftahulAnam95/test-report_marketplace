@@ -12,7 +12,7 @@
 <header class="topbar">
     <div class="container py-3 d-flex justify-content-between align-items-center gap-2">
         <span class="fw-bold text-white">FILE CENTER <span class="text-white-50 fw-normal ms-2">/ Upload</span></span>
-        <span class="small text-white-50">Laravel {{ app()->version() }} · File storage · No database</span>
+        <span class="small text-white-50">Laravel {{ app()->version() }} · MySQL {{ config('database.connections.'.config('database.default').'.database') }}</span>
     </div>
 </header>
 <main class="container py-4 py-lg-5"
@@ -42,6 +42,7 @@
     <section class="panel mb-4 p-3 p-md-4">
         <h2 class="h5 fw-bold mb-3">Upload files</h2>
         <div id="excelHealth" class="alert alert-secondary small py-2" role="status">Memeriksa kesiapan PhpSpreadsheet…</div>
+        <div id="dbHealth" class="alert alert-secondary small py-2" role="status">Memeriksa koneksi database…</div>
         <div id="drop" class="dropzone text-center" tabindex="0" role="button" aria-label="Pilih atau jatuhkan file untuk upload">
             <div class="upload-icon" aria-hidden="true">↑</div>
             <h3 class="h6 fw-bold mt-3">Drag &amp; drop file di sini</h3>

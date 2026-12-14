@@ -10,8 +10,9 @@ declare(strict_types=1);
  * Langkah:
  *   1. diagnosa lingkungan (PHP, ekstensi, folder tulis)
  *   2. cari Composer (PATH, lalu composer.phar lokal); unduh bila belum ada
- *   3. composer install  → vendor/autoload.php
+ *   3. composer install  → vendor/autoload.php (+ package:discover opsional)
  *   4. salin .env bila belum ada, buat APP_KEY, bersihkan cache config
+ *   5. buat database MySQL (test_report_marketplace) + jalankan migrate
  *
  * Tidak membutuhkan `composer` di PATH dan tidak memakai fungsi batch, jadi
  * aman dipanggil dari Command Prompt, PowerShell, Git Bash, maupun setup.bat.
@@ -165,7 +166,7 @@ say('=== Setup Upload Center (Laravel 12) ===');
 say('    Folder: '.$root);
 say();
 
-say('[1/4] Diagnosa lingkungan');
+say('[1/5] Diagnosa lingkungan');
 passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/tools/check-env.php'), $checkStatus);
 if ((int) $checkStatus !== 0) {
     say();
@@ -175,7 +176,7 @@ if ((int) $checkStatus !== 0) {
 }
 
 say();
-say('[2/4] Menyiapkan Composer');
+say('[2/5] Menyiapkan Composer');
 $composer = ensureComposer($root);
 if ($composer === null) {
     say('  GAGAL mendapatkan Composer.');
@@ -189,7 +190,7 @@ if ($composer === null) {
 $php = escapeshellarg(PHP_BINARY);
 
 say();
-say('[3/4] composer install');
+say('[3/5] composer install');
 say('  Memakai --no-scripts agar tidak menggantung pada hook package:discover.');
 if (run($composer.' install --no-interaction --no-scripts') !== 0) {
     say('  GAGAL: composer install tidak selesai.');
@@ -219,7 +220,7 @@ if ($discoverStatus !== 0) {
 }
 
 say();
-say('[4/4] .env dan APP_KEY');
+say('[4/5] .env dan APP_KEY');
 if (! is_file($root.'/.env')) {
     if (@copy($root.'/.env.example', $root.'/.env')) {
         say('  .env dibuat dari .env.example');
@@ -239,6 +240,36 @@ if (run($php.' artisan key:generate --ansi') !== 0) {
 }
 run($php.' artisan config:clear --ansi');
 
+// ---------------------------------------------------------------------------
+// Database: pastikan database ada, lalu jalankan migrasi.
+require_once $root.'/tools/lib/db.php';
+$dbConfig = db_config($root);
+
+say();
+say('[5/5] Database '.$dbConfig['database'].' ('.$dbConfig['connection'].' di '.$dbConfig['host'].':'.$dbConfig['port'].')');
+
+if (! db_uses_mysql($dbConfig)) {
+    say('  DB_CONNECTION='.$dbConfig['connection'].' — langkah pembuatan database dilewati.');
+} else {
+    $ensure = db_ensure($dbConfig);
+    say('  '.$ensure['message']);
+    if (! $ensure['ok']) {
+        say();
+        say('Setup selesai tanpa database. Aplikasi tetap bisa dibuka, tetapi riwayat');
+        say('upload tidak tersimpan. Setelah MySQL hidup, jalankan ulang:');
+        say('  '.$php.' tools/setup.php');
+        $dbFailed = true;
+    }
+}
+
+if (! isset($dbFailed)) {
+    if (run($php.' artisan migrate --force --ansi') !== 0) {
+        say('  GAGAL: migrate tidak selesai. Coba manual: '.$php.' artisan migrate');
+    } else {
+        say('  Tabel uploads, upload_attempts, upload_rows siap.');
+    }
+}
+
 say();
 say('Selesai. Jalankan:  '.$php.' artisan serve');
 say('lalu buka http://127.0.0.1:8000');
@@ -255,3 +286,10 @@ if (is_string($iniPath) && $iniPath !== '') {
 }
 say();
 say('Cek cepat kapan saja:  '.$php.' tools/check-env.php');
+
+// Kode keluar 2 = aplikasi siap tetapi database belum (mis. MySQL belum
+// di-Start). serve.php membedakannya: kode 1 menghentikan server, kode 2 tidak,
+// karena halaman tetap bisa dibuka dan menampilkan status database.
+if (isset($dbFailed)) {
+    exit(2);
+}

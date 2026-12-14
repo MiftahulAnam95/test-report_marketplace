@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Services\ExcelStatus;
 use App\Services\ResultStore;
 use App\Services\UploadLog;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class UploadCenterApiTest extends TestCase
@@ -44,10 +45,11 @@ final class UploadCenterApiTest extends TestCase
             ->assertJsonPath('ok', false);
     }
 
-    public function test_results_are_paginated_from_result_store(): void
+    public function test_results_are_paginated_from_database(): void
     {
         $id = str_repeat('b', 32);
         $store = app(ResultStore::class);
+        $store->registerUpload($id, 'contoh.csv', 'csv', 12);
         $attempt = $store->createAttempt($id);
         $streams = $store->openStreams($id, $attempt);
         $store->appendRow($streams['success'], [
@@ -58,34 +60,45 @@ final class UploadCenterApiTest extends TestCase
             'headers' => ['Nama'],
             'values' => ['Budi'],
         ]);
-        fclose($streams['success']);
-        fclose($streams['failed']);
+        $store->appendRow($streams['success'], [
+            'row' => 3,
+            'sheet' => 'Sheet1',
+            'status' => 'SUCCESS',
+            'reason' => 'Parsed & basic validation passed',
+            'headers' => ['Nama'],
+            'values' => ['Siti'],
+        ]);
+        $store->closeStreams($streams);
         $store->writeSummary($id, $attempt, [
             'status' => 'SUCCESS',
-            'total' => 1,
-            'expected' => 1,
-            'success' => 1,
+            'total' => 2,
+            'expected' => 2,
+            'success' => 2,
             'failed' => 0,
             'complete' => true,
             'reason' => '',
             'attempt' => $attempt,
         ]);
 
-        try {
-            $response = $this->getJson("/api/results?id={$id}&attempt={$attempt}&kind=success&page=1");
+        $this->assertSame(2, DB::table('upload_rows')->where('upload_id', $id)->count());
 
-            $response->assertOk();
-            $response->assertJsonPath('ok', true);
-            $response->assertJsonPath('count', 1);
-            $response->assertJsonPath('pages', 1);
-            $response->assertJsonPath('rows.0.values.0', 'Budi');
-        } finally {
-            @unlink($store->attemptDirectory($id, $attempt).'/success.jsonl');
-            @unlink($store->attemptDirectory($id, $attempt).'/failed.jsonl');
-            @unlink($store->attemptDirectory($id, $attempt).'/summary.json');
-            @rmdir($store->attemptDirectory($id, $attempt));
-            @rmdir(dirname($store->attemptDirectory($id, $attempt)));
-        }
+        $response = $this->getJson("/api/results?id={$id}&attempt={$attempt}&kind=success&page=1");
+
+        $response->assertOk();
+        $response->assertJsonPath('ok', true);
+        $response->assertJsonPath('count', 2);
+        $response->assertJsonPath('rows.0.values.0', 'Budi');
+        $response->assertJsonPath('rows.1.values.0', 'Siti');
+    }
+
+    public function test_health_endpoint_reports_database_status(): void
+    {
+        $response = $this->getJson('/api/health');
+
+        $response->assertOk();
+        $response->assertJsonPath('database.ready', true);
+        // phpunit.xml memakai SQLite in-memory, jadi nama database ':memory:'.
+        $response->assertJsonPath('database.driver', 'sqlite');
     }
 
     public function test_reject_endpoint_validates_payload(): void

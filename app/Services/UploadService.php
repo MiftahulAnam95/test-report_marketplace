@@ -20,6 +20,7 @@ final class UploadService
     public function __construct(
         private readonly UploadLog $log,
         private readonly ParseService $parser,
+        private readonly ResultStore $results,
     ) {}
 
     public static function validId(string $id): bool
@@ -90,6 +91,8 @@ final class UploadService
                     throw new RuntimeException('Upload ID sudah digunakan oleh file berbeda.');
                 }
 
+                $this->results->registerUpload($id, $name, $extension, $size, hash_file('sha256', $destination));
+
                 if (! $this->log->append('INFO', 'UPLOAD_CONFIRMED', $id, $name, $size, 'File sudah tersimpan: '.basename($destination))) {
                     throw new RuntimeException('Gagal menulis log konfirmasi.');
                 }
@@ -104,8 +107,13 @@ final class UploadService
             $this->move($file, $uploads, $id.'.'.$extension);
             @chmod($destination, 0640);
 
+            $this->results->registerUpload($id, $name, $extension, $size, hash_file('sha256', $destination));
+
             if (! $this->log->append('INFO', 'UPLOAD_SUCCESS', $id, $name, $size, 'Tersimpan sebagai '.basename($destination))) {
                 $removed = @unlink($destination);
+                if ($removed) {
+                    $this->results->forgetUpload($id);
+                }
 
                 throw new RuntimeException($removed
                     ? 'Gagal menulis log; penyimpanan dibatalkan.'

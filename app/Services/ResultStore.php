@@ -4,101 +4,196 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Penyimpanan detail hasil parsing.
+ * Penyimpanan metadata upload, ringkasan attempt, dan detail row di MySQL.
  *
- * Struktur: storage/app/results/<upload-id>/<attempt-id>/{success,failed}.jsonl
- *           storage/app/results/<upload-id>/<attempt-id>/summary.json
+ *  uploads         : satu baris per file (metadata + ringkasan attempt terakhir)
+ *  upload_attempts : satu baris per percobaan parsing
+ *  upload_rows     : detail tiap row (kind success/failed) — ditulis per batch
  *
- * JSONL dipakai agar detail ribuan row tidak harus dimuat sekaligus ke memory.
+ * Detail row di-buffer di memory lalu dikirim dengan satu INSERT multi-row per
+ * batch. Buffering penting karena file 250 ribu row tidak boleh menghasilkan
+ * 250 ribu round-trip INSERT.
  */
 final class ResultStore
 {
-    public function root(): string
-    {
-        $root = upload_center_path('results');
-        $this->ensureDirectory($root);
+    /** Jumlah row per INSERT batch. */
+    public const BATCH_SIZE = 500;
 
-        return $root;
-    }
-
-    public function attemptDirectory(string $uploadId, string $attempt): string
+    /**
+     * Pastikan baris `uploads` untuk ID ini ada.
+     *
+     * @return int primary key baris uploads
+     */
+    public function registerUpload(string $uploadId, string $name, string $extension, int $size, ?string $checksum = null): int
     {
-        return $this->root().'/'.$uploadId.'/'.$attempt;
+        $now = now();
+
+        try {
+            DB::table('uploads')->insertOrIgnore([
+                'upload_id' => $uploadId,
+                'original_name' => $name,
+                'extension' => $extension,
+                'size_bytes' => $size,
+                'checksum_sha256' => $checksum,
+                'status' => 'STORED',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } catch (QueryException $exception) {
+            throw $this->unavailable($exception);
+        }
+
+        $row = DB::table('uploads')->where('upload_id', $uploadId)->first(['id', 'original_name']);
+        if ($row === null) {
+            throw new RuntimeException('Metadata upload tidak dapat disimpan ke database.');
+        }
+
+        return (int) $row->id;
     }
 
     public function createAttempt(string $uploadId): string
     {
         $attempt = bin2hex(random_bytes(8));
-        if (! mkdir($this->attemptDirectory($uploadId, $attempt), 0750, true)) {
-            throw new RuntimeException('Gagal membuat folder hasil.');
-        }
+        $now = now();
+
+        DB::table('upload_attempts')->insert([
+            'upload_id' => $uploadId,
+            'attempt' => $attempt,
+            'status' => 'RUNNING',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('uploads')->where('upload_id', $uploadId)->update([
+            'latest_attempt' => $attempt,
+            'updated_at' => $now,
+        ]);
 
         return $attempt;
     }
 
     /**
-     * @return array{success: resource, failed: resource}
+     * Buffer penulisan detail row; dua buffer (success & failed) dibuka sekali
+     * per attempt agar urutan row tetap sesuai file aslinya.
+     *
+     * @return array{success: RowBuffer, failed: RowBuffer}
      */
     public function openStreams(string $uploadId, string $attempt): array
     {
-        $directory = $this->attemptDirectory($uploadId, $attempt);
-        $streams = [];
-
-        try {
-            foreach (['success', 'failed'] as $kind) {
-                $handle = fopen($directory.'/'.$kind.'.jsonl', 'xb');
-                if ($handle === false) {
-                    throw new RuntimeException('Gagal membuka hasil parsing.');
-                }
-                $streams[$kind] = $handle;
-            }
-        } catch (\Throwable $exception) {
-            foreach ($streams as $handle) {
-                if (is_resource($handle)) {
-                    fclose($handle);
-                }
-            }
-            throw $exception;
+        $upload = DB::table('uploads')->where('upload_id', $uploadId)->first(['id']);
+        if ($upload === null) {
+            throw new RuntimeException('Metadata upload tidak ditemukan.');
         }
 
-        return $streams;
+        $uploadPk = (int) $upload->id;
+
+        return [
+            'success' => new RowBuffer($uploadPk, $uploadId, $attempt, 'success'),
+            'failed' => new RowBuffer($uploadPk, $uploadId, $attempt, 'failed'),
+        ];
     }
 
-    public function appendRow(mixed $stream, array $row): void
+    public function appendRow(mixed $buffer, array $row): void
     {
-        $line = $this->encode($row);
-        if (fwrite($stream, $line) !== strlen($line)) {
-            throw new RuntimeException('Gagal menyimpan detail row.');
+        if (! $buffer instanceof RowBuffer) {
+            throw new RuntimeException('Buffer hasil tidak valid.');
+        }
+
+        $buffer->push($row);
+    }
+
+    /**
+     * Kirim sisa buffer ke database dan kunci jumlah row yang tertulis.
+     *
+     * @param  iterable<mixed>  $streams
+     */
+    public function closeStreams(iterable $streams): void
+    {
+        foreach ($streams as $stream) {
+            if ($stream instanceof RowBuffer) {
+                $stream->flush();
+            }
         }
     }
 
     public function writeSummary(string $uploadId, string $attempt, array $summary): void
     {
-        $directory = $this->attemptDirectory($uploadId, $attempt);
-        $line = $this->encode($summary);
+        $now = now();
 
-        if (file_put_contents($directory.'/summary.json', $line, LOCK_EX) !== strlen($line)) {
-            throw new RuntimeException('Gagal menyimpan ringkasan hasil.');
-        }
+        DB::transaction(function () use ($uploadId, $attempt, $summary, $now): void {
+            DB::table('upload_attempts')
+                ->where('upload_id', $uploadId)
+                ->where('attempt', $attempt)
+                ->update([
+                    'status' => (string) ($summary['status'] ?? 'FAILED'),
+                    'total' => (int) ($summary['total'] ?? 0),
+                    'expected' => $summary['expected'] === null ? null : (int) $summary['expected'],
+                    'success' => (int) ($summary['success'] ?? 0),
+                    'failed' => (int) ($summary['failed'] ?? 0),
+                    'complete' => (bool) ($summary['complete'] ?? false),
+                    'reason' => (string) ($summary['reason'] ?? ''),
+                    'updated_at' => $now,
+                ]);
+
+            DB::table('uploads')->where('upload_id', $uploadId)->update([
+                'latest_attempt' => $attempt,
+                'status' => (string) ($summary['status'] ?? 'FAILED'),
+                'total_rows' => (int) ($summary['total'] ?? 0),
+                'success_rows' => (int) ($summary['success'] ?? 0),
+                'failed_rows' => (int) ($summary['failed'] ?? 0),
+                'reason' => (string) ($summary['reason'] ?? ''),
+                'updated_at' => $now,
+            ]);
+        });
     }
 
     public function readSummary(string $uploadId, string $attempt): ?array
     {
-        $path = $this->attemptDirectory($uploadId, $attempt).'/summary.json';
-        if (! is_file($path)) {
+        $row = DB::table('upload_attempts')
+            ->where('upload_id', $uploadId)
+            ->where('attempt', $attempt)
+            ->first();
+
+        if ($row === null) {
             return null;
         }
 
-        $summary = json_decode((string) file_get_contents($path), true);
-
-        return is_array($summary) ? $summary : null;
+        return [
+            'status' => (string) $row->status,
+            'total' => (int) $row->total,
+            'expected' => $row->expected === null ? null : (int) $row->expected,
+            'success' => (int) $row->success,
+            'failed' => (int) $row->failed,
+            'complete' => (bool) $row->complete,
+            'reason' => (string) ($row->reason ?? ''),
+            'attempt' => (string) $row->attempt,
+        ];
     }
 
     /**
-     * Membaca sebagian detail row (pagination) dari file JSONL.
+     * Ringkasan parsing yang sudah tuntas untuk sebuah upload.
+     *
+     * Dipakai agar retry dengan ID yang sama tidak mengulang parsing: hasil
+     * attempt terakhir yang complete dianggap final.
+     */
+    public function completedSummary(string $uploadId): ?array
+    {
+        $row = DB::table('upload_attempts')
+            ->where('upload_id', $uploadId)
+            ->where('complete', true)
+            ->orderByDesc('id')
+            ->first();
+
+        return $row === null ? null : $this->readSummary($uploadId, (string) $row->attempt);
+    }
+
+    /**
+     * Detail row dengan pagination di sisi database.
      *
      * @return array{rows: list<array>, page: int, pages: int, count: int}
      */
@@ -109,84 +204,38 @@ final class ResultStore
             throw new RuntimeException('Hasil belum tersedia.');
         }
 
-        $count = (int) ($summary[$kind] ?? 0);
-        $pages = max(1, (int) ceil($count / $limit));
+        $count = $summary[$kind === 'failed' ? 'failed' : 'success'];
+        $pages = max(1, (int) ceil($count / max(1, $limit)));
         $page = max(1, min($pages, $page));
-        $offset = ($page - 1) * $limit;
 
-        $path = $this->attemptDirectory($uploadId, $attempt).'/'.$kind.'.jsonl';
-        $handle = is_file($path) ? fopen($path, 'rb') : false;
-        if ($handle === false) {
-            throw new RuntimeException('Detail hasil tidak dapat dibaca.');
-        }
+        $rows = DB::table('upload_rows')
+            ->where('upload_id', $uploadId)
+            ->where('attempt', $attempt)
+            ->where('kind', $kind)
+            ->orderBy('row_number')
+            ->forPage($page, $limit)
+            ->get(['row_number', 'sheet', 'kind', 'reason', 'headers', 'values']);
 
-        $rows = [];
-        $index = 0;
-        try {
-            while (($line = fgets($handle)) !== false) {
-                if ($index++ < $offset) {
-                    continue;
-                }
-                $row = json_decode($line, true);
-                if (! is_array($row)) {
-                    throw new RuntimeException('Detail hasil rusak.');
-                }
-                $rows[] = $row;
-                if (count($rows) >= $limit) {
-                    break;
-                }
-            }
-        } finally {
-            fclose($handle);
-        }
-
-        return ['rows' => $rows, 'page' => $page, 'pages' => $pages, 'count' => $count];
+        return [
+            'rows' => $rows->map(static fn ($row): array => [
+                'row' => (int) $row->row_number,
+                'sheet' => (string) $row->sheet,
+                'status' => strtoupper((string) $row->kind),
+                'reason' => (string) $row->reason,
+                'headers' => json_decode((string) $row->headers, true) ?: [],
+                'values' => json_decode((string) $row->values, true) ?: [],
+            ])->all(),
+            'page' => $page,
+            'pages' => $pages,
+            'count' => $count,
+        ];
     }
 
     public function exists(string $uploadId, string $attempt): bool
     {
-        return is_file($this->attemptDirectory($uploadId, $attempt).'/summary.json');
-    }
-
-    /**
-     * Cache hasil parsing disimpan di samping file upload agar retry dengan ID
-     * yang sama tidak mengulang parsing yang sudah selesai.
-     */
-    public function cachedSummary(string $destination): ?array
-    {
-        $path = $destination.'.parse.json';
-        if (! is_file($path)) {
-            return null;
-        }
-
-        $cached = json_decode((string) file_get_contents($path), true);
-
-        return is_array($cached) && isset($cached['attempt'], $cached['total']) ? $cached : null;
-    }
-
-    public function cacheSummary(string $destination, array $summary): void
-    {
-        $path = $destination.'.parse.json';
-        $temporary = $path.'.tmp';
-        $line = $this->encode($summary);
-
-        if (file_put_contents($temporary, $line, LOCK_EX) !== strlen($line) || ! rename($temporary, $path)) {
-            throw new RuntimeException('Gagal menyimpan cache.');
-        }
-    }
-
-    private function encode(array $payload): string
-    {
-        return json_encode(
-            $payload,
-            JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
-        )."\n";
-    }
-
-    private function ensureDirectory(string $directory): void
-    {
-        if (! is_dir($directory) && ! @mkdir($directory, 0750, true) && ! is_dir($directory)) {
-            throw new RuntimeException('Storage hasil tidak tersedia.');
-        }
+        return DB::table('upload_attempts')
+            ->where('upload_id', $uploadId)
+            ->where('attempt', $attempt)
+            ->exists();
     }
 }

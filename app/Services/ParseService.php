@@ -8,8 +8,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Orkestrasi parsing satu file: membuat attempt, menulis detail JSONL,
- * merangkum status, dan menyimpan cache hasil.
+ * Orkestrasi parsing satu file: membuat attempt, menulis detail row ke
+ * database, lalu merangkum status attempt tersebut.
  *
  * Status hasil:
  *  - SUCCESS  : semua row lolos validasi;
@@ -38,10 +38,13 @@ final class ParseService
         int $size,
         ?callable $onProgress = null,
     ): array {
-        $cached = $this->results->cachedSummary($destination);
+        // Retry dengan ID yang sama tidak mengulang parsing yang sudah tuntas.
+        $cached = $this->results->completedSummary($id);
         if ($cached !== null) {
             return $cached;
         }
+
+        $this->results->registerUpload($id, $name, $extension, $size);
 
         if (! in_array($extension, (array) uc_config('parse_extensions', ['xlsx', 'csv']), true)) {
             if (! $this->log->append('INFO', 'PARSE_SKIPPED', $id, $name, $size, 'Format hanya disimpan.')) {
@@ -202,17 +205,14 @@ final class ParseService
             $this->results->writeSummary($id, $attempt, $summary);
 
             if ($done) {
-                $this->results->cacheSummary($destination, $summary);
                 $progress('done');
             }
 
             return $summary;
         } finally {
-            foreach ($streams as $stream) {
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
-            }
+            // Sisa buffer dikirim sekali di akhir, apa pun hasilnya, agar row
+            // yang sudah terbaca tetap tercatat meskipun parsing terhenti.
+            $this->results->closeStreams($streams);
         }
     }
 

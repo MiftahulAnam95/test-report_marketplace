@@ -40,11 +40,22 @@ line('PHP', PHP_VERSION.' ('.PHP_BINARY.')', PHP_VERSION_ID >= 80200);
 
 $required = [
     'openssl', 'mbstring', 'tokenizer', 'ctype', 'fileinfo', 'json', 'dom', 'xml', 'xmlwriter',
-    'zip', 'gd', 'simplexml', 'xmlreader', 'iconv', 'zlib', 'session', 'filter',
+    'zip', 'gd', 'simplexml', 'xmlreader', 'iconv', 'zlib', 'session', 'filter', 'pdo',
 ];
+// Driver database dipilih dari .env; mysql wajib karena hasil parsing disimpan
+// ke database. PDO tetap dicek agar pesan errornya jelas bila belum aktif.
+$requiredDrivers = ['mysql'];
 $missing = array_values(array_filter($required, static fn (string $e): bool => ! extension_loaded($e)));
 
 line('Ekstensi wajib', $missing === [] ? 'semua tersedia' : 'HILANG: '.implode(', ', $missing), $missing === []);
+
+if (extension_loaded('pdo')) {
+    $drivers = PDO::getAvailableDrivers();
+    $missingDrivers = array_values(array_filter($requiredDrivers, static fn (string $d): bool => ! in_array($d, $drivers, true)));
+    line('Driver PDO', $missingDrivers === [] ? 'pdo_mysql tersedia' : 'HILANG: pdo_'.implode(', pdo_', $missingDrivers), $missingDrivers === []);
+} else {
+    $missingDrivers = $requiredDrivers;
+}
 line('php.ini', (string) php_ini_loaded_file());
 line('upload_max_filesize', (string) ini_get('upload_max_filesize'));
 line('post_max_size', (string) ini_get('post_max_size'));
@@ -62,6 +73,15 @@ $toolsPhar = $root.'/tools/composer.phar';
 $pharPath = is_file($composerPhar) ? $composerPhar : (is_file($toolsPhar) ? $toolsPhar : null);
 line('composer.phar lokal', $pharPath !== null ? $pharPath : 'belum ada');
 
+require_once $root.'/tools/lib/db.php';
+$dbConfig = db_config($root);
+line('Database', $dbConfig['database'].' @ '.$dbConfig['host'].':'.$dbConfig['port'].' ('.$dbConfig['connection'].')');
+if ($missingDrivers === []) {
+    // Bukan masalah wajib: setup tetap bisa membuat database/migrasi sesudahnya.
+    $dbCheck = db_check($dbConfig);
+    line('Koneksi database', $dbCheck['label'], $dbCheck['ok']);
+}
+
 foreach (['storage/app/uploads', 'storage/app/results', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'bootstrap/cache'] as $dir) {
     $path = $root.'/'.$dir;
     $writable = is_dir($path) && is_writable($path);
@@ -75,7 +95,13 @@ if (PHP_VERSION_ID < 80200) {
 if ($missing !== []) {
     $problems[] = 'Aktifkan ekstensi di php.ini: '.implode(', ', $missing).' (hapus tanda ; di awal baris).';
 }
+if ($missingDrivers !== []) {
+    $problems[] = 'Aktifkan ekstensi pdo_'.implode(', pdo_', $missingDrivers).' di php.ini (hasil upload disimpan ke MySQL).';
+}
 $advice = [];
+if (isset($dbCheck) && ! $dbCheck['ok']) {
+    $advice[] = 'Database belum siap: '.$dbCheck['label'];
+}
 if (ini_bytes((string) ini_get('upload_max_filesize')) < 100 * 1024 * 1024) {
     $advice[] = 'upload_max_filesize sekarang '.ini_get('upload_max_filesize').', disarankan 100M.';
 }

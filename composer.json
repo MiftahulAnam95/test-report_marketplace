@@ -2,11 +2,12 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "local/upload-center-laravel",
     "type": "project",
-    "description": "Upload Center dan parsing row XLSX/CSV dengan Laravel 12, tanpa database",
+    "description": "Upload Center dan parsing row XLSX/CSV dengan Laravel 12 dan MySQL",
     "keywords": [
         "laravel",
         "framework",
         "upload",
+        "mysql",
         "phpspreadsheet"
     ],
     "license": "MIT",
@@ -91,6 +92,9 @@
         ],
         "bootstrap": [
             "@php tools/bootstrap-app.php"
+        ],
+        "migrate": [
+            "@php artisan migrate --force"
         ]
     }
 }
