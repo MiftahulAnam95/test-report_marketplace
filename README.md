@@ -76,7 +76,11 @@ Urutan yang dijalankan `tools/setup.php`:
    folder `storage/` + `bootstrap/cache/` writable, dan batas upload `php.ini`.
 2. Cari Composer: `composer` di PATH → `composer.phar` lokal → unduh otomatis ke
    `tools/composer.phar` (getcomposer.org, lalu mirror GitHub bila diblokir).
-3. `composer install --no-interaction` → membuat `vendor/` dan `vendor/autoload.php`.
+3. `composer install --no-interaction --no-scripts` → membuat `vendor/` dan `vendor/autoload.php`,
+   lalu `artisan package:discover` dijalankan terpisah (opsional; kalau gagal, cache manifest
+   dihapus dan Laravel membuatnya sendiri saat pertama dijalankan).
+   `--no-scripts` dipakai karena pada Windows/Herd hook `package:discover` di dalam Composer
+   kadang menggantung di `Generating optimized autoload files`.
 4. Salin `.env.example` → `.env` (bila belum ada), `php artisan key:generate`, `config:clear`.
 
 Diagnosa saja, tanpa memasang apa pun:
@@ -97,7 +101,9 @@ Kesalahan umum:
 | `No application encryption key has been specified` | `.env` belum ada atau `APP_KEY` kosong. Jalankan **`php tools\bootstrap-app.php`** (otomatis membuat `.env` + `APP_KEY`), lalu ulangi. Ini yang terjadi bila `php artisan serve` dijalankan pada clone baru tanpa `key:generate`. |
 | Halaman tampil tanpa CSS/JS | Buka lewat `http://127.0.0.1:8000`, bukan `file://` atau path `htdocs` langsung. |
 | `php -v` menampilkan PHP < 8.2 | XAMPP lama. Perbarui XAMPP karena Laravel 12 membutuhkan PHP 8.2+. |
-| `package:discover` gagal setelah install | `composer install --no-scripts` lalu `php artisan package:discover`. |
+| `package:discover` gagal setelah install | `composer install --no-scripts` lalu `php artisan package:discover`. Setup sudah memakai cara ini. |
+| Setup berhenti/menggantung di `Generating optimized autoload files` | Composer menjalankan hook `package:discover`. Jalankan `php tools\setup.php` (sudah memakai `--no-scripts`), atau hentikan dengan Ctrl+C lalu lanjutkan `php tools\bootstrap-app.php`. |
+| `upload_max_filesize 2M` / `post_max_size 8M` | Batas bawaan Herd/XAMPP. Edit `php.ini` yang ditampilkan `php tools\check-env.php` (mis. `C:\Users\...\herd\bin\php84\php.ini`) menjadi `100M`/`110M`, lalu restart. |
 
 Jangan membuka proyek lewat `http://localhost/test-report_marketplace/public` bila
 `mod_rewrite` belum aktif; untuk pengembangan gunakan `php artisan serve`. Untuk Apache
