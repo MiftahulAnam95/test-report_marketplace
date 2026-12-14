@@ -36,7 +36,8 @@ return [
 
     'log_tail_lines' => (int) env('UPLOAD_LOG_TAIL_LINES', 200),
 
-    // Folder relatif terhadap storage_path('app').
+    // Folder relatif terhadap storage_path('app'). Detail hasil parsing
+    // disimpan di MySQL; 'results' hanya untuk berkas lama/diagnostik.
     'paths' => [
         'uploads' => 'uploads',
         'results' => 'results',

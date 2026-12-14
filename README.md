@@ -7,11 +7,13 @@ helper di `app/Support`, logika di `app/Services`, dan view Blade/`resources/vie
 
 Semua perilaku V5 dipertahankan: upload 100 MB, parsing XLSX/CSV per row, progress
 NDJSON real-time, tabel hasil lengkap (Berhasil/Gagal), log TXT dan halaman health
-PhpSpreadsheet — **tanpa database**.
+PhpSpreadsheet, dengan **MySQL** (database `test_report_marketplace`) sebagai penyimpan
+riwayat upload, ringkasan attempt, dan detail setiap row.
 
 ## Kebutuhan
 
 - PHP **8.2+** dan Composer 2.
+- **MySQL/MariaDB** (XAMPP: `Start` MySQL di XAMPP Control Panel) dan ekstensi `pdo_mysql`.
 - Ekstensi wajib Laravel: `openssl`, `mbstring`, `xml`, `tokenizer`, `ctype`, `fileinfo`, `dom`, `json`.
 - Untuk XLSX (PhpSpreadsheet): `zip`, `gd`, `simplexml`, `xmlreader`, `xmlwriter`, `iconv`, `zlib`.
   `composer check-platform-reqs --no-dev` membantu memverifikasi.
@@ -25,7 +27,15 @@ PhpSpreadsheet — **tanpa database**.
 composer install
 cp .env.example .env
 php artisan key:generate
+php artisan migrate          # buat tabel uploads/upload_attempts/upload_rows
 php artisan serve            # http://127.0.0.1:8000
+```
+
+Database `test_report_marketplace` dibuat otomatis oleh `setup.bat`/`php serve.php`.
+Untuk membuat manual di phpMyAdmin:
+
+```sql
+CREATE DATABASE test_report_marketplace CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 Pada clone baru, **`php artisan serve` saja tidak cukup**: `APP_KEY` belum ada sehingga
@@ -82,6 +92,8 @@ Urutan yang dijalankan `tools/setup.php`:
    `--no-scripts` dipakai karena pada Windows/Herd hook `package:discover` di dalam Composer
    kadang menggantung di `Generating optimized autoload files`.
 4. Salin `.env.example` → `.env` (bila belum ada), `php artisan key:generate`, `config:clear`.
+5. **Database**: buat database `test_report_marketplace` bila belum ada (butuh akun dengan
+   izin `CREATE DATABASE`, default `root` tanpa password), lalu `php artisan migrate --force`.
 
 Diagnosa saja, tanpa memasang apa pun:
 
@@ -102,6 +114,10 @@ Kesalahan umum:
 | Halaman tampil tanpa CSS/JS | Buka lewat `http://127.0.0.1:8000`, bukan `file://` atau path `htdocs` langsung. |
 | `php -v` menampilkan PHP < 8.2 | XAMPP lama. Perbarui XAMPP karena Laravel 12 membutuhkan PHP 8.2+. |
 | `package:discover` gagal setelah install | `composer install --no-scripts` lalu `php artisan package:discover`. Setup sudah memakai cara ini. |
+| `SQLSTATE[HY000] [2002] Connection refused` saat buka aplikasi | MySQL belum jalan. Start MySQL di XAMPP Control Panel, lalu `php tools\setup.php` untuk membuat database + tabel. |
+| `SQLSTATE[HY000] [1049] Unknown database 'test_report_marketplace'` | Database belum dibuat. Jalankan `setup.bat` (membuat otomatis) atau buat manual di phpMyAdmin lalu `php artisan migrate`. |
+| `could not find driver` / `pdo_mysql` hilang | Aktifkan `extension=pdo_mysql` di `php.ini`, restart, cek `php tools\check-env.php`. |
+| Upload berhenti dengan pesan "Database belum siap" | Buka `/api/health` untuk melihat penyebabnya (server mati, database belum ada, atau migrasi belum dijalankan). |
 | Setup berhenti/menggantung di `Generating optimized autoload files` | Composer menjalankan hook `package:discover`. Jalankan `php tools\setup.php` (sudah memakai `--no-scripts`), atau hentikan dengan Ctrl+C lalu lanjutkan `php tools\bootstrap-app.php`. |
 | `upload_max_filesize 2M` / `post_max_size 8M` | Batas bawaan Herd/XAMPP. Edit `php.ini` yang ditampilkan `php tools\check-env.php` (mis. `C:\Users\...\herd\bin\php84\php.ini`) menjadi `100M`/`110M`, lalu restart. |
 
@@ -147,8 +163,31 @@ Daftar ekstensi yang diterima (`xlsx`, `xls`, `csv`, `txt`, `pdf`, `docx`, `doc`
 `png`, `jpg`, `jpeg`, `webp`, `json`) dan ekstensi yang benar-benar di-parse (`xlsx`, `csv`)
 diatur langsung di `config/upload_center.php`; ekstensi lain disimpan dengan status `SKIPPED`.
 
-Aplikasi **tidak memakai database**. Sesi file diperlukan untuk token CSRF:
+Hasil parsing disimpan ke **MySQL**. Sesi tetap memakai file karena hanya untuk token CSRF:
 `SESSION_DRIVER=file`, `SESSION_ENCRYPT=true`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`.
+
+Konfigurasi database (`.env`):
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `DB_CONNECTION` | `mysql` | Driver database |
+| `DB_HOST` | `127.0.0.1` | Alamat MySQL (XAMPP lokal) |
+| `DB_PORT` | `3306` | Port MySQL |
+| `DB_DATABASE` | `test_report_marketplace` | Nama database |
+| `DB_USERNAME` | `root` | User MySQL |
+| `DB_PASSWORD` | (kosong) | Password MySQL XAMPP |
+
+### Skema database
+
+| Tabel | Isi |
+| --- | --- |
+| `uploads` | satu baris per file: nama asli, ekstensi, ukuran, checksum SHA-256, status, ringkasan row |
+| `upload_attempts` | satu baris per percobaan parsing (status, total, expected, sukses, gagal, complete) |
+| `upload_rows` | detail setiap row (`kind` success/failed, nomor row, sheet, alasan, `headers` JSON, `values` JSON) |
+
+Detail row ditulis dengan `INSERT` batch 500 baris (`app/Services/RowBuffer.php`) agar file
+250 ribu row tetap cepat. Index `upload_rows_page_index (upload_id, attempt, kind, row_number)`
+membuat pagination `/api/results` tetap ringan.
 
 Setelah mengubah konfigurasi jalankan `php artisan config:clear`.
 
@@ -164,7 +203,9 @@ app/Services/
   UploadService.php               validasi, penyimpanan idempoten, retry tanpa duplikat
   ParseService.php                orkestrasi parsing, status SUCCESS/PARTIAL/FAILED/EMPTY/SKIPPED
   RowParser.php                   validasi header/row CSV & XLSX
-  ResultStore.php                 results/<id>/<attempt>/{success,failed}.jsonl + summary.json
+  ResultStore.php                 metadata upload + attempt + detail row (MySQL)
+  RowBuffer.php                   buffer INSERT batch 500 row
+  DatabaseStatus.php              status koneksi database untuk /api/health
   UploadLog.php                   log TXT (200 baris terakhir di UI, unduh lengkap)
   ExcelStatus.php                 kesiapan PhpSpreadsheet dan ekstensi PHP
 app/Support/helpers.php           helper view (h, asset_version, format_*)
@@ -172,8 +213,9 @@ resources/views/upload-center.blade.php
 public/.htaccess                  rewrite Apache + tolak berkas titik
 public/assets/{css/app.css,js/app.js,vendor/bootstrap/}
 storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
-storage/app/results/              detail hasil parsing
 storage/logs/upload_log.txt       log operasional
+database/migrations/              skema uploads/upload_attempts/upload_rows
+tools/lib/db.php                  helper koneksi + pembuatan database untuk skrip setup
 ```
 
 ### Endpoint
@@ -181,7 +223,7 @@ storage/logs/upload_log.txt       log operasional
 | Metode | URL | Fungsi |
 | --- | --- | --- |
 | GET | `/` | Dashboard Upload Center |
-| GET | `/api/health` | Status PhpSpreadsheet/ekstensi |
+| GET | `/api/health` | Status PhpSpreadsheet/ekstensi + koneksi database |
 | GET | `/api/logs` | 200 baris log terakhir |
 | GET | `/api/download` | Unduh log lengkap (txt) |
 | GET | `/api/results?id=&attempt=&kind=&page=` | Detail hasil parsing (pagination 250) |
@@ -296,8 +338,9 @@ NDJSON), retry file yang sama, dan file > 100 MB (harus ditolak rapi).
 | `composer test` | Bersihkan cache lalu jalankan `php artisan test`. |
 | `serve.bat` / `php serve.php` | Persiapan lengkap + jalankan server (`serve.bat 8080` untuk port lain). |
 | `php tools/bootstrap-app.php` | Buat `.env` + `APP_KEY` + folder `storage/` tanpa Composer. |
-| `php tools/setup.php` | Diagnosa + Composer (unduh otomatis bila perlu) + `composer install`. |
-| `php tools/check-env.php` | Diagnosa saja: versi PHP, ekstensi, izin folder, batas upload. |
+| `php tools/setup.php` | Diagnosa + Composer (unduh otomatis bila perlu) + `composer install` + buat database + migrate. |
+| `php tools/check-env.php` | Diagnosa saja: versi PHP, ekstensi, izin folder, batas upload, status koneksi database. |
+| `php artisan migrate` | Membuat/memperbarui tabel `uploads`, `upload_attempts`, `upload_rows`. |
 | `setup.bat` (Windows) | Pembungkus tipis untuk `php tools/setup.php`. |
 
 ## Catatan repositori

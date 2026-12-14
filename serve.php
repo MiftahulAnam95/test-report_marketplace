@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   1. cek PHP 8.2+
  *   2. pastikan vendor/ ada (kalau belum: jalankan tools/setup.php)
  *   3. pastikan .env + APP_KEY + folder storage siap (tools/bootstrap-app.php)
+ *   4. pastikan database MySQL + tabel siap (buat + migrate bila perlu)
  *
  * Ini mencegah error "No application encryption key has been specified"
  * yang muncul bila `php artisan serve` dijalankan tanpa key:generate.
@@ -42,7 +43,9 @@ if (PHP_VERSION_ID < 80200) {
 if (! is_file($root.'/vendor/autoload.php')) {
     say('vendor/ belum ada. Menjalankan tools/setup.php dulu ...');
     say();
-    if (run($php.' '.escapeshellarg($root.'/tools/setup.php')) !== 0) {
+    $setupStatus = run($php.' '.escapeshellarg($root.'/tools/setup.php'));
+    // Kode 2 = dependensi siap tetapi database belum; server tetap dijalankan.
+    if ($setupStatus !== 0 && $setupStatus !== 2) {
         say();
         say('Setup belum berhasil, jadi server tidak dijalankan.');
         exit(1);
@@ -57,6 +60,25 @@ if (run($php.' '.escapeshellarg($root.'/tools/bootstrap-app.php')) !== 0) {
     exit(1);
 }
 say();
+
+// Database: dibuat otomatis bila belum ada, lalu migrate. Kegagalan di sini
+// tidak menghentikan server — halaman menampilkan status database merah.
+require_once $root.'/tools/lib/db.php';
+$dbConfig = db_config($root);
+if (db_uses_mysql($dbConfig)) {
+    if (db_ready($dbConfig)) {
+        say('Database '.$dbConfig['database'].' siap.');
+    } else {
+        $ensure = db_ensure($dbConfig);
+        say($ensure['ok'] ? 'Database: '.$ensure['message'] : 'Database: '.$ensure['message']);
+        if ($ensure['ok']) {
+            run($php.' artisan migrate --force');
+        } else {
+            say('Server tetap dijalankan; upload akan gagal sampai database siap.');
+        }
+    }
+    say();
+}
 
 $port = (string) ($argv[1] ?? '8000');
 if (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {

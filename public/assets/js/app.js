@@ -130,7 +130,9 @@ refreshLog();setInterval(refreshLog,5000);
 
 async function checkExcelHealth(){
  const el=$('excelHealth');
- try { const r=await fetch(actionUrl('health'),{cache:'no-store',headers:{'Accept':'application/json'}}); if(!r.ok) throw Error(); const d=await r.json(); const e=d.excel; el.className='alert small py-2 '+(e.ready?'alert-success':'alert-warning'); el.textContent=(e.ready?'Excel siap · ':'Excel belum siap · ')+e.message+(e.ready?'':' CSV tetap dapat diproses.'); }
- catch {el.className='alert alert-warning small py-2';el.textContent='Status PHP tidak dapat diperiksa. Pastikan aplikasi dijalankan melalui server PHP.';}
+ const db=$('dbHealth');
+ try { const r=await fetch(actionUrl('health'),{cache:'no-store',headers:{'Accept':'application/json'}}); if(!r.ok) throw Error(); const d=await r.json(); const e=d.excel; el.className='alert small py-2 '+(e.ready?'alert-success':'alert-warning'); el.textContent=(e.ready?'Excel siap · ':'Excel belum siap · ')+e.message+(e.ready?'':' CSV tetap dapat diproses.');
+  if(db){const q=d.database;if(q){db.className='alert small py-2 '+(q.ready?'alert-success':'alert-danger');db.textContent=(q.ready?'Database siap · ':'Database belum siap · ')+q.message;}} }
+ catch {el.className='alert alert-warning small py-2';el.textContent='Status PHP tidak dapat diperiksa. Pastikan aplikasi dijalankan melalui server PHP.';if(db){db.className='alert alert-warning small py-2';db.textContent='Status database tidak dapat diperiksa.';}}
 }
 checkExcelHealth();

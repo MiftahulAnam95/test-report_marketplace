@@ -62,7 +62,12 @@ if (! function_exists('asset_version')) {
 }
 
 if (! function_exists('upload_center_path')) {
-    /** Path absolut folder kerja Upload Center (uploads, results, log). */
+    /**
+     * Path absolut folder kerja Upload Center.
+     *
+     * Detail hasil parsing kini di MySQL; 'results' hanya dipakai untuk
+     * kompatibilitas berkas lama dan toolbox diagnostik.
+     */
     function upload_center_path(string $key): string
     {
         return match ($key) {

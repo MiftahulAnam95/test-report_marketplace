@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Services\DatabaseStatus;
 use App\Services\ExcelStatus;
 use App\Services\ResultStore;
 use App\Services\UploadLog;
@@ -18,7 +19,7 @@ use Throwable;
  * Dashboard Upload Center dan endpoint JSON-nya.
  *
  * Endpoint mengikuti struktur lama agar app.js tetap kompatibel:
- *   GET  /?action=health     status PhpSpreadsheet
+ *   GET  /?action=health     status PhpSpreadsheet + database
  *   GET  /?action=logs      200 baris log terakhir
  *   GET  /?action=download  unduh log lengkap
  *   GET  /?action=results    detail hasil parsing (pagination)
@@ -31,6 +32,7 @@ final class UploadCenterController extends Controller
         private readonly UploadLog $log,
         private readonly ResultStore $results,
         private readonly ExcelStatus $excel,
+        private readonly DatabaseStatus $database,
         private readonly UploadService $uploads,
     ) {}
 
@@ -64,7 +66,11 @@ final class UploadCenterController extends Controller
             return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
         }
 
-        return $this->json(['ok' => true, 'excel' => $this->excel->check()]);
+        return $this->json([
+            'ok' => true,
+            'excel' => $this->excel->check(),
+            'database' => $this->database->check(),
+        ]);
     }
 
     public function logs(Request $request): JsonResponse
