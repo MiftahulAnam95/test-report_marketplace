@@ -37,14 +37,79 @@ function isWindows(): bool
 }
 
 /**
- * Jalankan perintah dan teruskan keluarannya ke layar.
+ * Jalankan perintah, teruskan keluarannya ke layar, dan beri tanda berkala
+ * ketika perintah itu lama tidak mengeluarkan apa pun.
+ *
+ * Langkah seperti "Generating optimized autoload files" bisa memakan menit di
+ * Windows (antivirus memindai ribuan file). Tanpa tanda berkala, jendela
+ * terlihat seperti menggantung dan pengguna menutupnya di tengah jalan.
  */
-function run(string $command): int
+function run(string $command, int $quietSeconds = 15): int
 {
     say('  $ '.$command);
-    passthru($command.' 2>&1', $status);
 
-    return (int) $status;
+    $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    try {
+        $process = @proc_open($command, $descriptors, $pipes);
+    } catch (\Throwable) {
+        $process = false;
+    }
+
+    if (! is_resource($process)) {
+        // Fallback: perilaku lama bila proc_open tidak tersedia.
+        passthru($command.' 2>&1', $status);
+
+        return (int) $status;
+    }
+
+    foreach ($pipes as $pipe) {
+        stream_set_blocking($pipe, false);
+    }
+
+    $started = microtime(true);
+    $lastOutput = $started;
+    $lastTick = 0.0;
+    $exitCode = 0;
+
+    while (true) {
+        foreach ($pipes as $pipe) {
+            $chunk = (string) stream_get_contents($pipe);
+            if ($chunk !== '') {
+                echo $chunk;
+                $lastOutput = microtime(true);
+            }
+        }
+
+        $status = proc_get_status($process);
+        if (! $status['running']) {
+            // PHP < 8.3 kadang mengembalikan -1 pada pembacaan pertama setelah
+            // proses selesai; proc_close() di bawah dipakai sebagai cadangan.
+            $exitCode = (int) $status['exitcode'] === -1 ? 0 : (int) $status['exitcode'];
+            break;
+        }
+
+        $idle = microtime(true) - $lastOutput;
+        if ($idle >= $quietSeconds && (microtime(true) - $lastTick) >= $quietSeconds) {
+            $lastTick = microtime(true);
+            $elapsed = (int) round(microtime(true) - $started);
+            echo '  ... masih berjalan ('.$elapsed.' detik). Jangan tutup jendela ini.'.PHP_EOL;
+        }
+
+        usleep(200000);
+    }
+
+    // Baca sisa keluaran setelah proses selesai.
+    foreach ($pipes as $pipe) {
+        echo (string) stream_get_contents($pipe);
+        fclose($pipe);
+    }
+
+    $closed = proc_close($process);
+    if ($exitCode === 0 && $closed > 0) {
+        $exitCode = $closed;
+    }
+
+    return $exitCode;
 }
 
 /**
@@ -191,11 +256,16 @@ $php = escapeshellarg(PHP_BINARY);
 
 say();
 say('[3/5] composer install');
-say('  Memakai --no-scripts agar tidak menggantung pada hook package:discover.');
-if (run($composer.' install --no-interaction --no-scripts') !== 0) {
+say('  Composer akan menulis baris "Generating autoload files" (tanpa "optimized")');
+say('  karena classmap optimal dimatikan di composer.json — langkah itu yang membuat');
+say('  proses menggantung di Windows. Bila satu langkah diam lebih dari 15 detik,');
+say('  muncul tanda "masih berjalan". Jangan tutup jendela ini.');
+if (run($composer.' install --no-interaction --no-scripts --no-ansi') !== 0) {
     say('  GAGAL: composer install tidak selesai.');
     say('  Bila pesan menyebut ekstensi (ext-zip, ext-gd, dst), aktifkan di php.ini.');
-    say('  Coba manual: '.$composer.' install --no-interaction --no-scripts');
+    say('  Bila berhenti pada classmap/autoload, coba tanpa optimasi:');
+    say('    '.$composer.' install --no-interaction --no-scripts --no-ansi --no-autoloader');
+    say('    '.$composer.' dump-autoload --no-scripts --no-ansi');
 
     exit(1);
 }
@@ -231,6 +301,20 @@ if (! is_file($root.'/.env')) {
     }
 } else {
     say('  .env sudah ada, dibiarkan.');
+}
+
+// .env lama dari versi sebelum ada database memakai DB_CONNECTION=sqlite,
+// sehingga langkah database dilewati tanpa penjelasan. Perbaiki di sini.
+require_once $root.'/tools/lib/env.php';
+$envChanges = env_ensure_keys($root);
+if ($envChanges === []) {
+    say('  Konfigurasi database di .env sudah benar (mysql / test_report_marketplace).');
+} else {
+    say('  .env disesuaikan untuk MySQL:');
+    foreach ($envChanges as $change) {
+        say('    - '.$change);
+    }
+    say('  DB_PASSWORD tidak diubah; isi manual bila user MySQL punya password.');
 }
 
 if (run($php.' artisan key:generate --ansi') !== 0) {

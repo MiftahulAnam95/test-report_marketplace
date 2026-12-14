@@ -69,7 +69,16 @@ if (! $hasKey) {
     say('  APP_KEY sudah ada');
 }
 
-// 3. Folder yang wajib ada --------------------------------------------------
+// 3. Konfigurasi database ---------------------------------------------------
+// .env lama (sebelum fitur database) bisa masih sqlite; samakan agar handle
+// /api/health dan serve.php tidak melaporkan database yang salah.
+require_once $root.'/tools/lib/env.php';
+$envChanges = env_ensure_keys($root);
+if ($envChanges !== []) {
+    say('  .env disesuaikan: '.implode(', ', $envChanges));
+}
+
+// 4. Folder yang wajib ada --------------------------------------------------
 $directories = [
     'storage/app/uploads',
     'storage/app/results',
@@ -93,7 +102,7 @@ foreach ($directories as $directory) {
 }
 say('  folder storage/ dan bootstrap/cache/ siap');
 
-// 4. Cache lama (hanya bila vendor/ sudah ada) ------------------------------
+// 5. Cache lama (hanya bila vendor/ sudah ada) ------------------------------
 if (is_file($root.'/vendor/autoload.php')) {
     foreach (['bootstrap/cache/config.php', 'bootstrap/cache/routes-v7.php', 'bootstrap/cache/packages.php', 'bootstrap/cache/services.php'] as $stale) {
         if (is_file($root.'/'.$stale)) {
