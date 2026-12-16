@@ -46,10 +46,16 @@ final class DatabaseStatus
         }
 
         try {
-            if (! DB::getSchemaBuilder()->hasTable('upload_rows')) {
-                $status['message'] = 'Terhubung ke database '.$database.', tetapi tabel belum ada. Jalankan: php artisan migrate';
+            $schema = DB::getSchemaBuilder();
+            $hasLegacy = $schema->hasTable('uploads');
+            foreach (ResultStore::REQUIRED_TABLES as $table) {
+                if (! $schema->hasTable($table)) {
+                    $status['message'] = $hasLegacy
+                        ? 'Database '.$database.' masih memakai skema testing lama (tabel "'.$table.'" belum ada). Jalankan: php tools/setup.php (database dibangun ulang otomatis)'
+                        : 'Terhubung ke database '.$database.', tetapi tabel "'.$table.'" belum ada. Jalankan: php artisan migrate';
 
-                return $status;
+                    return $status;
+                }
             }
         } catch (QueryException $exception) {
             $status['message'] = $this->connectionMessage($exception, $database);

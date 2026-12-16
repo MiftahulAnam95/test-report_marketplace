@@ -70,9 +70,14 @@ if (db_uses_mysql($dbConfig)) {
         say('Database '.$dbConfig['database'].' siap.');
     } else {
         $ensure = db_ensure($dbConfig);
-        say($ensure['ok'] ? 'Database: '.$ensure['message'] : 'Database: '.$ensure['message']);
+        say('Database: '.$ensure['message']);
         if ($ensure['ok']) {
-            run($php.' artisan migrate --force');
+            if (db_schema_state($dbConfig) === 'legacy') {
+                say('Skema versi testing lama terdeteksi — database dibangun ulang ...');
+                run($php.' artisan migrate:fresh --force');
+            } else {
+                run($php.' artisan migrate --force');
+            }
         } else {
             say('Server tetap dijalankan; upload akan gagal sampai database siap.');
         }

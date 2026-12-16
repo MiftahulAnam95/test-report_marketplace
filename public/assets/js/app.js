@@ -66,7 +66,7 @@ function paintParsing(item,stage){
  const stages=['upload','stored','reading','parsing','done']; const fatal=stage==='done'&&p.complete===false; const at=fatal?(item.lastStage??2):stages.indexOf(stage); if(stage!=='done') item.lastStage=at; for(const el of $('stages').children){const i=stages.indexOf(el.dataset.stage);el.classList.toggle('active',!fatal&&i===at);el.classList.toggle('done',i<at);el.classList.toggle('stage-error',fatal&&i===at);}
 }
 function upload(item){return new Promise(resolve=>{
- const xhr=new XMLHttpRequest();const form=new FormData();form.append('id',item.id);form.append('file',item.file,item.file.name);
+ const xhr=new XMLHttpRequest();const form=new FormData();form.append('id',item.id);form.append('file',item.file,item.file.name);const period=$('uploadPeriod')?.value||'';const uploader=$('uploadUploader')?.value.trim()||'';if(period)form.append('period',period);if(uploader)form.append('uploader',uploader);
  let offset=0, pending='', final=null, stored=false, protocolError=false;
  item.parse=null;item.result=null;paintParsing(item,'upload');setItem(item,'uploading',0,'Mengirim file ke server');xhr.open('POST',config.upload);xhr.setRequestHeader('X-CSRF-TOKEN',config.csrf);xhr.setRequestHeader('Accept','application/x-ndjson');xhr.timeout=600000;
  function consume(last=false){
@@ -86,9 +86,9 @@ function upload(item){return new Promise(resolve=>{
  xhr.ontimeout=()=>{setItem(item,'failed',item.progress,'Timeout; status server belum pasti. Ulangi untuk konfirmasi.');resolve();};
  xhr.send(form);
 });}
-let resultKind='success', resultVersion=0, resultsAbort=null;
+let resultKind='success', resultVersion=0, resultsAbort=null;const viewing=[];
 function textNode(tag,value,className=''){const el=document.createElement(tag);el.textContent=value??'';if(className)el.className=className;return el;}
-function syncResultFiles(){const select=$('resultFile'),old=select.value;select.replaceChildren(new Option('Semua file','all'));for(const item of queue.filter(x=>x.result))select.add(new Option(item.file.name,item.id));if([...select.options].some(x=>x.value===old))select.value=old;}
+function syncResultFiles(){const select=$('resultFile'),old=select.value;select.replaceChildren(new Option('Semua file','all'));for(const item of [...queue,...viewing].filter(x=>x.result))select.add(new Option(item.file.name+(x.fromHistory?' (tersimpan)':''),item.id));if([...select.options].some(x=>x.value===old))select.value=old;}
 function resultGroup(item,row,groups){
  const key=item.id+'\u0000'+row.sheet;let g=groups.get(key);if(g)return g;
  const section=document.createElement('section');section.className='result-group';section.append(textNode('h3',`${item.file.name} / ${row.sheet}`));
@@ -103,7 +103,7 @@ function rowElement(row,g,kind){
 }
 async function loadResults(){
  const version=++resultVersion;if(resultsAbort)resultsAbort.abort();resultsAbort=new AbortController();const signal=resultsAbort.signal;
- const kind=resultKind, filter=$('resultFile').value;const items=queue.filter(x=>x.result&&(filter==='all'||x.id===filter));
+ const kind=resultKind, filter=$('resultFile').value;const items=[...queue,...viewing].filter(x=>x.result&&(filter==='all'||x.id===filter));
  for(const k of ['success','failed'])$('result'+k[0].toUpperCase()+k.slice(1)).textContent=items.reduce((n,x)=>n+x.result[k],0).toLocaleString('id-ID');
  const total=items.reduce((n,x)=>n+x.result[kind],0);$('resultTables').replaceChildren();let shown=0;const groups=new Map();
  if(!total){$('resultStatus').textContent=items.length?'0 row untuk tab ini.':'Belum ada hasil parsing.';$('resultTables').append(textNode('p','Tidak ada data untuk ditampilkan.','text-secondary text-center py-4 mb-0'));return;}
@@ -119,14 +119,86 @@ async function loadResults(){
 }
 function selectResult(kind){resultKind=kind;for(const k of ['Success','Failed']){const active=k.toLowerCase()===kind;const el=$('tab'+k);el.classList.toggle('active',active);el.setAttribute('aria-selected',active);}$('resultBody').setAttribute('aria-labelledby',kind==='success'?'tabSuccess':'tabFailed');loadResults();}
 $('tabSuccess').onclick=()=>selectResult('success');$('tabFailed').onclick=()=>selectResult('failed');$('resultFile').onchange=loadResults;$('reloadResults').onclick=loadResults;
-async function start(){if(running)return;running=true;updateSummary();try{let item;while((item=queue.find(x=>x.state==='queued'))){await upload(item);syncResultFiles();loadResults();await refreshLog();}}finally{running=false;updateSummary();refreshLog();}}
+async function start(){if(running)return;running=true;updateSummary();try{let item;while((item=queue.find(x=>x.state==='queued'))){await upload(item);syncResultFiles();loadResults();await refreshLog();}}finally{running=false;updateSummary();refreshLog();loadHistory();}}
 async function refreshLog(){if(logBusy)return;logBusy=true;try{const res=await fetch(actionUrl('logs'),{cache:'no-store',headers:{'Accept':'application/json'}});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(!data.ok)throw Error(data.message);$('log').textContent=data.log||'Belum ada aktivitas upload.';$('log').scrollTop=$('log').scrollHeight;$('logStatus').textContent='Terakhir diperbarui: '+new Date().toLocaleTimeString('id-ID');}catch(e){$('logStatus').textContent='Log tidak dapat dimuat: '+e.message;}finally{logBusy=false;}}
 $('choose').onclick=e=>{e.stopPropagation();$('files').click();};$('drop').onclick=e=>{if(e.target!==$('files'))$('files').click();};$('drop').onkeydown=e=>{if(e.target===$('drop')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('files').click();}};
 $('files').onchange=e=>{addFiles(e.target.files);e.target.value='';};
 for(const event of ['dragenter','dragover'])$('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.add('drag');});for(const event of ['dragleave','drop'])$('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.remove('drag');});$('drop').addEventListener('drop',e=>addFiles(e.dataTransfer.files));
 $('start').onclick=start;$('retry').onclick=()=>{for(const item of queue)if((item.state==='failed'||(item.state==='parsefailed'&&item.parse?.complete===false))&&!item.invalid)setItem(item,'queued',0,'Menunggu retry');start();};
 $('clear').onclick=()=>{if(running)return;queue.length=0;syncResultFiles();loadResults();$('parseBar').style.width='0%';$('parseBar').className='progress-bar bg-success';$('parseBar').parentElement.setAttribute('aria-valuenow',0);$('parseText').textContent='0%';$('parseDetail').textContent='Menunggu upload file.';for(const e of $('stages').children)e.classList.remove('active','done','stage-error');$('rows').innerHTML='<tr><td colspan="5" class="text-center text-secondary py-4">Belum ada file.</td></tr>';updateSummary();};$('refresh').onclick=refreshLog;
-refreshLog();setInterval(refreshLog,5000);
+
+const historyUrl = root?.dataset.uploadsEndpoint || '/api/uploads';
+const statusNames = {SUCCESS:'Berhasil',PARTIAL:'Sebagian',FAILED:'Gagal',EMPTY:'Kosong',SKIPPED:'Dilewati',STORED:'Tersimpan',RUNNING:'Berjalan'};
+async function loadHistory(){
+ const body=$('historyRows'); if(!body) return;
+ try{
+  const period=$('historyPeriod')?.value||''; const url=historyUrl+(period?'?period='+encodeURIComponent(period):'');
+  const r=await fetch(url,{cache:'no-store',headers:{'Accept':'application/json'}}); if(!r.ok) throw Error('HTTP '+r.status);
+  const d=await r.json(); if(!d.ok) throw Error(d.message||'Gagal memuat riwayat');
+  const list=d.uploads||[]; body.replaceChildren();
+  if(!list.length){body.innerHTML='<tr><td colspan="7" class="text-center text-secondary py-4">Belum ada upload tersimpan.</td></tr>';return;}
+  for(const up of list){
+   const tr=document.createElement('tr');
+   tr.append(textNode('td',up.created_at?new Date(up.created_at.replace(' ','T')).toLocaleString('id-ID'):'—','small'));
+   tr.append(textNode('td',up.period?up.period.label:'—','small'));
+   const nameTd=textNode('td',up.name,'fw-semibold'); tr.append(nameTd);
+   tr.append(textNode('td',up.uploader||'—','small'));
+   const st=textNode('td',''); const cls=up.status==='SUCCESS'?'success':up.status==='PARTIAL'?'warning':['FAILED','EMPTY'].includes(up.status)?'danger':'secondary';
+   st.append(textNode('span',statusNames[up.status]||up.status,'badge text-bg-'+cls)); tr.append(st);
+   const rowsTd=textNode('td',`${(up.success||0).toLocaleString('id-ID')} / ${(up.total||0).toLocaleString('id-ID')}`,'text-end small'); tr.append(rowsTd);
+   const act=textNode('td','');
+   if(up.attempt&&(up.total||0)>0){
+    const btn=document.createElement('button');btn.type='button';btn.className='btn btn-sm btn-outline-primary';btn.textContent='Lihat hasil';
+    btn.onclick=()=>openStored(up); act.append(btn);
+   }
+   tr.append(act); body.append(tr);
+  }
+ }catch(e){body.innerHTML='<tr><td colspan="7" class="text-center text-danger py-4">Riwayat tidak dapat dimuat: '+String(e.message||e)+'</td></tr>';}
+}
+function openStored(up){
+ let item=viewing.find(x=>x.id===up.id);
+ if(!item){
+  item={id:up.id,fromHistory:true,file:{name:up.name,size:0},state:'success',progress:100,note:'Tersimpan',parse:null,result:{status:up.status,total:up.total,expected:up.total,success:up.success,failed:up.failed,complete:true,reason:'',attempt:up.attempt}};
+  viewing.push(item);
+ }
+ syncResultFiles();
+ const select=$('resultFile'); if([...select.options].some(x=>x.value===up.id)) select.value=up.id;
+ loadResults();
+ $('resultPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('reloadHistory')?.addEventListener('click',loadHistory);$('historyPeriod')?.addEventListener('change',loadHistory);
+
+async function runRecap(){
+ const body=$('recapRows'); if(!body) return;
+ const column=$('recapColumn')?.value.trim()||''; const year=$('recapYear')?.value||'';
+ if(!column){body.innerHTML='<tr><td colspan="3" class="text-center text-secondary py-3">Isi nama kolom dulu.</td></tr>';return;}
+ body.innerHTML='<tr><td colspan="3" class="text-center text-secondary py-3">Menghitung…</td></tr>';
+ try{
+  const r=await fetch(actionUrl('summary')+'?'+new URLSearchParams({column,year}),{cache:'no-store',headers:{'Accept':'application/json'}});
+  if(!r.ok) throw Error('HTTP '+r.status);
+  const d=await r.json(); if(!d.ok) throw Error(d.message||'Rekap gagal');
+  body.replaceChildren();
+  if(!d.periods.length){body.innerHTML='<tr><td colspan="3" class="text-center text-secondary py-3">Tidak ada nilai angka untuk kolom itu pada tahun '+year+'.</td></tr>';return;}
+  let total=0;
+  for(const p of d.periods){
+   total+=p.value;
+   const tr=document.createElement('tr');
+   tr.append(textNode('td',p.period,'small fw-semibold'));
+   tr.append(textNode('td',p.value.toLocaleString('id-ID',{maximumFractionDigits:6}),'text-end'));
+   tr.append(textNode('td',p.rows.toLocaleString('id-ID'),'text-end small text-secondary'));
+   body.append(tr);
+  }
+  const tr=document.createElement('tr'); tr.className='table-light';
+  tr.append(textNode('td','Total setahun','small fw-bold'));
+  tr.append(textNode('td',total.toLocaleString('id-ID',{maximumFractionDigits:6}),'text-end fw-bold'));
+  tr.append(textNode('td','','text-end')); body.append(tr);
+ }catch(e){body.innerHTML='<tr><td colspan="3" class="text-center text-danger py-3">Rekap gagal: '+String(e.message||e)+'</td></tr>';}
+}
+$('recapRun')?.addEventListener('click',runRecap);
+$('recapColumn')?.addEventListener('keydown',e=>{if(e.key==='Enter')runRecap();});
+
+
+refreshLog();setInterval(refreshLog,5000);loadHistory();
 
 async function checkExcelHealth(){
  const el=$('excelHealth');

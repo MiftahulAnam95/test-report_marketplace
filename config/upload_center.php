@@ -36,6 +36,13 @@ return [
 
     'log_tail_lines' => (int) env('UPLOAD_LOG_TAIL_LINES', 200),
 
+    // Proyeksi nilai sel (upload_row_values) untuk data yang bisa di-SUM /
+    // GROUP BY. Di atas batas ini hanya arsip JSON yang ditulis.
+    'value_projection_row_limit' => (int) env('UPLOAD_VALUE_PROJECTION_ROW_LIMIT', 50000),
+
+    // Locale angka untuk parsing sel teks: 'id' (1.234,56) atau 'us' (1,234.56).
+    'number_locale' => (string) env('UPLOAD_NUMBER_LOCALE', 'id'),
+
     // Folder relatif terhadap storage_path('app'). Detail hasil parsing
     // disimpan di MySQL; 'results' hanya untuk berkas lama/diagnostik.
     'paths' => [

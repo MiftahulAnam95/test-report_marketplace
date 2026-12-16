@@ -80,6 +80,15 @@ if ($missingDrivers === []) {
     // Bukan masalah wajib: setup tetap bisa membuat database/migrasi sesudahnya.
     $dbCheck = db_check($dbConfig);
     line('Koneksi database', $dbCheck['label'], $dbCheck['ok']);
+    if ($dbCheck['ok'] && db_uses_mysql($dbConfig)) {
+        $state = db_schema_state($dbConfig);
+        line('Skema database', match ($state) {
+            'current' => 'skema produksi lengkap (7 tabel)',
+            'legacy' => 'skema testing lama — jalankan php tools/setup.php (dibangun ulang otomatis)',
+            'empty' => 'database kosong — jalankan php tools/setup.php atau php artisan migrate',
+            default => 'belum dapat diperiksa',
+        }, $state === 'current');
+    }
 }
 
 foreach (['storage/app/uploads', 'storage/app/results', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'bootstrap/cache'] as $dir) {

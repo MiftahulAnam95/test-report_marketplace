@@ -66,8 +66,9 @@ final class UploadService
      * Callback $onEvent menerima event NDJSON: "stored", "progress", "done".
      *
      * @param  callable(array):void  $onEvent
+     * @param  array{period?:string|null,uploader?:string|null}  $meta
      */
-    public function store(UploadedFile $file, string $id, callable $onEvent): array
+    public function store(UploadedFile $file, string $id, callable $onEvent, array $meta = []): array
     {
         $uploads = $this->uploadsDirectory();
         [$extension, $name] = $this->validate($file);
@@ -91,13 +92,14 @@ final class UploadService
                     throw new RuntimeException('Upload ID sudah digunakan oleh file berbeda.');
                 }
 
-                $this->results->registerUpload($id, $name, $extension, $size, hash_file('sha256', $destination));
+                $meta['storage_path'] = 'storage/app/uploads/'.basename($destination);
+                $this->results->registerUpload($id, $name, $extension, $size, hash_file('sha256', $destination), $meta);
 
                 if (! $this->log->append('INFO', 'UPLOAD_CONFIRMED', $id, $name, $size, 'File sudah tersimpan: '.basename($destination))) {
                     throw new RuntimeException('Gagal menulis log konfirmasi.');
                 }
 
-                return $this->finish($destination, $extension, $id, $name, $size, $onEvent);
+                return $this->finish($destination, $extension, $id, $name, $size, $onEvent, $meta);
             }
 
             if (! $this->log->append('INFO', 'UPLOAD_RECEIVED', $id, $name, $size, 'File diterima oleh server.')) {
@@ -107,7 +109,8 @@ final class UploadService
             $this->move($file, $uploads, $id.'.'.$extension);
             @chmod($destination, 0640);
 
-            $this->results->registerUpload($id, $name, $extension, $size, hash_file('sha256', $destination));
+            $meta['storage_path'] = 'storage/app/uploads/'.basename($destination);
+            $this->results->registerUpload($id, $name, $extension, $size, hash_file('sha256', $destination), $meta);
 
             if (! $this->log->append('INFO', 'UPLOAD_SUCCESS', $id, $name, $size, 'Tersimpan sebagai '.basename($destination))) {
                 $removed = @unlink($destination);
@@ -120,7 +123,7 @@ final class UploadService
                     : 'Gagal menulis log; status penyimpanan belum pasti. Ulangi untuk konfirmasi.');
             }
 
-            return $this->finish($destination, $extension, $id, $name, $size, $onEvent);
+            return $this->finish($destination, $extension, $id, $name, $size, $onEvent, $meta);
         } finally {
             @flock($lock, LOCK_UN);
             fclose($lock);
@@ -153,7 +156,7 @@ final class UploadService
     /**
      * @param  callable(array):void  $onEvent
      */
-    private function finish(string $destination, string $extension, string $id, string $name, int $size, callable $onEvent): array
+    private function finish(string $destination, string $extension, string $id, string $name, int $size, callable $onEvent, array $meta = []): array
     {
         $onEvent(['type' => 'stored', 'id' => $id, 'message' => 'File tersimpan di server.']);
 
@@ -165,6 +168,7 @@ final class UploadService
                 $name,
                 $size,
                 $onEvent,
+                $meta,
             );
 
             $onEvent([
