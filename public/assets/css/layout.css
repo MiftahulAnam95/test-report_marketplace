@@ -22,11 +22,8 @@ body.app-body::before{
   display:flex;flex-direction:column;padding:18px 14px 16px;gap:14px;
   position:sticky;top:0;height:100vh;overflow-y:auto;
 }
-.app-brand{display:flex;align-items:center;gap:10px;text-decoration:none;padding:4px 6px 10px}
-.app-brand img{display:block;flex:0 0 auto}
-.app-brand-text{font-size:1.02rem;line-height:1.16;font-weight:700;color:#0d2547;letter-spacing:-.01em}
-.app-brand-text strong{display:block;font-weight:800}
-.app-brand-text em{font-style:normal;color:var(--blue-strong)}
+.app-brand{display:block;text-decoration:none;padding:2px 4px 12px}
+.app-brand img{display:block;width:100%;max-width:248px;height:auto}
 
 .app-nav{display:flex;flex-direction:column;gap:6px}
 .app-nav-link{
@@ -68,7 +65,8 @@ details.app-nav-group[open]>summary .nav-chevron{transform:rotate(180deg)}
 @media (max-width: 980px){
   .app-shell{flex-direction:column}
   .app-sidebar{width:100%;flex:0 0 auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center}
-  .app-brand{padding-bottom:0}
+  .app-brand{padding:2px 4px 12px}
+  .app-brand img{max-width:230px}
   .app-nav{flex:1 1 100%;flex-direction:row;flex-wrap:wrap}
   .app-nav-group,.app-nav-link{flex:1 1 210px}
   .app-nav-sub{position:static}

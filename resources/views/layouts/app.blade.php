@@ -17,9 +17,8 @@
 @endphp
 <div class="app-shell">
     <aside class="app-sidebar" id="sidebar">
-        <a class="app-brand" href="{{ url('/') }}">
-            <img src="{{ asset('assets/img/logo-mark.png') }}" alt="Logo" width="58" height="58">
-            <span class="app-brand-text">Sistem Manajemen<strong>Transaksi <em>Marketplace</em></strong></span>
+        <a class="app-brand" href="{{ url('/') }}" aria-label="Sistem Manajemen Transaksi Marketplace — Dashboard">
+            <img src="{{ asset('assets/img/logo.png') }}" alt="Sistem Manajemen Transaksi Marketplace" width="720" height="184">
         </a>
         <nav class="app-nav" aria-label="Navigasi utama">
             <a class="app-nav-link {{ $section === 'dashboard' ? 'is-active' : '' }}" href="{{ url('/') }}">

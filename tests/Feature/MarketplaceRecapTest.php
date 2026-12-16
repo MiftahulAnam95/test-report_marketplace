@@ -105,13 +105,16 @@ final class MarketplaceRecapTest extends TestCase
         $dashboard = $this->get('/');
         $dashboard->assertOk();
         $dashboard->assertSee('app-sidebar', false);
-        $dashboard->assertSee('logo-mark.png', false);
+        // Logo asli (gambar utuh: ikon + tulisan), bukan teks HTML.
+        $dashboard->assertSee('assets/img/logo.png', false);
+        $dashboard->assertDontSee('app-brand-text', false);
+        $dashboard->assertSee('alt="Sistem Manajemen Transaksi Marketplace"', false);
         $dashboard->assertSee('Rekap Data Per File', false);
         $dashboard->assertSee('Rekap Data Per Customer', false);
         $dashboard->assertSee('Rekap Data File Bertamed', false);
         $dashboard->assertSee('Rekap Data CS Saimed', false);
         $dashboard->assertSee('Log Aktivitas', false);
-        $dashboard->assertSee('Sistem Manajemen', false);
+        $dashboard->assertSee('Sistem Manajemen Transaksi Marketplace', false);
 
         $file = $this->get('/rekap-file/bertamed');
         $file->assertOk();

@@ -263,7 +263,7 @@ resources/views/layouts/app.blade.php      sidebar + logo + menu
 resources/views/upload-center.blade.php    halaman Dashboard
 resources/views/pages/                     rekap-file, recap-customer, activity
 public/.htaccess                  rewrite Apache + tolak berkas titik
-public/assets/{css/app.css,css/layout.css,js/app.js,js/recap.js,img/logo-mark.png,vendor/bootstrap/}
+public/assets/{css/app.css,css/layout.css,js/app.js,js/recap.js,img/logo.png,vendor/bootstrap/}
 storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
 storage/logs/upload_log.txt       log operasional
 database/migrations/              7 tabel skema produksi (lihat 'Skema database')
@@ -293,7 +293,7 @@ hanya muncul bila file berbeda memakai periode sama **dalam marketplace yang sam
 bila kolom nominal diisi — jumlah nominalnya. Kolom `CS` dan kolom nominal dicocokkan
 setelah dinormalisasi (huruf kecil, spasi dirapatkan).
 
-Aset baru: `public/assets/img/logo-mark.png` (logo sidebar), `favicon.png`/`favicon.ico`,
+Aset baru: `public/assets/img/logo.png` (logo asli apa adanya — ikon + tulisan "Sistem Manajemen Transaksi Marketplace", dipakai utuh di sidebar), `favicon.png`/`favicon.ico`,
 `public/assets/css/layout.css` (sidebar + latar biru), `public/assets/js/recap.js`
 (halaman rekap & log aktivitas).
 
