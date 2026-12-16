@@ -347,10 +347,24 @@ if (! db_uses_mysql($dbConfig)) {
 }
 
 if (! isset($dbFailed)) {
-    if (run($php.' artisan migrate --force --ansi') !== 0) {
+    // Skema versi testing lama (sebelum model produksi) tidak bisa di-upgrade
+    // lewat migrasi biasa karena file migrasinya bernama sama. Karena itu
+    // database dibangun ulang; isinya hanya data uji dari versi lama.
+    $state = db_schema_state($dbConfig);
+    if ($state === 'legacy') {
+        say('  Skema versi testing lama terdeteksi (tabel tanpa kolom periode/nilai sel).');
+        say('  Database dibangun ulang ke skema produksi ...');
+        $migrateStatus = run($php.' artisan migrate:fresh --force --ansi');
+        $schemaNote = 'Skema produksi (report_periods, uploads, upload_attempts, upload_columns, upload_rows, upload_row_values, upload_events) siap.';
+    } else {
+        $migrateStatus = run($php.' artisan migrate --force --ansi');
+        $schemaNote = 'Tabel report_periods, uploads, upload_attempts, upload_columns, upload_rows, upload_row_values, upload_events siap.';
+    }
+
+    if ($migrateStatus !== 0) {
         say('  GAGAL: migrate tidak selesai. Coba manual: '.$php.' artisan migrate');
     } else {
-        say('  Tabel uploads, upload_attempts, upload_rows siap.');
+        say('  '.$schemaNote);
     }
 }
 

@@ -28,6 +28,7 @@ final class ParseService
 
     /**
      * @param  callable(array):void|null  $onProgress  dipanggil setiap ada progres
+     * @param  array{period?:string|null,uploader?:string|null,storage_path?:string|null}  $meta
      * @return array{status:string,total:int,expected:int|null,success:int,failed:int,complete:bool,reason:string,attempt:string|null}
      */
     public function parse(
@@ -37,19 +38,25 @@ final class ParseService
         string $name,
         int $size,
         ?callable $onProgress = null,
+        array $meta = [],
     ): array {
         // Retry dengan ID yang sama tidak mengulang parsing yang sudah tuntas.
         $cached = $this->results->completedSummary($id);
         if ($cached !== null) {
+            // Metadata (periode/pengunggah) tetap diperbarui untuk retry.
+            $this->results->registerUpload($id, $name, $extension, $size, null, $meta);
+
             return $cached;
         }
 
-        $this->results->registerUpload($id, $name, $extension, $size);
+        $this->results->registerUpload($id, $name, $extension, $size, null, $meta);
 
         if (! in_array($extension, (array) uc_config('parse_extensions', ['xlsx', 'csv']), true)) {
             if (! $this->log->append('INFO', 'PARSE_SKIPPED', $id, $name, $size, 'Format hanya disimpan.')) {
                 throw new RuntimeException('Gagal menulis log.');
             }
+
+            $this->results->recordEvent($id, null, 'INFO', 'PARSE_SKIPPED', 'Format hanya disimpan.', ['extension' => $extension]);
 
             return [
                 'status' => 'SKIPPED',
@@ -95,6 +102,7 @@ final class ParseService
             $streams = $this->results->openStreams($id, $attempt);
 
             $write('INFO', 'PARSE_STARTED', 'Format='.$extension);
+            $this->results->recordEvent($id, $attempt, 'INFO', 'PARSE_STARTED', 'Format='.$extension, ['name' => $name, 'size' => $size]);
             $progress('reading');
 
             $emit = function (string $event, string $sheet, int $row, string $rowReason, array $header, array $values) use (&$success, &$failed, $progress, $streams, $write): void {
@@ -203,6 +211,14 @@ final class ParseService
             );
 
             $this->results->writeSummary($id, $attempt, $summary);
+            $this->results->recordEvent(
+                $id,
+                $attempt,
+                $status === 'SUCCESS' ? 'INFO' : ($status === 'FAILED' ? 'ERROR' : 'WARN'),
+                'PARSE_SUMMARY',
+                sprintf('STATUS=%s | TOTAL=%d | SUCCESS=%d | FAILED=%d', $status, $success + $failed, $success, $failed),
+                ['status' => $status, 'total' => $success + $failed, 'success' => $success, 'failed' => $failed, 'expected' => $expected],
+            );
 
             if ($done) {
                 $progress('done');

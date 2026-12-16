@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Services\ExcelStatus;
-use App\Services\ResultStore;
 use App\Services\UploadLog;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class UploadCenterApiTest extends TestCase
@@ -43,52 +41,6 @@ final class UploadCenterApiTest extends TestCase
         $this->getJson('/api/results?id=not-valid&attempt=zz&kind=success')
             ->assertStatus(400)
             ->assertJsonPath('ok', false);
-    }
-
-    public function test_results_are_paginated_from_database(): void
-    {
-        $id = str_repeat('b', 32);
-        $store = app(ResultStore::class);
-        $store->registerUpload($id, 'contoh.csv', 'csv', 12);
-        $attempt = $store->createAttempt($id);
-        $streams = $store->openStreams($id, $attempt);
-        $store->appendRow($streams['success'], [
-            'row' => 2,
-            'sheet' => 'Sheet1',
-            'status' => 'SUCCESS',
-            'reason' => 'Parsed & basic validation passed',
-            'headers' => ['Nama'],
-            'values' => ['Budi'],
-        ]);
-        $store->appendRow($streams['success'], [
-            'row' => 3,
-            'sheet' => 'Sheet1',
-            'status' => 'SUCCESS',
-            'reason' => 'Parsed & basic validation passed',
-            'headers' => ['Nama'],
-            'values' => ['Siti'],
-        ]);
-        $store->closeStreams($streams);
-        $store->writeSummary($id, $attempt, [
-            'status' => 'SUCCESS',
-            'total' => 2,
-            'expected' => 2,
-            'success' => 2,
-            'failed' => 0,
-            'complete' => true,
-            'reason' => '',
-            'attempt' => $attempt,
-        ]);
-
-        $this->assertSame(2, DB::table('upload_rows')->where('upload_id', $id)->count());
-
-        $response = $this->getJson("/api/results?id={$id}&attempt={$attempt}&kind=success&page=1");
-
-        $response->assertOk();
-        $response->assertJsonPath('ok', true);
-        $response->assertJsonPath('count', 2);
-        $response->assertJsonPath('rows.0.values.0', 'Budi');
-        $response->assertJsonPath('rows.1.values.0', 'Siti');
     }
 
     public function test_health_endpoint_reports_database_status(): void

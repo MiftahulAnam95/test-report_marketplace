@@ -27,7 +27,7 @@ riwayat upload, ringkasan attempt, dan detail setiap row.
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan migrate          # buat tabel uploads/upload_attempts/upload_rows
+php artisan migrate          # buat 7 tabel skema produksi (lihat 'Skema database')
 php artisan serve            # http://127.0.0.1:8000
 ```
 
@@ -120,7 +120,8 @@ Kesalahan umum:
 | `php -v` menampilkan PHP < 8.2 | XAMPP lama. Perbarui XAMPP karena Laravel 12 membutuhkan PHP 8.2+. |
 | `package:discover` gagal setelah install | `composer install --no-scripts` lalu `php artisan package:discover`. Setup sudah memakai cara ini. |
 | `SQLSTATE[HY000] [2002] Connection refused` saat buka aplikasi | MySQL belum jalan. Start MySQL di XAMPP Control Panel, lalu `php tools\setup.php` untuk membuat database + tabel. |
-| `SQLSTATE[HY000] [1049] Unknown database 'test_report_marketplace'` | Database belum dibuat. Jalankan `setup.bat` (membuat otomatis) atau buat manual di phpMyAdmin lalu `php artisan migrate`. |
+| `SQLSTATE[HY000] [1049] Unknown database 'test_report_marketplace'` | Database belum dibuat (mis. terhapus di phpMyAdmin). Jalankan `setup.bat` / `php tools\setup.php` — database dibuat ulang otomatis lalu tabelnya dibuat. Manual: buat database di phpMyAdmin lalu `php artisan migrate --force`. |
+| Pesan "masih memakai skema testing lama" di `/api/health` | Database masih berskema uji (3 tabel). Jalankan `php tools\setup.php` atau `php artisan migrate:fresh --force` — database dibangun ulang ke 7 tabel produksi. |
 | `could not find driver` / `pdo_mysql` hilang | Aktifkan `extension=pdo_mysql` di `php.ini`, restart, cek `php tools\check-env.php`. |
 | Upload berhenti dengan pesan "Database belum siap" | Buka `/api/health` untuk melihat penyebabnya (server mati, database belum ada, atau migrasi belum dijalankan). |
 | Berhenti/menggantung di `Generating optimized autoload files` | Pembuatan classmap optimal: Composer membaca ±5.850 file vendor, lambat di Windows + antivirus. `optimize-autoloader` kini `false`, jadi cukup `git pull` lalu ulangi `setup.bat` — Composer hanya menulis `Generating autoload files`. Bila sudah terlanjur macet: `Ctrl+C`, lalu `composer install --no-scripts --no-autoloader` dan `composer dump-autoload --no-scripts`. |
@@ -184,17 +185,58 @@ Konfigurasi database (`.env`):
 | `DB_USERNAME` | `root` | User MySQL |
 | `DB_PASSWORD` | (kosong) | Password MySQL XAMPP |
 
-### Skema database
+### Skema database (produksi)
 
-| Tabel | Isi |
-| --- | --- |
-| `uploads` | satu baris per file: nama asli, ekstensi, ukuran, checksum SHA-256, status, ringkasan row |
-| `upload_attempts` | satu baris per percobaan parsing (status, total, expected, sukses, gagal, complete) |
-| `upload_rows` | detail setiap row (`kind` success/failed, nomor row, sheet, alasan, `headers` JSON, `values` JSON) |
+Skema dirancang untuk **laporan bulanan** (7.000 row/bulan, 20 kolom → 7.000 baris `upload_rows`
++ ±140.000 baris `upload_row_values` per laporan). Semua tabel InnoDB `utf8mb4`.
 
-Detail row ditulis dengan `INSERT` batch 500 baris (`app/Services/RowBuffer.php`) agar file
-250 ribu row tetap cepat. Index `upload_rows_page_index (upload_id, attempt, kind, row_number)`
-membuat pagination `/api/results` tetap ringan.
+| Tabel | Isi | Kunci / index |
+| --- | --- | --- |
+| `report_periods` | periode laporan bulanan: `year`, `month`, `label` ("November 2026") | `UNIQUE(year, month)` |
+| `uploads` | satu baris per file: `upload_id` (hex 32), `period_id` → periode, `original_name`, `extension`, `size_bytes`, `checksum_sha256`, `storage_path`, `uploaded_by`, `status`, `latest_attempt`, ringkasan `total_rows`/`success_rows`/`failed_rows`, `reason`, `archived_at` | `UNIQUE(upload_id)`, `INDEX(created_at)`, `INDEX(status)`, `INDEX(period_id, status)`, `INDEX(uploaded_by, created_at)` |
+| `upload_attempts` | satu baris per percobaan parsing: `status`, `total`, `expected`, `success`, `failed`, `complete`, `reason`, `started_at`, `finished_at`, `duration_ms` | `UNIQUE(upload_id, attempt)` → `uploads(upload_id)` CASCADE |
+| `upload_columns` | katalog kolom per `(upload_id, attempt, sheet, position)`: `name`, `normalized_name`, `inferred_type` (`integer`/`decimal`/`date`/`boolean`/`text`) | `UNIQUE(upload_id, attempt, sheet, position)`, `INDEX(upload_id, attempt, normalized_name)` |
+| `upload_rows` | arsip tiap row apa adanya: `kind` (`success`/`failed`), `row_number`, `sheet`, `reason_code` (`EMPTY_ROW`, `COLUMN_MISMATCH`, …), `reason`, `headers` JSON, `values` JSON | `INDEX(upload_id, attempt, kind, row_number)` (pagination `/api/results`), `INDEX(upload_id, attempt, kind, reason_code)` |
+| `upload_row_values` | proyeksi nilai tiap sel: `row_id` → `upload_rows`, `column_id` → `upload_columns`, `value_text`, `value_num DECIMAL(24,6)`, `value_date` | `INDEX(row_id)`, `INDEX(column_id)`, `INDEX(upload_id, attempt, column_id, value_num)` |
+| `upload_events` | audit trail: `upload_id`, `attempt`, `level`, `event` (`PARSE_STARTED`, `PARSE_SUMMARY`, …), `message`, `context` JSON, `created_at` | `INDEX(upload_id, created_at)`, `INDEX(event, created_at)` |
+
+**Cara kerjanya (hybrid):**
+- `upload_rows.headers/values` tetap menyimpan isi file **apa adanya** (arsip/bukti) dan dipakai
+  halaman detail hasil — jadi `/api/results` tidak berubah kontraknya.
+- Untuk row **sukses**, tiap sel juga ditulis ke `upload_row_values` dalam bentuk yang bisa
+  di-query: teks, angka (`1.234,56` → `1234.56`, locale `UPLOAD_NUMBER_LOCALE=id`), dan tanggal.
+  Row gagal hanya diarsipkan di `upload_rows` (tidak diproyeksikan).
+- Proyeksi dibatasi `UPLOAD_VALUE_PROJECTION_ROW_LIMIT` (default 50.000 row per upload); di atas
+  itu hanya arsip JSON yang ditulis sehingga file raksasa tidak menghasilkan jutaan baris nilai.
+- Penulisan batch 500 row (`RowBuffer`) dipecah otomatis bila satu batch melewati ±4 MB
+  (aman terhadap `max_allowed_packet` MySQL 16 MB).
+
+Rincian kolom, index, volume data, dan jalur upgrade ada di [`docs/database-design.md`](docs/database-design.md).
+
+Contoh query rekap (atau lewat UI **Rekap per periode** / `GET /api/summary?column=Total%20Penjualan&year=2026`):
+
+```sql
+SELECT p.label AS periode, SUM(v.value_num) AS total
+FROM upload_row_values v
+JOIN upload_columns c ON c.id = v.column_id
+JOIN uploads u ON u.upload_id = v.upload_id
+JOIN report_periods p ON p.id = u.period_id
+WHERE c.normalized_name = 'total penjualan'
+  AND v.attempt = u.latest_attempt
+  AND p.year = 2026
+GROUP BY p.year, p.month, p.label
+ORDER BY p.month;
+```
+
+**Upgrade dari skema testing lama.** Database lama (3 tabel tanpa `period_id`,
+`upload_columns`, `upload_row_values`, `upload_events`) terdeteksi otomatis oleh
+`tools/setup.php` / `serve.php` lalu dibangun ulang dengan `php artisan migrate:fresh`
+(isinya hanya data uji). Manual: `php artisan migrate:fresh --force`. Database yang
+terhapus (mis. di phpMyAdmin) dibuat ulang otomatis oleh `setup.bat` — atau:
+
+```bat
+php tools\setup.php
+```
 
 Setelah mengubah konfigurasi jalankan `php artisan config:clear`.
 
@@ -210,7 +252,8 @@ app/Services/
   UploadService.php               validasi, penyimpanan idempoten, retry tanpa duplikat
   ParseService.php                orkestrasi parsing, status SUCCESS/PARTIAL/FAILED/EMPTY/SKIPPED
   RowParser.php                   validasi header/row CSV & XLSX
-  ResultStore.php                 metadata upload + attempt + detail row (MySQL)
+  ResultStore.php                 metadata upload + attempt + kolom + detail row + nilai sel (MySQL)
+  ReportQuery.php                 rekap SUM kolom per periode dari upload_row_values
   RowBuffer.php                   buffer INSERT batch 500 row
   DatabaseStatus.php              status koneksi database untuk /api/health
   UploadLog.php                   log TXT (200 baris terakhir di UI, unduh lengkap)
@@ -221,7 +264,7 @@ public/.htaccess                  rewrite Apache + tolak berkas titik
 public/assets/{css/app.css,js/app.js,vendor/bootstrap/}
 storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
 storage/logs/upload_log.txt       log operasional
-database/migrations/              skema uploads/upload_attempts/upload_rows
+database/migrations/              7 tabel skema produksi (lihat 'Skema database')
 tools/lib/db.php                  helper koneksi + pembuatan database untuk skrip setup
 ```
 
@@ -234,11 +277,14 @@ tools/lib/db.php                  helper koneksi + pembuatan database untuk skri
 | GET | `/api/logs` | 200 baris log terakhir |
 | GET | `/api/download` | Unduh log lengkap (txt) |
 | GET | `/api/results?id=&attempt=&kind=&page=` | Detail hasil parsing (pagination 250) |
+| GET | `/api/uploads?period=YYYY-MM&limit=` | Riwayat upload tersimpan (terbaru dulu, opsional filter periode) |
+| GET | `/api/summary?column=&year=` | Rekap SUM satu kolom per periode laporan |
 | POST | `/api/reject` | Catat file yang ditolak browser |
 | POST | `/api/upload` | Upload + parsing, respons NDJSON |
 
 Pola lama tetap bekerja untuk kompatibilitas: `/?action=health`, `/?action=logs`,
-`/?action=download`, `/?action=results`, `/?action=reject` dan `POST /api.php`.
+`/?action=download`, `/?action=results`, `/?action=reject`, `/?action=uploads`,
+`/?action=summary` dan `POST /api.php`.
 
 ## Deployment
 
@@ -347,7 +393,7 @@ NDJSON), retry file yang sama, dan file > 100 MB (harus ditolak rapi).
 | `php tools/bootstrap-app.php` | Buat `.env` + `APP_KEY` + folder `storage/` tanpa Composer. |
 | `php tools/setup.php` | Diagnosa + Composer (unduh otomatis bila perlu) + `composer install` + buat database + migrate. |
 | `php tools/check-env.php` | Diagnosa saja: versi PHP, ekstensi, izin folder, batas upload, status koneksi database. |
-| `php artisan migrate` | Membuat/memperbarui tabel `uploads`, `upload_attempts`, `upload_rows`. |
+| `php artisan migrate` | Membuat/memperbarui 7 tabel skema produksi (`report_periods`, `uploads`, `upload_attempts`, `upload_columns`, `upload_rows`, `upload_row_values`, `upload_events`). |
 | `setup.bat` (Windows) | Pembungkus tipis untuk `php tools/setup.php`. |
 
 ## Catatan repositori

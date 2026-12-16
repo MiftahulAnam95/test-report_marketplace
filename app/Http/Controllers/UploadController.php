@@ -30,8 +30,12 @@ final class UploadController extends Controller
         }
 
         $uploader = $uploads;
+        $meta = [
+            'period' => $request->input('period'),
+            'uploader' => $request->input('uploader'),
+        ];
 
-        return response()->stream(function () use ($request, $uploader, $id): void {
+        return response()->stream(function () use ($request, $uploader, $id, $meta): void {
             @set_time_limit(0);
             ignore_user_abort(true);
 
@@ -44,7 +48,7 @@ final class UploadController extends Controller
             };
 
             try {
-                $uploader->store($request->file('file'), $id, $emit);
+                $uploader->store($request->file('file'), $id, $emit, $meta);
             } catch (Throwable $exception) {
                 $emit([
                     'type' => 'done',

@@ -110,13 +110,51 @@ function db_ensure(array $config): array
 }
 
 /**
- * Sudah terhubung ke database dan tabel utama tersedia.
+ * Keadaan skema database:
+ *   - 'empty'   : database ada tetapi belum ada tabel uploads
+ *   - 'legacy'  : skema versi testing lama (uploads ada, upload_row_values belum)
+ *   - 'current' : skema produksi (semua tabel utama ada)
+ *   - 'unknown' : database belum ada / tidak bisa dihubungi
+ */
+function db_schema_state(array $config): string
+{
+    try {
+        $pdo = db_connect($config, $config['database']);
+    } catch (Throwable) {
+        return 'unknown';
+    }
+
+    try {
+        $check = static function (string $table) use ($pdo): bool {
+            $found = $pdo->query('SHOW TABLES LIKE '.$pdo->quote($table))->fetchAll();
+
+            return $found !== [];
+        };
+
+        if (! $check('uploads')) {
+            return 'empty';
+        }
+
+        foreach (['report_periods', 'upload_columns', 'upload_row_values', 'upload_events'] as $table) {
+            if (! $check($table)) {
+                return 'legacy';
+            }
+        }
+
+        return 'current';
+    } catch (Throwable) {
+        return 'unknown';
+    }
+}
+
+/**
+ * Sudah terhubung ke database dan skema produksi tersedia.
  */
 function db_ready(array $config): bool
 {
     try {
         $pdo = db_connect($config, $config['database']);
-        $pdo->query('SELECT 1 FROM upload_rows LIMIT 1');
+        $pdo->query('SELECT 1 FROM upload_row_values LIMIT 1');
 
         return true;
     } catch (Throwable) {

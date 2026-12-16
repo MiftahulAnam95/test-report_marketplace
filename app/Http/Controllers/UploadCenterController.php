@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\DatabaseStatus;
 use App\Services\ExcelStatus;
+use App\Services\ReportQuery;
 use App\Services\ResultStore;
 use App\Services\UploadLog;
 use App\Services\UploadService;
@@ -23,6 +24,8 @@ use Throwable;
  *   GET  /?action=logs      200 baris log terakhir
  *   GET  /?action=download  unduh log lengkap
  *   GET  /?action=results    detail hasil parsing (pagination)
+ *   GET  /?action=uploads    riwayat upload tersimpan (opsional ?period=YYYY-MM)
+ *   GET  /?action=summary    rekap SUM satu kolom per periode (?column=&year=)
  *   POST /?action=reject    catat file yang ditolak browser
  *   POST /api/upload        simpan file + parsing (NDJSON streaming)
  */
@@ -55,6 +58,8 @@ final class UploadCenterController extends Controller
             'logs' => $this->logs($request),
             'download' => $this->download($request),
             'results' => $this->results($request),
+            'uploads' => $this->uploadsList($request),
+            'summary' => $this->summary($request),
             'reject' => $this->reject($request),
             default => $this->json(['ok' => false, 'message' => 'Endpoint tidak ditemukan.'], 404),
         };
@@ -150,6 +155,53 @@ final class UploadCenterController extends Controller
         }
 
         return $this->json(['ok' => true, ...$data]);
+    }
+
+    public function uploadsList(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        $period = $request->query('period');
+        if ($period !== null && (! is_string($period) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period) !== 1)) {
+            return $this->json(['ok' => false, 'message' => 'Format periode harus YYYY-MM.'], 400);
+        }
+
+        try {
+            $uploads = $this->results->recentUploads($period, (int) $request->query('limit', 20));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Riwayat upload belum dapat dibaca.'], 503);
+        }
+
+        return $this->json(['ok' => true, 'uploads' => $uploads]);
+    }
+
+    public function summary(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        $column = $request->query('column');
+        $year = $request->query('year', (string) now()->year);
+
+        if (! is_string($column) || trim($column) === '' || strlen($column) > 255
+            || ! is_string($year) || preg_match('/^(19|20|21)\d{2}$/', $year) !== 1) {
+            return $this->json(['ok' => false, 'message' => 'Parameter rekap tidak valid (column, year).'], 400);
+        }
+
+        try {
+            $rows = ReportQuery::sumByPeriod($column, (int) $year);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Rekap belum dapat dihitung.'], 503);
+        }
+
+        return $this->json(['ok' => true, 'column' => trim($column), 'year' => (int) $year, 'periods' => $rows]);
     }
 
     public function reject(Request $request): JsonResponse

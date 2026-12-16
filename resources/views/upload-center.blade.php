@@ -20,6 +20,7 @@
       data-upload-endpoint="{{ url('/api/upload') }}"
       data-action-endpoint="{{ url('/') }}"
       data-csrf="{{ csrf_token() }}"
+      data-uploads-endpoint="{{ url('/api/uploads') }}"
       id="uploadCenter">
     <div class="mb-4">
         <div class="eyebrow">OPERATIONS / FILE MANAGEMENT</div>
@@ -41,6 +42,19 @@
 
     <section class="panel mb-4 p-3 p-md-4">
         <h2 class="h5 fw-bold mb-3">Upload files</h2>
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-md-4">
+                <label for="uploadPeriod" class="form-label small mb-1">Periode laporan (bulan)</label>
+                <input id="uploadPeriod" type="month" class="form-control form-control-sm" placeholder="YYYY-MM">
+            </div>
+            <div class="col-12 col-md-4">
+                <label for="uploadUploader" class="form-label small mb-1">Nama pengunggah (opsional)</label>
+                <input id="uploadUploader" type="text" class="form-control form-control-sm" maxlength="100" placeholder="mis. Nama kamu">
+            </div>
+            <div class="col-12 col-md-4 d-flex align-items-end">
+                <span class="small text-secondary">Periode dipakai untuk rekap bulanan &amp; mencegah laporan bulan sama tersimpan dobel tanpa sengaja.</span>
+            </div>
+        </div>
         <div id="excelHealth" class="alert alert-secondary small py-2" role="status">Memeriksa kesiapan PhpSpreadsheet…</div>
         <div id="dbHealth" class="alert alert-secondary small py-2" role="status">Memeriksa koneksi database…</div>
         <div id="drop" class="dropzone text-center" tabindex="0" role="button" aria-label="Pilih atau jatuhkan file untuk upload">
@@ -115,6 +129,56 @@
         </div>
     </section>
 
+    <section class="panel mb-4" id="historyPanel">
+        <div class="p-3 p-md-4 pb-md-3 d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Riwayat upload tersimpan</h2>
+                <p class="small text-secondary mb-0">Tersimpan permanen di MySQL. Klik "Lihat hasil" untuk membuka detail per row.</p>
+            </div>
+            <div class="d-flex gap-2 align-items-end">
+                <div>
+                    <label for="historyPeriod" class="form-label small mb-1">Filter periode</label>
+                    <input id="historyPeriod" type="month" class="form-control form-control-sm">
+                </div>
+                <button id="reloadHistory" type="button" class="btn btn-sm btn-outline-secondary">Refresh riwayat</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Waktu</th><th>Periode</th><th>Nama file</th><th>Pengunggah</th><th>Status</th><th class="text-end">Row</th><th></th></tr></thead>
+                <tbody id="historyRows"><tr><td colspan="7" class="text-center text-secondary py-4">Memuat riwayat…</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel mb-4 p-3 p-md-4" id="recapPanel">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Rekap per periode</h2>
+                <p class="small text-secondary mb-0">Jumlahkan satu kolom angka dari semua laporan bulanan pada satu tahun (dari <code>upload_row_values</code>).</p>
+            </div>
+        </div>
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-5">
+                <label for="recapColumn" class="form-label small mb-1">Nama kolom</label>
+                <input id="recapColumn" type="text" class="form-control form-control-sm" maxlength="255" placeholder="mis. Total Penjualan">
+            </div>
+            <div class="col-8 col-md-3">
+                <label for="recapYear" class="form-label small mb-1">Tahun</label>
+                <input id="recapYear" type="number" class="form-control form-control-sm" min="2000" max="2100" value="{{ now()->year }}">
+            </div>
+            <div class="col-4 col-md-2 d-grid">
+                <button id="recapRun" type="button" class="btn btn-sm btn-primary">Hitung</button>
+            </div>
+        </div>
+        <div class="table-responsive mt-3">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Periode</th><th class="text-end">Jumlah</th><th class="text-end">Baris terhitung</th></tr></thead>
+                <tbody id="recapRows"><tr><td colspan="3" class="text-center text-secondary py-3">Isi nama kolom lalu klik Hitung.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
     <section class="panel p-3 p-md-4">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
@@ -130,7 +194,7 @@
         <div id="logStatus" class="small text-secondary" role="status"></div>
     </section>
 
-    <footer class="small text-secondary mt-4">File disimpan di storage server. Tidak ada proses insert ke database.</footer>
+    <footer class="small text-secondary mt-4">File disimpan di storage server; metadata, hasil parsing, dan nilai sel tersimpan di MySQL {{ config('database.connections.'.config('database.default').'.database') }}.</footer>
 </main>
 <script src="{{ asset('assets/js/app.js') }}?v={{ asset_version('assets/js/app.js') }}" defer></script>
 </body>
