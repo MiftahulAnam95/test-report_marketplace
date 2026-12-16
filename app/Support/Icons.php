@@ -40,6 +40,9 @@ class Icons
         $path = self::MAP[$name] ?? self::MAP['file'];
         $cls = $class !== '' ? ' class="'.e($class).'"' : '';
 
-        return '<svg viewBox="0 0 24 24"'.$cls.' aria-hidden="true">'.$path.'</svg>';
+        // width/height 1em + atribut stroke/fill sebagai default aman: tanpa
+        // ukuran, <svg> akan tampil 300x150 px (merusak tombol/ikon kartu).
+        // Aturan CSS pada wadah (.btn svg, .nav-ico svg, dst.) tetap menang.
+        return '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'.$cls.' aria-hidden="true">'.$path.'</svg>';
     }
 }

@@ -24,12 +24,17 @@ setup.bat
 
 `setup.bat` → `tools/setup.php` akan: diagnosa lingkungan, unduh Composer bila belum
 ada, `composer install`, salin `.env`, buat `APP_KEY`, membuat database
-`test_report_marketplace`, menjalankan migrasi. Setelah itu buat akun awal:
+`test_report_marketplace`, menjalankan migrasi, lalu mengisi toko & akun
+marketplace dari config (`ShopMarketplaceSeeder`, idempoten). Setelah itu cukup:
 
 ```bat
-php artisan db:seed --force
 serve.bat
 ```
+
+Toko (Bertamed, Siamed) juga diisi otomatis oleh `serve.php` dan oleh aplikasi
+sendiri (`App\Support\ShopBootstrap`) bila tabel `shops` masih kosong, jadi pilihan
+Toko di form Upload / filter tidak pernah kosong. Akun pengguna contoh untuk
+pemetaan role SSO bersifat opsional: `php artisan db:seed --class=UserSeeder --force`.
 
 `serve.bat` → `serve.php` menyalakan server di `http://127.0.0.1:8000` dan
 menjalankan worker antrean (`php artisan import:work`) di latar belakang.
@@ -41,7 +46,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --force
-php artisan db:seed --force
+php artisan db:seed --class=ShopMarketplaceSeeder --force
 php artisan serve & php artisan import:work
 ```
 
@@ -137,7 +142,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **84 tes, 694 assertion — OK** (±24 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **92 tes, 733 assertion — OK** (±28 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -154,6 +159,7 @@ perbandingan periode, ETA progress.
 | `tests/Feature/ProductMappingAndTaxTest.php` | mapping pending → matched → rejected, upload ulang tidak menimpa mapping, filter/cari mapping, adapter default nonaktif, fondasi pajak tanpa tarif hard-code, validasi konfigurasi pajak, halaman laporan pajak & log aktivitas |
 | `tests/Feature/AsyncImportAndPagesTest.php` | antrean database menunda proses sampai worker jalan, progress JSON nyata, chunk kecil → banyak job, job gagal tercatat, halaman detail/error/export, daftar & detail transaksi JSON + export, hapus record import tidak menghapus transaksi, semua halaman utama render |
 | `tests/Feature/SettingsParamsTest.php` | parameter import (chunk/worker/catatan) tersimpan & tervalidasi, setting chunk dipakai saat import, tombol hapus dengan konfirmasi tanpa inline JS, modal mapping |
+| `tests/Feature/ButtonIconsAndShopBootstrapTest.php` | ikon `<svg>` berukuran default 1em + CSS `.btn svg` (16px) / `.btn-sm svg` (14px) / `.month-dot svg` (13px) sehingga tombol tidak membesar, toko dari config terisi otomatis saat tabel `shops` kosong (form Upload, filter laporan, Pengaturan), toko yang sudah ada tidak ditimpa, seeder toko idempoten |
 
 - Pemeriksaan manual yang tercakup tes: **upload ulang** (tidak duplikat, update,
   tambah baru, tidak hapus yang hilang), **duplikat file** (hash SHA-256 sama

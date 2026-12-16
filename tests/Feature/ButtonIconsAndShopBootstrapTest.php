@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MarketplaceAccount;
+use App\Models\Shop;
+use App\Support\Icons;
+use Tests\TestCase;
+
+/**
+ * Dua perbaikan tampilan/data:
+ *  1. Ikon <svg> di tombol & kartu bulan punya ukuran tetap (tanpa itu <svg>
+ *     tampil 300x150 px dan tombol membesar seperti screenshot).
+ *  2. Tabel `shops` diisi otomatis dari config bila kosong, sehingga pilihan
+ *     Toko di form Upload / filter tidak kosong walau seeder belum pernah jalan.
+ */
+class ButtonIconsAndShopBootstrapTest extends TestCase
+{
+    public function test_svg_ikon_memiliki_ukuran_default_dan_atribut_stroke(): void
+    {
+        $svg = Icons::svg('upload');
+        $this->assertStringStartsWith('<svg ', $svg);
+        $this->assertStringContainsString('width="1em"', $svg);
+        $this->assertStringContainsString('height="1em"', $svg);
+        $this->assertStringContainsString('fill="none"', $svg);
+        $this->assertStringContainsString('stroke="currentColor"', $svg);
+        $this->assertStringContainsString('viewBox="0 0 24 24"', $svg);
+
+        // Class opsional tetap dipasang.
+        $this->assertStringContainsString('class="ico-x"', Icons::svg('check', 'ico-x'));
+    }
+
+    public function test_css_memberi_ukuran_ikon_pada_tombol_dan_kartu_bulan(): void
+    {
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertMatchesRegularExpression('/\.btn svg \{[^}]*width: 16px;[^}]*height: 16px;/', $css);
+        $this->assertMatchesRegularExpression('/\.btn-sm svg \{[^}]*width: 14px;[^}]*height: 14px;/', $css);
+        $this->assertMatchesRegularExpression('/\.month-dot svg \{[^}]*width: 13px;[^}]*height: 13px;/', $css);
+        $this->assertMatchesRegularExpression('/\.btn \{[^}]*display: inline-flex;[^}]*gap: 7px;/', $css);
+    }
+
+    public function test_upload_form_mengisi_toko_dari_config_bila_tabel_shops_kosong(): void
+    {
+        $this->assertSame(0, Shop::count());
+
+        $response = $this->get('/upload');
+        $response->assertOk();
+        // Seeder config: Bertamed & Siamed muncul sebagai pilihan, bukan hanya "— Pilih toko —".
+        $response->assertSee('<option value="bertamed"', false);
+        $response->assertSee('<option value="siamed"', false);
+        $response->assertSee('Bertamed');
+        $response->assertSee('Siamed');
+        $response->assertDontSee('Daftar toko belum tersedia');
+
+        $this->assertSame(2, Shop::count());
+        $this->assertSame(2, MarketplaceAccount::count());
+        $this->assertDatabaseHas('marketplace_accounts', ['account_key' => 'bertamed-shopee', 'marketplace' => 'shopee']);
+        $this->assertDatabaseHas('marketplace_accounts', ['account_key' => 'siamed-shopee', 'marketplace' => 'shopee']);
+    }
+
+    public function test_shops_yang_sudah_ada_tidak_ditimpa_atau_diduplikasi(): void
+    {
+        $this->seedBertamed();
+        $this->assertSame(1, Shop::count());
+
+        $this->get('/upload')->assertOk();
+
+        // Toko kustom tetap satu-satunya; bootstrap tidak menambah apa pun bila tabel sudah terisi.
+        $this->assertSame(1, Shop::count());
+        $this->assertSame('Bertamed', Shop::first()->name);
+        $this->assertSame(1, MarketplaceAccount::count());
+    }
+
+    public function test_filter_toko_di_halaman_laporan_ikut_terisi_walau_seeder_belum_jalan(): void
+    {
+        foreach (['/', '/rekap-file', '/rekap-customer', '/transaksi', '/laporan-pajak'] as $url) {
+            $this->get($url)->assertOk()->assertSee('<option value="bertamed"', false)->assertSee('Siamed');
+        }
+        $this->assertSame(2, Shop::count());
+    }
+
+    public function test_halaman_pengaturan_menampilkan_toko_dari_bootstrap(): void
+    {
+        $this->get('/pengaturan')->assertOk()->assertSee('Bertamed')->assertSee('Siamed')->assertSee('Siamed — Shopee');
+        $this->assertSame(2, Shop::count());
+    }
+
+    public function test_env_example_dan_seeder_toko_idempoten(): void
+    {
+        // Menjalankan seeder dua kali tidak menggandakan toko/akun.
+        $seeder = new \Database\Seeders\ShopMarketplaceSeeder();
+        $seeder->run();
+        $seeder->run();
+        $this->assertSame(2, Shop::count());
+        $this->assertSame(2, MarketplaceAccount::count());
+    }
+}

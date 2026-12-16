@@ -82,6 +82,18 @@ if (db_uses_mysql($dbConfig)) {
             say('Server tetap dijalankan; upload akan gagal sampai database siap.');
         }
     }
+
+    // Toko & akun marketplace dari config (idempoten, updateOrCreate). Dijalankan
+    // bila tabel shops masih kosong — baik setelah migrate baru maupun database
+    // lama yang sudah dimigrasi tetapi belum pernah di-seed. Tanpa ini pilihan
+    // Toko di form Upload / filter kosong.
+    if (db_shops_empty($dbConfig)) {
+        if (run($php.' artisan db:seed --class=ShopMarketplaceSeeder --force') === 0) {
+            say('Toko & akun marketplace (dari config) diisi otomatis.');
+        } else {
+            say('Catatan: seeder toko gagal; jalankan manual: '.$php.' artisan db:seed --class=ShopMarketplaceSeeder --force');
+        }
+    }
     say();
 }
 

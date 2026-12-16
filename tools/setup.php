@@ -365,11 +365,23 @@ if (! isset($dbFailed)) {
     } else {
         say('  '.$schemaNote);
     }
+
+    // Toko + akun marketplace dari config (idempoten, updateOrCreate — tidak
+    // menyentuh tabel lain) agar pilihan Toko di form Upload langsung terisi
+    // tanpa langkah manual, termasuk saat setup dijalankan ulang.
+    if ($migrateStatus === 0) {
+        if (run($php.' artisan db:seed --class=ShopMarketplaceSeeder --force --ansi') === 0) {
+            say('  Toko & akun marketplace (Bertamed, Siamed) dibuat dari config.');
+        } else {
+            say('  Catatan: seeder toko gagal; jalankan manual: '.$php.' artisan db:seed --class=ShopMarketplaceSeeder --force');
+        }
+    }
 }
 
 say();
-say('Langkah terakhir: isi data awal — toko, akun marketplace, dan pengguna (seeder, sekali saja):');
-say('  '.$php.' artisan db:seed --force');
+say('Data awal toko & akun marketplace sudah diisi otomatis di atas.');
+say('Akun pengguna contoh (untuk pemetaan role saat SSO aktif) bersifat opsional:');
+say('  '.$php.' artisan db:seed --class=UserSeeder --force');
 say('Selesai. Jalankan:  '.$php.' serve.php   (atau '.$php.' artisan serve)');
 say('lalu buka http://127.0.0.1:8000');
 say();

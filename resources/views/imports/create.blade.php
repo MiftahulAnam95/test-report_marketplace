@@ -30,6 +30,12 @@
                       data-max-bytes="{{ $maxBytes }}"
                       data-allowed="{{ json_encode($allowed) }}">
                     @csrf
+                    @if ($shops->isEmpty())
+                        <div class="alert-mkt warn mb-3" role="alert">
+                            <strong>Daftar toko belum tersedia.</strong> Tabel <code>shops</code> masih kosong (database belum siap atau belum di-seed).
+                            Jalankan <code>php artisan db:seed --class=ShopMarketplaceSeeder --force</code> lalu muat ulang halaman ini.
+                        </div>
+                    @endif
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="shop">Toko <span class="text-danger">*</span></label>
