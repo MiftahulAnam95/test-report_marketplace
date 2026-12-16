@@ -37,8 +37,15 @@
       } else {
         if (barWrap) barWrap.classList.remove('is-indeterminate');
         if (bar) bar.style.width = d.percent + '%';
-        if (pctText) pctText.textContent = d.percent + '%';
-        if (detail) detail.textContent = d.percent + '% — ' + fmt(d.processed_rows) + ' dari ' + fmt(d.total_rows) + ' baris diproses (' + d.chunks_done + '/' + d.chunks_total + ' chunk selesai)';
+          if (pctText) pctText.textContent = d.percent + '%';
+        if (detail) {
+          var etaText = '';
+          if (d.eta_seconds !== null && typeof d.eta_seconds !== 'undefined' && d.eta_seconds > 0) {
+            var mm = Math.floor(d.eta_seconds / 60), ss = d.eta_seconds % 60;
+            etaText = ' · estimasi sisa ' + (mm > 0 ? mm + ' mnt ' : '') + ss + ' dtk';
+          }
+          detail.textContent = d.percent + '% — ' + fmt(d.processed_rows) + ' dari ' + fmt(d.total_rows) + ' baris diproses (' + d.chunks_done + '/' + d.chunks_total + ' chunk selesai)' + etaText;
+        }
       }
       if (d.finished) {
         if (live) live.remove();

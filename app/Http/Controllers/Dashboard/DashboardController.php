@@ -21,12 +21,12 @@ class DashboardController extends Controller
     {
         $filter = ReportFilter::fromRequest($request);
         $summary = $this->sales->summary($filter);
-        $prevFilter = new ReportFilter($filter->shopId, $filter->shopCode, $filter->year, $filter->month, null, null);
-        $prevRange = [$filter->previousRange(), $filter->yearFor()];
 
-        // Ringkasan periode sebelumnya (bulan lalu atau rentang setara).
-        $previous = $this->previousSummary($filter);
+        // Ringkasan periode sebelumnya (bulan lalu, tahun lalu, atau rentang setara).
+        $previous = $this->sales->previousSummary($filter);
+        $previousLabel = $this->sales->previousLabel($filter);
         $trend = $this->sales->monthlyTrend($filter);
+        $comparison = $this->sales->comparisonTrend($filter);
         $statusBreakdown = $this->sales->statusBreakdown($filter);
         $topProducts = $this->sales->topProducts($filter, 8);
         $topCustomers = $this->sales->topCustomers($filter, 8);
@@ -36,6 +36,7 @@ class DashboardController extends Controller
         $recentFiles = ImportFile::query()
             ->with(['shop:id,name', 'period:id,label'])
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->when($filter->marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $filter->marketplace)))
             ->orderByDesc('id')
             ->limit(5)
             ->get();
@@ -43,10 +44,13 @@ class DashboardController extends Controller
         return view('dashboard.index', [
             'filter' => $filter,
             'shops' => $this->recap->shopOptions(),
-            'years' => $this->recap->availableYears($filter->shopId),
+            'marketplaces' => $this->recap->marketplaceOptions(),
+            'years' => $this->recap->availableYears($filter->shopId, $filter->marketplace),
             'summary' => $summary,
             'previous' => $previous,
+            'previousLabel' => $previousLabel,
             'trend' => $trend,
+            'comparison' => $comparison,
             'statusBreakdown' => $statusBreakdown,
             'topProducts' => $topProducts,
             'topCustomers' => $topCustomers,
@@ -55,22 +59,5 @@ class DashboardController extends Controller
             'recentFiles' => $recentFiles,
             'empty' => $this->sales->isEmpty(),
         ]);
-    }
-
-    /** Ringkasan pembanding: bulan sebelumnya (bila filter bulanan) atau rentang sebelumya. */
-    private function previousSummary(ReportFilter $filter): array
-    {
-        if ($filter->from !== null) {
-            [$start, $end] = $filter->previousRange();
-            $from = substr($start, 0, 10);
-            $to = \Carbon\CarbonImmutable::parse($end)->subDay()->format('Y-m-d');
-
-            return $this->sales->summary(new ReportFilter($filter->shopId, $filter->shopCode, null, null, $from, $to));
-        }
-        $year = $filter->yearFor();
-        $month = $filter->month ?? (int) now()->format('n');
-        $prev = \Carbon\CarbonImmutable::create($year, $month, 1)->subMonthNoOverflow();
-
-        return $this->sales->summary(new ReportFilter($filter->shopId, $filter->shopCode, (int) $prev->format('Y'), (int) $prev->format('n'), null, null));
     }
 }

@@ -41,8 +41,8 @@ class ImportService
         if ($shop === null) {
             $errors[] = 'Toko tidak ditemukan.';
         }
-        $marketplace = (string) ($input['marketplace'] ?? config('marketplace.marketplace.key', 'shopee'));
-        if (! in_array($marketplace, [(string) config('marketplace.marketplace.key', 'shopee')], true)) {
+        $marketplace = strtolower(trim((string) ($input['marketplace'] ?? config('marketplace.marketplace.key', 'shopee'))));
+        if (! in_array($marketplace, \App\Models\MarketplaceAccount::supportedCodes(), true)) {
             $errors[] = 'Marketplace tidak didukung: '.$marketplace.'.';
         }
 

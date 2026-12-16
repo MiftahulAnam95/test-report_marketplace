@@ -31,6 +31,7 @@ class RecapCustomerController extends Controller
             }
         }
 
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
         $year = $this->cleanInt($request->query('year'), 2000, 2100);
         $month = $this->cleanInt($request->query('month'), 1, 12);
         $search = trim((string) $request->query('q', ''));
@@ -38,7 +39,7 @@ class RecapCustomerController extends Controller
         $dir = strtolower((string) $request->query('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $page = max(1, (int) $request->query('page', 1));
 
-        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null);
+        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
         try {
             $data = $this->customers->paginate($filter, ['search' => $search, 'sort' => $sort, 'dir' => $dir], $page, 25);
         } catch (\Throwable $e) {
@@ -50,9 +51,11 @@ class RecapCustomerController extends Controller
         return view('customers.index', [
             'shops' => $shops,
             'shopCode' => $shopCode,
+            'marketplace' => $marketplace,
+            'marketplaces' => $this->recap->marketplaceOptions(),
             'year' => $year,
             'month' => $month,
-            'years' => $this->recap->availableYears($shopId),
+            'years' => $this->recap->availableYears($shopId, $marketplace),
             'q' => $search,
             'sort' => $sort,
             'dir' => $dir,
@@ -67,15 +70,17 @@ class RecapCustomerController extends Controller
     {
         $shopCode = (string) $request->query('shop', '');
         $shopId = Shop::query()->where('code', $shopCode)->value('id');
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
         $year = $this->cleanInt($request->query('year'), 2000, 2100);
         $month = $this->cleanInt($request->query('month'), 1, 12);
         $search = trim((string) $request->query('q', ''));
-        $filter = new ReportFilter($shopId ? (int) $shopId : null, $shopCode ?: null, $year, $month, null, null);
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
+        $filter = new ReportFilter($shopId ? (int) $shopId : null, $shopCode ?: null, $year, $month, null, null, $marketplace);
 
         $rows = $this->customers->all($filter, 20000);
         $sheet = [
             'title' => 'Rekap Customer',
-            'heading' => ['Rekap per Customer', 'Filter: '.$filter->label().' | Toko: '.($shopCode !== '' ? ucfirst($shopCode) : 'Semua')],
+            'heading' => ['Rekap per Customer', 'Filter: '.$filter->label().' | Toko: '.($shopCode !== '' ? ucfirst($shopCode) : 'Semua').' | Marketplace: '.$filter->marketplaceLabel()],
             'headers' => ['Username Pembeli', 'Jumlah Pesanan', 'Total Produk', 'Total Subtotal (Rp)', 'Completed', 'Cancelled', 'Return', 'Total Refund (Rp)', 'Pembelian Terakhir'],
             'rows' => array_map(fn ($r) => [
                 $r['buyer_username'], $r['orders'], (float) $r['items'], (float) $r['subtotal'],

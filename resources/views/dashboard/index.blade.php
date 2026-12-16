@@ -32,7 +32,7 @@
         </div>
     </div>
 @else
-    @include('dashboard.partials.stats', ['summary' => $summary, 'previous' => $previous])
+    @include('dashboard.partials.stats', ['summary' => $summary, 'previous' => $previous, 'previousLabel' => $previousLabel ?? null])
 
     <div class="chart-grid">
         <div class="panel span-2">
@@ -40,7 +40,7 @@
                 <span class="panel-ico"><x-icon name="chart" /></span>
                 <div>
                     <h2 class="panel-title">Tren Penjualan &amp; Jumlah Transaksi {{ $filter->yearFor() }}</h2>
-                    <p class="panel-sub">Omzet dari pesanan Completed per bulan (Rp) dan jumlah pesanan</p>
+                    <p class="panel-sub">Omzet pesanan Completed per bulan (Rp), jumlah pesanan, dan pembanding tahun {{ ($comparison['previous_year'] ?? $filter->yearFor() - 1) }}</p>
                 </div>
             </div>
             <div class="panel-body"><div class="chart-box"><canvas id="chartTrend" aria-label="Grafik tren penjualan"></canvas></div></div>
@@ -77,7 +77,7 @@
                             <tbody>
                                 @foreach ($topCustomers as $c)
                                     <tr>
-                                        <td><a href="{{ route('recap.customer', ['q' => $c['buyer_username'], 'customer' => $c['buyer_username']]) }}">{{ $c['buyer_username'] }}</a></td>
+                                        <td><a href="{{ route('recap.customer', array_merge(request()->except(['q', 'customer', 'page']), ['q' => $c['buyer_username'], 'customer' => $c['buyer_username']])) }}">{{ $c['buyer_username'] }}</a></td>
                                         <td class="num">{{ format_angka($c['orders']) }}</td>
                                         <td class="num">{{ format_rupiah($c['subtotal']) }}</td>
                                     </tr>
@@ -151,8 +151,10 @@
 @push('scripts')
 <div id="dashboardData" hidden
      data-trend="{{ json_encode(array_values($trend)) }}"
+     data-compare="{{ json_encode($comparison ?? null) }}"
      data-status="{{ json_encode($statusBreakdown) }}"
      data-products="{{ json_encode(array_slice($topProducts, 0, 8)) }}"
+     data-customers="{{ json_encode(array_slice($topCustomers, 0, 8)) }}"
      data-exceptions="{{ json_encode(array_values($exceptions)) }}"></div>
 <script src="{{ asset('assets/js/dashboard.js') }}?v={{ asset_version('assets/js/dashboard.js') }}"></script>
 @endpush

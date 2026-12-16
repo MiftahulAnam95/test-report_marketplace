@@ -51,7 +51,20 @@ class ProcessImportChunk implements ShouldQueue
         $newRows = 0;
         $updatedRows = 0;
         $unchangedRows = 0;
+        /** @var array<int, int> id staging yang berhasil — diperbarui massal */
+        $appliedIds = [];
 
+        $flushApplied = function () use (&$appliedIds): void {
+            if ($appliedIds === []) {
+                return;
+            }
+            foreach (array_chunk($appliedIds, 200) as $batch) {
+                ImportStagingRow::query()->whereIn('id', $batch)->update(['status' => 'applied', 'updated_at' => now()]);
+            }
+            $appliedIds = [];
+        };
+
+        $rows = collect();
         try {
             $rows = ImportStagingRow::query()
                 ->where('import_file_id', $file->id)
@@ -60,11 +73,20 @@ class ProcessImportChunk implements ShouldQueue
                 ->orderBy('row_number')
                 ->get();
 
-            foreach ($rows as $staging) {
+            // Optimasi PHASE 9: pindai pesanan & produk yang sudah ada sekali per chunk
+            // (satu query whereIn) lalu tulis produk baru secara massal di akhir.
+            $normalizedRows = $rows->map(function (ImportStagingRow $staging): array {
+                $normalized = is_array($staging->normalized_json) ? $staging->normalized_json : json_decode((string) $staging->normalized_json, true);
+
+                return is_array($normalized) ? $normalized : [];
+            });
+            $applier->beginChunk($file, $normalizedRows);
+
+            foreach ($rows as $idx => $staging) {
                 $processed++;
                 try {
-                    $normalized = is_array($staging->normalized_json) ? $staging->normalized_json : json_decode((string) $staging->normalized_json, true);
-                    if (! is_array($normalized)) {
+                    $normalized = $normalizedRows[$idx] ?? [];
+                    if ($normalized === []) {
                         throw new RowInvalidException('DATA_STAGING_RUSAK', 'Data staging tidak bisa dibaca.');
                     }
                     $outcome = DB::transaction(function () use ($file, $applier, $normalized, $staging): string {
@@ -73,7 +95,10 @@ class ProcessImportChunk implements ShouldQueue
                         return $res['outcome'];
                     });
                     $success++;
-                    $staging->update(['status' => 'applied']);
+                    $appliedIds[] = (int) $staging->id;
+                    if (count($appliedIds) >= 200) {
+                        $flushApplied();
+                    }
                     match ($outcome) {
                         'new' => $newRows++,
                         'updated' => $updatedRows++,
@@ -107,9 +132,16 @@ class ProcessImportChunk implements ShouldQueue
                     ]);
                 }
             }
+            $flushApplied();
         } catch (Throwable $e) {
+            try {
+                $flushApplied();
+            } catch (Throwable) {
+            }
             $job->update(['status' => 'failed', 'finished_at' => now(), 'error_message' => mb_substr($e->getMessage(), 0, 60000)]);
             throw $e;
+        } finally {
+            $applier->endChunk();
         }
 
         $job->update([

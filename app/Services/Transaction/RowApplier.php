@@ -17,11 +17,82 @@ use App\Services\Import\RowInvalidException;
  */
 class RowApplier
 {
+    /**
+     * Cache pesanan per chunk (satu query whereIn alih-alih satu query per
+     * baris) + daftar pesanan yang sudah dipastikan belum ada.
+     *
+     * @var array<string, SalesOrder>
+     */
+    private array $orderCache = [];
+
+    /** @var array<string, true> */
+    private array $orderMissing = [];
+
+    private bool $chunkActive = false;
+
     public function __construct(
         private readonly StatusResolver $statuses,
         private readonly \App\Services\ProductMapping\ProductMappingService $mappings,
         private readonly FinanceService $finance,
     ) {}
+
+    /**
+     * Mulai satu chunk: pindai sekali pesanan & produk yang sudah ada
+     * (batch query), sehingga pemrosesan tiap baris tidak perlu query
+     * pemeriksaan berulang. Diakhiri dengan endChunk().
+     *
+     * @param  iterable<int, array<string, mixed>>  $normalizedRows
+     */
+    public function beginChunk(ImportFile $file, iterable $normalizedRows): void
+    {
+        $this->orderCache = [];
+        $this->orderMissing = [];
+        $this->chunkActive = true;
+
+        $orderNos = [];
+        $products = [];
+        foreach ($normalizedRows as $row) {
+            if (isset($row['order_no']) && is_string($row['order_no']) && $row['order_no'] !== '') {
+                $orderNos[$row['order_no']] = true;
+            }
+            if (isset($row['product_name'])) {
+                $products[] = [
+                    'name' => $row['product_name'] ?? null,
+                    'sku' => $row['sku'] ?? null,
+                    'variation' => $row['variation'] ?? null,
+                ];
+            }
+        }
+
+        if ($orderNos !== []) {
+            foreach (array_chunk(array_keys($orderNos), 500) as $batch) {
+                $orders = SalesOrder::query()
+                    ->where('shop_id', $file->shop_id)
+                    ->where('marketplace_account_id', $file->marketplace_account_id)
+                    ->whereIn('marketplace_order_no', $batch)
+                    ->get();
+                foreach ($orders as $order) {
+                    $this->orderCache[(string) $order->marketplace_order_no] = $order;
+                }
+            }
+        }
+
+        $this->mappings->beginBatch($file->marketplace_account_id, $products);
+        $this->finance->beginBatch();
+    }
+
+    /** Akhiri chunk: tulis produk baru hasil discover secara massal + buang cache. */
+    public function endChunk(): void
+    {
+        try {
+            $this->mappings->endBatch();
+        } finally {
+            $this->finance->endBatch();
+            $this->orderCache = [];
+            $this->orderMissing = [];
+            $this->chunkActive = false;
+        }
+    }
 
     /**
      * @param  array<string, mixed>  $row  hasil parser
@@ -54,6 +125,7 @@ class RowApplier
                 'marketplace_order_no' => $row['order_no'],
                 'first_import_file_id' => $file->id,
             ]);
+            $this->rememberOrder($order);
             $statusBefore = null;
             $outcome = 'new';
         } else {
@@ -143,7 +215,7 @@ class RowApplier
         if ($summary['changed'] && $outcome === 'unchanged') {
             $outcome = 'updated';
         }
-        $this->finance->sync($order);
+        $this->finance->sync($order, (float) $summary['subtotal']);
 
         if ($outcome === 'new') {
             $this->event($order->id, $file->id, 'created', 'order_all', null, $order->status, 'Pesanan dibuat dari file Order.all baris '.$lineNo);
@@ -360,16 +432,46 @@ class RowApplier
 
     private function findOrder(ImportFile $file, string $orderNo): ?SalesOrder
     {
-        return SalesOrder::query()
+        if ($this->chunkActive) {
+            if (isset($this->orderCache[$orderNo])) {
+                return $this->orderCache[$orderNo];
+            }
+            if (isset($this->orderMissing[$orderNo])) {
+                return null;
+            }
+        }
+
+        $order = SalesOrder::query()
             ->where('shop_id', $file->shop_id)
             ->where('marketplace_account_id', $file->marketplace_account_id)
             ->where('marketplace_order_no', $orderNo)
             ->first();
+
+        if ($this->chunkActive) {
+            if ($order !== null) {
+                $this->orderCache[$orderNo] = $order;
+            } else {
+                $this->orderMissing[$orderNo] = true;
+            }
+        }
+
+        return $order;
     }
 
-    /** @return array{changed: bool, subtotal: string, product_count: string} */
+    /** Daftarkan pesanan baru ke cache chunk agar baris berikutnya memakai objek yang sama. */
+    private function rememberOrder(SalesOrder $order): void
+    {
+        if (! $this->chunkActive) {
+            return;
+        }
+        unset($this->orderMissing[(string) $order->marketplace_order_no]);
+        $this->orderCache[(string) $order->marketplace_order_no] = $order;
+    }
+
+    /** @return array{changed: bool, subtotal: string, product_count: string, sales: float} */
     private function recalculateOrderSummary(SalesOrder $order): array
     {
+        // Query segar (bukan relasi ter-cache) agar selalu memakai item terbaru di chunk ini.
         $items = $order->items()->get(['quantity', 'subtotal']);
         $subtotal = 0.0;
         $qty = 0.0;
@@ -392,7 +494,7 @@ class RowApplier
             $order->save();
         }
 
-        return ['changed' => $changed, 'subtotal' => $newSubtotal, 'product_count' => $newQty];
+        return ['changed' => $changed, 'subtotal' => $newSubtotal, 'product_count' => $newQty, 'sales' => round($subtotal, 2)];
     }
 
     private function event(?int $orderId, int $fileId, string $type, string $source, ?string $old, ?string $new, string $notes, array $meta = []): void

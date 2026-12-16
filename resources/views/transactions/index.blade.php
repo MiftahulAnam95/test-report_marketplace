@@ -26,6 +26,15 @@
         </select>
     </div>
     <div class="f-item">
+        <label for="f-marketplace">Marketplace</label>
+        <select class="form-select form-select-sm" id="f-marketplace" name="marketplace">
+            <option value="">Semua Marketplace</option>
+            @foreach ($marketplaces as $mp)
+                <option value="{{ $mp['code'] }}" @selected(($marketplace ?? '') === $mp['code'])>{{ $mp['label'] }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="f-item">
         <label for="f-year">Tahun</label>
         <select class="form-select form-select-sm" id="f-year" name="year">
             @foreach (array_unique(array_merge($years, [$filter->year ?? now()->year])) as $y)
@@ -41,6 +50,14 @@
                 <option value="{{ $m }}" @selected((int) $filter->month === $m)>{{ period_label_id(2026, $m) }}</option>
             @endfor
         </select>
+    </div>
+    <div class="f-item">
+        <label for="f-from">Dari Tanggal</label>
+        <input class="form-control form-control-sm" type="date" id="f-from" name="from" value="{{ $filter->from ?? '' }}" title="Bila diisi, rentang tanggal menggantikan filter tahun/bulan">
+    </div>
+    <div class="f-item">
+        <label for="f-to">Sampai Tanggal</label>
+        <input class="form-control form-control-sm" type="date" id="f-to" name="to" value="{{ $filter->to ?? '' }}" title="Bila diisi, rentang tanggal menggantikan filter tahun/bulan">
     </div>
     <div class="f-item">
         <label for="f-status">Status</label>

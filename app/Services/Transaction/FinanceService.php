@@ -5,6 +5,7 @@ namespace App\Services\Transaction;
 use App\Models\SalesOrder;
 use App\Models\TaxConfiguration;
 use App\Models\TransactionFinancial;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Menyusun komponen nilai keuangan per transaksi (fondasi laporan pajak).
@@ -25,18 +26,41 @@ use App\Models\TransactionFinancial;
  */
 class FinanceService
 {
-    public function sync(SalesOrder $order): TransactionFinancial
-    {
-        $order->loadMissing(['items', 'returns']);
+    /** Cache konfigurasi pajak aktif selama satu batch/chunk import. */
+    private ?TaxConfiguration $taxCache = null;
 
-        $sales = 0.0;
-        foreach ($order->items as $item) {
-            $sales += (float) $item->subtotal;
-        }
-        $refund = 0.0;
-        foreach ($order->returns as $ret) {
-            $refund += (float) $ret->refund_total;
-        }
+    private bool $taxCached = false;
+
+    private bool $batchActive = false;
+
+    /** Mulai batch: konfigurasi pajak aktif dibaca sekali untuk seluruh chunk. */
+    public function beginBatch(): void
+    {
+        $this->batchActive = true;
+        $this->taxCached = false;
+        $this->taxCache = null;
+    }
+
+    /** Akhiri batch: cache dibuang agar perubahan konfigurasi langsung berlaku. */
+    public function endBatch(): void
+    {
+        $this->batchActive = false;
+        $this->taxCached = false;
+        $this->taxCache = null;
+    }
+
+    /**
+     * @param  float|null  $salesAmount  Σ subtotal item yang sudah dihitung pemanggil
+     *                                   (menghindari query ulang); null = hitung dari database.
+     */
+    public function sync(SalesOrder $order, ?float $salesAmount = null): TransactionFinancial
+    {
+        // Selalu baca dari database (bukan relasi ter-cache) agar nilai tidak basi
+        // saat beberapa baris pesanan yang sama diproses berurutan dalam satu chunk.
+        $sales = $salesAmount !== null
+            ? $salesAmount
+            : (float) DB::table('sales_order_items')->where('sales_order_id', $order->id)->sum('subtotal');
+        $refund = (float) DB::table('sales_returns')->where('sales_order_id', $order->id)->sum('refund_total');
         $cancelled = $order->status === 'cancelled' ? $sales : 0.0;
         $compensation = (float) $order->compensation_amount;
         $net = $sales - $cancelled - $refund;
@@ -70,14 +94,23 @@ class FinanceService
 
     public function activeTaxConfiguration(): ?TaxConfiguration
     {
+        if ($this->batchActive && $this->taxCached) {
+            return $this->taxCache;
+        }
         $today = now()->toDateString();
 
-        return TaxConfiguration::query()
+        $config = TaxConfiguration::query()
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('effective_from')->orWhere('effective_from', '<=', $today))
             ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))
             ->orderByDesc('effective_from')
             ->first();
+        if ($this->batchActive) {
+            $this->taxCache = $config;
+            $this->taxCached = true;
+        }
+
+        return $config;
     }
 
     /** @param array<string, float> $components */

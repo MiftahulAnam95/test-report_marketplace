@@ -48,6 +48,7 @@ class ImportController extends Controller
 
         return view('imports.create', [
             'shops' => Shop::query()->where('is_active', true)->orderBy('name')->get(),
+            'marketplaces' => MarketplaceAccount::options(),
             'fileTypes' => config('marketplace.file_types', []),
             'headerSpecs' => config('marketplace.headers', []),
             'defaultStart' => $defaultStart,
@@ -66,7 +67,7 @@ class ImportController extends Controller
     {
         $validated = $request->validate([
             'shop' => ['required', 'string', 'max:50'],
-            'marketplace' => ['nullable', 'string', 'in:shopee'],
+            'marketplace' => ['nullable', 'string', 'in:'.implode(',', MarketplaceAccount::supportedCodes())],
             'file_type' => ['required', 'string', 'in:'.implode(',', array_keys((array) config('marketplace.file_types', [])))],
             'period_start' => ['required', 'date_format:Y-m-d'],
             'period_end' => ['required', 'date_format:Y-m-d', 'after_or_equal:period_start'],
@@ -116,13 +117,18 @@ class ImportController extends Controller
         if (in_array($status, ['queued', 'processing', 'completed', 'partial', 'failed'], true)) {
             $query->where('status', $status);
         }
+        $marketplace = \App\Services\Reporting\ReportFilter::cleanMarketplace($request->query('marketplace'));
+        if ($marketplace !== null) {
+            $query->whereHas('account', fn ($q) => $q->where('marketplace', $marketplace));
+        }
         $files = $query->orderByDesc('id')->paginate(15)->withQueryString();
 
         return view('imports.index', [
             'files' => $files,
             'shops' => Shop::query()->orderBy('name')->get(),
+            'marketplaces' => $this->recap->marketplaceOptions(),
             'fileTypes' => config('marketplace.file_types', []),
-            'filter' => ['shop' => $shop, 'type' => $type, 'status' => $status],
+            'filter' => ['shop' => $shop, 'type' => $type, 'status' => $status, 'marketplace' => $marketplace ?? ''],
             'queueIsSync' => config('queue.default') === 'sync',
         ]);
     }
@@ -170,6 +176,7 @@ class ImportController extends Controller
         $finished = in_array($importFile->status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_PARTIAL, ImportFile::STATUS_FAILED], true);
 
         return [
+            'eta_seconds' => $this->estimateEta($importFile),
             'id' => $importFile->id,
             'status' => $importFile->status,
             'status_label' => $importFile->statusLabel(),
@@ -191,6 +198,30 @@ class ImportController extends Controller
             'error_summary' => $importFile->error_summary,
             'redirect' => $finished ? null : null,
         ];
+    }
+
+    /**
+     * Estimasi sisa waktu (detik) berdasarkan laju nyata processed_rows sejak
+     * started_at. Null bila belum berjalan / belum ada baris diproses.
+     */
+    private function estimateEta(ImportFile $importFile): ?int
+    {
+        if (in_array($importFile->status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_PARTIAL, ImportFile::STATUS_FAILED], true)) {
+            return 0;
+        }
+        $total = (int) $importFile->total_rows;
+        $processed = (int) $importFile->processed_rows;
+        if ($total <= 0 || $processed <= 0 || $importFile->started_at === null) {
+            return null;
+        }
+        $elapsed = max(1, now()->timestamp - $importFile->started_at->timestamp);
+        $rate = $processed / $elapsed;
+        if ($rate <= 0) {
+            return null;
+        }
+        $remaining = max(0, $total - $processed);
+
+        return (int) ceil($remaining / $rate);
     }
 
     /** Daftar error lengkap (halaman). */

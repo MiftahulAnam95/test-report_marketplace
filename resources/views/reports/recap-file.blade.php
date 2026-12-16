@@ -5,7 +5,8 @@
 @php
     $monthMap = [1=>'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
     $routeParams = array_filter(['shop' => $shopCode, 'year' => $year], fn ($v) => $v !== null && $v !== '');
-    $monthUrl = fn (int $m, int $y) => route('recap.file', array_filter(['shop' => $shopCode, 'year' => $y, 'month' => $m], fn ($v) => $v !== null && $v !== ''));
+    $mp = $marketplace ?? null;
+    $monthUrl = fn (int $m, int $y) => route('recap.file', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $y, 'month' => $m], fn ($v) => $v !== null && $v !== ''));
 @endphp
 
 @section('content')
@@ -23,6 +24,12 @@
                 <option value="">Semua Toko</option>
                 @foreach ($shops as $s)
                     <option value="{{ $s['code'] }}" @selected($shopCode === $s['code'])>{{ $s['name'] }}</option>
+                @endforeach
+            </select>
+            <select class="form-select form-select-sm" name="marketplace" data-auto-submit aria-label="Filter marketplace" style="width:auto">
+                <option value="">Semua Marketplace</option>
+                @foreach ($marketplaces as $mpOpt)
+                    <option value="{{ $mpOpt['code'] }}" @selected(($marketplace ?? '') === $mpOpt['code'])>{{ $mpOpt['label'] }}</option>
                 @endforeach
             </select>
         </form>
@@ -92,7 +99,7 @@
         </div>
         <div class="panel-actions">
             @if (auth()->user()->canManage())
-                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', ['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode]) }}"><x-icon name="plus" /> Upload File Periode Baru</a>
+                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="plus" /> Upload File Periode Baru</a>
             @endif
         </div>
     </div>
@@ -136,11 +143,11 @@
             <div class="months-nav">
                 <a class="nav-btn" href="{{ $monthUrl($prevMonth['month'], $prevMonth['year']) }}">‹ {{ $monthMap[$prevMonth['month']] }} {{ $prevMonth['year'] }}</a>
                 <div class="year-pills">
-                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'year' => $prevYear, 'month' => $month])) }}" aria-label="Tahun sebelumnya">‹ {{ $prevYear }}</a>
+                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $prevYear, 'month' => $month])) }}" aria-label="Tahun sebelumnya">‹ {{ $prevYear }}</a>
                     @foreach ($years as $y)
                         <a class="year-pill {{ $y === $year ? 'is-active' : '' }}" href="{{ $monthUrl($month, (int) $y) }}">{{ $y }}</a>
                     @endforeach
-                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'year' => $nextYear, 'month' => $month])) }}" aria-label="Tahun berikutnya">{{ $nextYear }} ›</a>
+                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $nextYear, 'month' => $month])) }}" aria-label="Tahun berikutnya">{{ $nextYear }} ›</a>
                 </div>
                 <a class="nav-btn" href="{{ $monthUrl($nextMonth['month'], $nextMonth['year']) }}">{{ $monthMap[$nextMonth['month']] }} {{ $nextMonth['year'] }} ›</a>
             </div>
@@ -158,7 +165,7 @@
         </div>
         <div class="panel-actions">
             @if ($files->isNotEmpty())
-                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.export', array_filter(['shop' => $shopCode, 'year' => $year, 'month' => $month])) }}">
+                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.export', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $year, 'month' => $month])) }}">
                     <x-icon name="download" /> Unduh Rekap (Excel)
                 </a>
             @else
@@ -174,11 +181,11 @@
                 <p class="empty-text">Belum ditemukan file transaksi untuk periode {{ $monthLabel }}. Upload file Order.all (dan file pendukung Cancel / Failed Delivery / Return bila ada) untuk mengisi rekap bulan ini.</p>
                 <div class="empty-actions">
                     @if (auth()->user()->canManage())
-                        <a class="btn btn-mkt-primary" href="{{ route('imports.create', ['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode]) }}"><x-icon name="upload" /> Upload File Sekarang</a>
+                        <a class="btn btn-mkt-primary" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File Sekarang</a>
                     @else
                         <span class="badge-mkt neutral">Hubungi Admin Operasional untuk upload file</span>
                     @endif
-                    <a class="btn btn-mkt-outline" href="{{ route('imports.create', ['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode]) }}#panduan">Lihat Panduan Upload</a>
+                    <a class="btn btn-mkt-outline" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}#panduan">Lihat Panduan Upload</a>
                 </div>
             </div>
         @else

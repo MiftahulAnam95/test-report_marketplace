@@ -43,7 +43,9 @@
                         <div class="col-md-6">
                             <label class="form-label" for="marketplace">Marketplace</label>
                             <select class="form-select" id="marketplace" name="marketplace">
-                                <option value="shopee" selected>Shopee</option>
+                                @foreach ($marketplaces ?? [['code' => 'shopee', 'label' => 'Shopee']] as $mp)
+                                    <option value="{{ $mp['code'] }}" @selected(old('marketplace', 'shopee') === $mp['code'])>{{ $mp['label'] }}</option>
+                                @endforeach
                             </select>
                             <div class="form-text">Tahap berikutnya dapat ditambah marketplace lain tanpa ubah sistem.</div>
                         </div>
