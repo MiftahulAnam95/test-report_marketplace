@@ -66,7 +66,7 @@ final class UploadService
      * Callback $onEvent menerima event NDJSON: "stored", "progress", "done".
      *
      * @param  callable(array):void  $onEvent
-     * @param  array{period?:string|null,uploader?:string|null}  $meta
+     * @param  array{period?:string|null,uploader?:string|null,marketplace?:string|null}  $meta
      */
     public function store(UploadedFile $file, string $id, callable $onEvent, array $meta = []): array
     {

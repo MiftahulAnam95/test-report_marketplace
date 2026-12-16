@@ -40,6 +40,7 @@ bulan tersebut.
 | id | BIGINT UNSIGNED PK | |
 | upload_id | CHAR(32) UNIQUE | ID hex dari browser (dipakai retry) |
 | period_id | BIGINT NULL → report_periods | `nullOnDelete` |
+| marketplace | VARCHAR(32) NULL | `bertamed` / `saimed` (config `marketplaces`) |
 | original_name | VARCHAR(255) | nama file asli |
 | extension | VARCHAR(16) | |
 | size_bytes | BIGINT UNSIGNED | |
@@ -53,7 +54,10 @@ bulan tersebut.
 | archived_at | TIMESTAMP NULL | penanda arsip (retensi) |
 | created_at/updated_at | | |
 
-Index: `created_at`, `status`, `(period_id, status)`, `(uploaded_by, created_at)`.
+Index: `created_at`, `status`, `(period_id, status)`, `(marketplace, created_at)`, `(uploaded_by, created_at)`.
+
+Migrasi `2026_01_02_000001_add_marketplace_to_uploads` menambahkan kolom `marketplace` pada
+database yang sudah menjalankan skema produksi (tanpa perlu `migrate:fresh`).
 
 ### `upload_attempts`
 `upload_id` CHAR(32) → `uploads.upload_id` CASCADE, `attempt` CHAR(16), `status`,

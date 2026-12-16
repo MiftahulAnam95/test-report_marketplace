@@ -43,6 +43,19 @@ return [
     // Locale angka untuk parsing sel teks: 'id' (1.234,56) atau 'us' (1,234.56).
     'number_locale' => (string) env('UPLOAD_NUMBER_LOCALE', 'id'),
 
+    // Nama sistem pada judul halaman & sidebar.
+    'brand_name' => (string) env('APP_BRAND_NAME', 'Sistem Manajemen Transaksi Marketplace'),
+
+    // Marketplace / sumber data laporan. Kunci disimpan di uploads.marketplace,
+    // label dipakai di sidebar & rekap.
+    'marketplaces' => [
+        'bertamed' => ['label' => 'Bertamed'],
+        'saimed' => ['label' => 'Saimed'],
+    ],
+
+    // Nama kolom (dinormalisasi) yang berisi nama CS untuk "Rekap Data Per Customer".
+    'cs_column' => (string) env('UPLOAD_CS_COLUMN', 'cs'),
+
     // Folder relatif terhadap storage_path('app'). Detail hasil parsing
     // disimpan di MySQL; 'results' hanya untuk berkas lama/diagnostik.
     'paths' => [

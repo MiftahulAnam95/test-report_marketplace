@@ -193,7 +193,7 @@ Skema dirancang untuk **laporan bulanan** (7.000 row/bulan, 20 kolom → 7.000 b
 | Tabel | Isi | Kunci / index |
 | --- | --- | --- |
 | `report_periods` | periode laporan bulanan: `year`, `month`, `label` ("November 2026") | `UNIQUE(year, month)` |
-| `uploads` | satu baris per file: `upload_id` (hex 32), `period_id` → periode, `original_name`, `extension`, `size_bytes`, `checksum_sha256`, `storage_path`, `uploaded_by`, `status`, `latest_attempt`, ringkasan `total_rows`/`success_rows`/`failed_rows`, `reason`, `archived_at` | `UNIQUE(upload_id)`, `INDEX(created_at)`, `INDEX(status)`, `INDEX(period_id, status)`, `INDEX(uploaded_by, created_at)` |
+| `uploads` | satu baris per file: `upload_id` (hex 32), `period_id` → periode, `marketplace` (`bertamed`/`saimed`), `original_name`, `extension`, `size_bytes`, `checksum_sha256`, `storage_path`, `uploaded_by`, `status`, `latest_attempt`, ringkasan `total_rows`/`success_rows`/`failed_rows`, `reason`, `archived_at` | `UNIQUE(upload_id)`, `INDEX(created_at)`, `INDEX(status)`, `INDEX(period_id, status)`, `INDEX(marketplace, created_at)`, `INDEX(uploaded_by, created_at)` |
 | `upload_attempts` | satu baris per percobaan parsing: `status`, `total`, `expected`, `success`, `failed`, `complete`, `reason`, `started_at`, `finished_at`, `duration_ms` | `UNIQUE(upload_id, attempt)` → `uploads(upload_id)` CASCADE |
 | `upload_columns` | katalog kolom per `(upload_id, attempt, sheet, position)`: `name`, `normalized_name`, `inferred_type` (`integer`/`decimal`/`date`/`boolean`/`text`) | `UNIQUE(upload_id, attempt, sheet, position)`, `INDEX(upload_id, attempt, normalized_name)` |
 | `upload_rows` | arsip tiap row apa adanya: `kind` (`success`/`failed`), `row_number`, `sheet`, `reason_code` (`EMPTY_ROW`, `COLUMN_MISMATCH`, …), `reason`, `headers` JSON, `values` JSON | `INDEX(upload_id, attempt, kind, row_number)` (pagination `/api/results`), `INDEX(upload_id, attempt, kind, reason_code)` |
@@ -259,14 +259,43 @@ app/Services/
   UploadLog.php                   log TXT (200 baris terakhir di UI, unduh lengkap)
   ExcelStatus.php                 kesiapan PhpSpreadsheet dan ekstensi PHP
 app/Support/helpers.php           helper view (h, asset_version, format_*)
-resources/views/upload-center.blade.php
+resources/views/layouts/app.blade.php      sidebar + logo + menu
+resources/views/upload-center.blade.php    halaman Dashboard
+resources/views/pages/                     rekap-file, recap-customer, activity
 public/.htaccess                  rewrite Apache + tolak berkas titik
-public/assets/{css/app.css,js/app.js,vendor/bootstrap/}
+public/assets/{css/app.css,css/layout.css,js/app.js,js/recap.js,img/logo-mark.png,vendor/bootstrap/}
 storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
 storage/logs/upload_log.txt       log operasional
 database/migrations/              7 tabel skema produksi (lihat 'Skema database')
 tools/lib/db.php                  helper koneksi + pembuatan database untuk skrip setup
 ```
+
+### Halaman (sidebar)
+
+Tampilan memakai sidebar dengan logo **Sistem Manajemen Transaksi Marketplace**:
+
+| Halaman | URL | Isi |
+| --- | --- | --- |
+| Dashboard | `/` | Upload file (marketplace, periode, pengunggah), hasil parsing, riwayat, rekap per periode, log |
+| Rekap Data File Bertamed | `/rekap-file/bertamed` | Rekap bulanan satu kolom + daftar file Bertamed |
+| Rekap Data File Saimed | `/rekap-file/saimed` | Rekap bulanan satu kolom + daftar file Saimed |
+| Rekap Data CS Bertamed | `/rekap-customer/bertamed` | Rekap per nilai kolom `CS` (customer service) untuk Bertamed |
+| Rekap Data CS Saimed | `/rekap-customer/saimed` | Rekap per nilai kolom `CS` untuk Saimed |
+| Log Aktivitas | `/log-aktivitas` | Log TXT + jejak audit `upload_events` |
+
+**Marketplace** dipilih saat upload (`<select>` di Dashboard) — nilainya disimpan di
+`uploads.marketplace` (`bertamed` / `saimed`, daftar di `config/upload_center.php` → `marketplaces`).
+Dua marketplace **boleh** punya laporan untuk bulan yang sama; peringatan `PERIOD_DUPLICATE`
+hanya muncul bila file berbeda memakai periode sama **dalam marketplace yang sama**.
+
+**Rekap Data Per Customer / CS** mengelompokkan data menurut nilai kolom `CS` di file
+(nama kolom diatur lewat `UPLOAD_CS_COLUMN`, default `cs`), menghitung jumlah baris dan —
+bila kolom nominal diisi — jumlah nominalnya. Kolom `CS` dan kolom nominal dicocokkan
+setelah dinormalisasi (huruf kecil, spasi dirapatkan).
+
+Aset baru: `public/assets/img/logo-mark.png` (logo sidebar), `favicon.png`/`favicon.ico`,
+`public/assets/css/layout.css` (sidebar + latar biru), `public/assets/js/recap.js`
+(halaman rekap & log aktivitas).
 
 ### Endpoint
 
@@ -277,14 +306,17 @@ tools/lib/db.php                  helper koneksi + pembuatan database untuk skri
 | GET | `/api/logs` | 200 baris log terakhir |
 | GET | `/api/download` | Unduh log lengkap (txt) |
 | GET | `/api/results?id=&attempt=&kind=&page=` | Detail hasil parsing (pagination 250) |
-| GET | `/api/uploads?period=YYYY-MM&limit=` | Riwayat upload tersimpan (terbaru dulu, opsional filter periode) |
-| GET | `/api/summary?column=&year=` | Rekap SUM satu kolom per periode laporan |
+| GET | `/api/uploads?period=YYYY-MM&marketplace=&limit=` | Riwayat upload tersimpan (opsional filter periode & marketplace) |
+| GET | `/api/summary?column=&year=&marketplace=` | Rekap SUM satu kolom per periode laporan |
+| GET | `/api/customer?category=cs&value=&year=&marketplace=` | Rekap per CS: jumlah baris (+ jumlah nominal bila `value` diisi) |
+| GET | `/api/columns?marketplace=&year=` | Daftar nama kolom (saran isian form rekap) |
+| GET | `/api/events?limit=` | Kejadian terakhir dari audit trail `upload_events` |
 | POST | `/api/reject` | Catat file yang ditolak browser |
 | POST | `/api/upload` | Upload + parsing, respons NDJSON |
 
 Pola lama tetap bekerja untuk kompatibilitas: `/?action=health`, `/?action=logs`,
 `/?action=download`, `/?action=results`, `/?action=reject`, `/?action=uploads`,
-`/?action=summary` dan `POST /api.php`.
+`/?action=summary`, `/?action=customer`, `/?action=columns`, `/?action=events` dan `POST /api.php`.
 
 ## Deployment
 

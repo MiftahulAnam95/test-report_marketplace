@@ -24,10 +24,19 @@ use Throwable;
  *   GET  /?action=logs      200 baris log terakhir
  *   GET  /?action=download  unduh log lengkap
  *   GET  /?action=results    detail hasil parsing (pagination)
- *   GET  /?action=uploads    riwayat upload tersimpan (opsional ?period=YYYY-MM)
- *   GET  /?action=summary    rekap SUM satu kolom per periode (?column=&year=)
+ *   GET  /?action=uploads    riwayat upload tersimpan (opsional ?period=YYYY-MM&marketplace=)
+ *   GET  /?action=summary    rekap SUM satu kolom per periode (?column=&year=&marketplace=)
+ *   GET  /?action=customer   rekap per CS (?category=&value=&year=&marketplace=)
+ *   GET  /?action=columns    daftar kolom tersedia (?marketplace=&year=)
+ *   GET  /?action=events     kejadian terakhir dari audit trail upload_events
  *   POST /?action=reject    catat file yang ditolak browser
  *   POST /api/upload        simpan file + parsing (NDJSON streaming)
+ *
+ * Halaman (sidebar):
+ *   GET /                     Dashboard
+ *   GET /rekap-file/{m}       Rekap Data Per File (m = bertamed|saimed)
+ *   GET /rekap-customer/{m}   Rekap Data CS per Customer (m = bertamed|saimed)
+ *   GET /log-aktivitas        Log Aktivitas
  */
 final class UploadCenterController extends Controller
 {
@@ -46,8 +55,63 @@ final class UploadCenterController extends Controller
                 'extensions' => (array) uc_config('extensions', []),
                 'maxBytes' => (int) uc_config('max_file_bytes'),
                 'maxRequestKb' => (int) uc_config('max_request_kilobytes'),
+                'marketplaces' => (array) uc_config('marketplaces', []),
             ])
             ->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Halaman Rekap Data Per File untuk satu marketplace. */
+    public function recapFile(string $marketplace): Response
+    {
+        $meta = $this->marketplaceMeta($marketplace);
+        abort_if($meta === null, 404);
+
+        return response()
+            ->view('pages.recap-file', [
+                'marketplaceKey' => $marketplace,
+                'marketplace' => $meta,
+            ])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Halaman Rekap Data CS (per customer) untuk satu marketplace. */
+    public function recapCustomer(string $marketplace): Response
+    {
+        $meta = $this->marketplaceMeta($marketplace);
+        abort_if($meta === null, 404);
+
+        return response()
+            ->view('pages.recap-customer', [
+                'marketplaceKey' => $marketplace,
+                'marketplace' => $meta,
+                'csColumn' => (string) uc_config('cs_column', 'cs'),
+            ])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Halaman Log Aktivitas (log TXT + audit trail database). */
+    public function activity(): Response
+    {
+        return response()
+            ->view('pages.activity', [
+                'logTailLines' => (int) uc_config('log_tail_lines', 200),
+            ])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * @return array{label:string}|null
+     */
+    private function marketplaceMeta(string $marketplace): ?array
+    {
+        $key = ResultStore::normalizeMarketplace($marketplace);
+        if ($key === null) {
+            return null;
+        }
+
+        $all = array_change_key_case((array) uc_config('marketplaces', []), CASE_LOWER);
+
+        return ['key' => $key, 'label' => (string) ($all[$key]['label'] ?? ucfirst($key))];
     }
 
     /** Router kecil untuk ?action=... pada halaman utama. */
@@ -60,6 +124,9 @@ final class UploadCenterController extends Controller
             'results' => $this->results($request),
             'uploads' => $this->uploadsList($request),
             'summary' => $this->summary($request),
+            'customer' => $this->customer($request),
+            'columns' => $this->columns($request),
+            'events' => $this->events($request),
             'reject' => $this->reject($request),
             default => $this->json(['ok' => false, 'message' => 'Endpoint tidak ditemukan.'], 404),
         };
@@ -168,8 +235,13 @@ final class UploadCenterController extends Controller
             return $this->json(['ok' => false, 'message' => 'Format periode harus YYYY-MM.'], 400);
         }
 
+        $marketplace = $request->query('marketplace');
+        if ($marketplace !== null && ResultStore::normalizeMarketplace($marketplace) === null) {
+            return $this->json(['ok' => false, 'message' => 'Marketplace tidak dikenal.'], 400);
+        }
+
         try {
-            $uploads = $this->results->recentUploads($period, (int) $request->query('limit', 20));
+            $uploads = $this->results->recentUploads($period, (int) $request->query('limit', 20), $marketplace);
         } catch (Throwable $exception) {
             report($exception);
 
@@ -193,15 +265,114 @@ final class UploadCenterController extends Controller
             return $this->json(['ok' => false, 'message' => 'Parameter rekap tidak valid (column, year).'], 400);
         }
 
+        $marketplace = $request->query('marketplace');
+        if ($marketplace !== null && ResultStore::normalizeMarketplace($marketplace) === null) {
+            return $this->json(['ok' => false, 'message' => 'Marketplace tidak dikenal.'], 400);
+        }
+
         try {
-            $rows = ReportQuery::sumByPeriod($column, (int) $year);
+            $rows = ReportQuery::sumByPeriod($column, (int) $year, $marketplace);
         } catch (Throwable $exception) {
             report($exception);
 
             return $this->json(['ok' => false, 'message' => 'Rekap belum dapat dihitung.'], 503);
         }
 
-        return $this->json(['ok' => true, 'column' => trim($column), 'year' => (int) $year, 'periods' => $rows]);
+        return $this->json([
+            'ok' => true,
+            'column' => trim($column),
+            'year' => (int) $year,
+            'marketplace' => ResultStore::normalizeMarketplace($marketplace),
+            'periods' => $rows,
+        ]);
+    }
+
+    /**
+     * Rekap per customer: kelompokkan nilai kolom CS (kategori) lalu hitung
+     * jumlah baris dan — bila kolom nilai diisi — jumlah nominalnya.
+     */
+    public function customer(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        $category = $request->query('category', (string) uc_config('cs_column', 'cs'));
+        $value = $request->query('value');
+        $year = $request->query('year');
+        $marketplace = $request->query('marketplace');
+
+        if (! is_string($category) || trim($category) === '' || strlen($category) > 255
+            || ($value !== null && (! is_string($value) || strlen($value) > 255))
+            || ($year !== null && (! is_string($year) || preg_match('/^(19|20|21)\d{2}$/', $year) !== 1))
+            || ($marketplace !== null && ResultStore::normalizeMarketplace($marketplace) === null)) {
+            return $this->json(['ok' => false, 'message' => 'Parameter rekap tidak valid (category, value, year, marketplace).'], 400);
+        }
+
+        try {
+            $rows = ReportQuery::byCategory(
+                $category,
+                $value === null || trim($value) === '' ? null : $value,
+                $year === null ? null : (int) $year,
+                $marketplace,
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Rekap per customer belum dapat dihitung.'], 503);
+        }
+
+        return $this->json([
+            'ok' => true,
+            'category' => trim($category),
+            'value_column' => $value === null || trim($value) === '' ? null : trim($value),
+            'year' => $year === null ? null : (int) $year,
+            'marketplace' => ResultStore::normalizeMarketplace($marketplace),
+            'rows' => $rows,
+        ]);
+    }
+
+    /** Saran nama kolom untuk form rekap. */
+    public function columns(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        $year = $request->query('year');
+        $marketplace = $request->query('marketplace');
+
+        if (($year !== null && (! is_string($year) || preg_match('/^(19|20|21)\d{2}$/', $year) !== 1))
+            || ($marketplace !== null && ResultStore::normalizeMarketplace($marketplace) === null)) {
+            return $this->json(['ok' => false, 'message' => 'Parameter tidak valid.'], 400);
+        }
+
+        try {
+            $columns = ReportQuery::columns($marketplace, $year === null ? null : (int) $year);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Daftar kolom belum dapat dibaca.'], 503);
+        }
+
+        return $this->json(['ok' => true, 'columns' => $columns]);
+    }
+
+    public function events(Request $request): JsonResponse
+    {
+        if (! $request->isMethod('GET')) {
+            return $this->json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
+        }
+
+        try {
+            $events = $this->results->recentEvents((int) $request->query('limit', 50));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $this->json(['ok' => false, 'message' => 'Jejak audit belum dapat dibaca.'], 503);
+        }
+
+        return $this->json(['ok' => true, 'events' => $events]);
     }
 
     public function reject(Request $request): JsonResponse

@@ -17,6 +17,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [UploadCenterController::class, 'index'])->name('upload-center');
 
+// Halaman sidebar: Rekap Data Per File / Per Customer per marketplace + Log Aktivitas.
+Route::get('/rekap-file/{marketplace}', [UploadCenterController::class, 'recapFile'])
+    ->where('marketplace', '[a-z]+')
+    ->name('recap.file');
+Route::get('/rekap-customer/{marketplace}', [UploadCenterController::class, 'recapCustomer'])
+    ->where('marketplace', '[a-z]+')
+    ->name('recap.customer');
+Route::get('/log-aktivitas', [UploadCenterController::class, 'activity'])->name('activity');
+
 // Endpoint upload harus didaftarkan sebelum route catch-all /api/{action}.
 Route::post('/api/upload', UploadController::class)
     ->middleware('throttle:60,1')

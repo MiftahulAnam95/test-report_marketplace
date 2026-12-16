@@ -1,31 +1,22 @@
-<!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Upload Center · {{ config('app.name') }}</title>
-<link rel="stylesheet" href="{{ asset('assets/vendor/bootstrap/bootstrap.min.css') }}?v={{ asset_version('assets/vendor/bootstrap/bootstrap.min.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v={{ asset_version('assets/css/app.css') }}">
-</head>
-<body>
-<header class="topbar">
-    <div class="container py-3 d-flex justify-content-between align-items-center gap-2">
-        <span class="fw-bold text-white">FILE CENTER <span class="text-white-50 fw-normal ms-2">/ Upload</span></span>
-        <span class="small text-white-50">Laravel {{ app()->version() }} · MySQL {{ config('database.connections.'.config('database.default').'.database') }}</span>
-    </div>
-</header>
-<main class="container py-4 py-lg-5"
+@extends('layouts.app')
+
+@section('title', 'Dashboard')
+@section('section', 'dashboard')
+
+@section('content')
+<main class="app-content"
       data-max-bytes="{{ $maxBytes }}"
       data-upload-endpoint="{{ url('/api/upload') }}"
       data-action-endpoint="{{ url('/') }}"
       data-csrf="{{ csrf_token() }}"
       data-uploads-endpoint="{{ url('/api/uploads') }}"
       id="uploadCenter">
-    <div class="mb-4">
-        <div class="eyebrow">OPERATIONS / FILE MANAGEMENT</div>
-        <h1 class="h2 fw-bold mt-2 mb-1">Upload Center</h1>
-        <p class="text-secondary mb-0">Upload file, parsing setiap row XLSX/CSV, dan pantau hasil validasi.</p>
+    <div class="app-header">
+        <div>
+            <h1>Dashboard</h1>
+            <p>Upload file, parsing setiap row XLSX/CSV, dan pantau hasil validasi.</p>
+        </div>
+        <span class="app-badge">Upload Center</span>
     </div>
 
     <div class="row g-3 mb-4">
@@ -43,16 +34,25 @@
     <section class="panel mb-4 p-3 p-md-4">
         <h2 class="h5 fw-bold mb-3">Upload files</h2>
         <div class="row g-2 mb-3">
-            <div class="col-12 col-md-4">
+            <div class="col-12 col-md-3">
+                <label for="uploadMarketplace" class="form-label small mb-1">Marketplace</label>
+                <select id="uploadMarketplace" class="form-select form-select-sm">
+                    <option value="">— pilih —</option>
+                    @foreach($marketplaces as $key => $meta)
+                        <option value="{{ $key }}">{{ $meta['label'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
                 <label for="uploadPeriod" class="form-label small mb-1">Periode laporan (bulan)</label>
                 <input id="uploadPeriod" type="month" class="form-control form-control-sm" placeholder="YYYY-MM">
             </div>
-            <div class="col-12 col-md-4">
+            <div class="col-12 col-md-3">
                 <label for="uploadUploader" class="form-label small mb-1">Nama pengunggah (opsional)</label>
                 <input id="uploadUploader" type="text" class="form-control form-control-sm" maxlength="100" placeholder="mis. Nama kamu">
             </div>
-            <div class="col-12 col-md-4 d-flex align-items-end">
-                <span class="small text-secondary">Periode dipakai untuk rekap bulanan &amp; mencegah laporan bulan sama tersimpan dobel tanpa sengaja.</span>
+            <div class="col-12 col-md-3 d-flex align-items-end">
+                <span class="small text-secondary">Marketplace &amp; periode dipakai untuk rekap bulanan dan mencegah laporan bulan sama tersimpan dobel tanpa sengaja.</span>
             </div>
         </div>
         <div id="excelHealth" class="alert alert-secondary small py-2" role="status">Memeriksa kesiapan PhpSpreadsheet…</div>
@@ -145,7 +145,7 @@
         </div>
         <div class="table-responsive">
             <table class="table align-middle mb-0">
-                <thead><tr><th>Waktu</th><th>Periode</th><th>Nama file</th><th>Pengunggah</th><th>Status</th><th class="text-end">Row</th><th></th></tr></thead>
+                <thead><tr><th>Waktu</th><th>Periode</th><th>Nama file</th><th>Marketplace / Pengunggah</th><th>Status</th><th class="text-end">Sukses / Total row</th><th></th></tr></thead>
                 <tbody id="historyRows"><tr><td colspan="7" class="text-center text-secondary py-4">Memuat riwayat…</td></tr></tbody>
             </table>
         </div>
@@ -196,6 +196,8 @@
 
     <footer class="small text-secondary mt-4">File disimpan di storage server; metadata, hasil parsing, dan nilai sel tersimpan di MySQL {{ config('database.connections.'.config('database.default').'.database') }}.</footer>
 </main>
+@endsection
+
+@section('scripts')
 <script src="{{ asset('assets/js/app.js') }}?v={{ asset_version('assets/js/app.js') }}" defer></script>
-</body>
-</html>
+@endsection

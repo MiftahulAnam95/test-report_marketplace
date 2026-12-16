@@ -33,6 +33,7 @@ final class UploadController extends Controller
         $meta = [
             'period' => $request->input('period'),
             'uploader' => $request->input('uploader'),
+            'marketplace' => $request->input('marketplace'),
         ];
 
         return response()->stream(function () use ($request, $uploader, $id, $meta): void {
