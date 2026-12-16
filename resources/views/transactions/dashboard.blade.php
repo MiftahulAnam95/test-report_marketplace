@@ -26,7 +26,7 @@
         </div>
     </div></div>
 @else
-    @include('dashboard.partials.stats', ['summary' => $summary, 'previous' => $summary])
+    @include('dashboard.partials.stats', ['summary' => $summary, 'previous' => $previous ?? $summary, 'previousLabel' => $previousLabel ?? null])
 
     <div class="chart-grid">
         <div class="panel span-2">
@@ -78,6 +78,7 @@
 @push('scripts')
 <div id="dashboardData" hidden
      data-trend="{{ json_encode(array_values($trend)) }}"
+     data-compare="{{ json_encode($comparison ?? null) }}"
      data-status="{{ json_encode($statusBreakdown) }}"
      data-products="{{ json_encode($topProducts) }}"
      data-customers="{{ json_encode($topCustomers) }}"

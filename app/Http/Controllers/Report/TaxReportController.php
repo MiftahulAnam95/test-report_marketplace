@@ -40,14 +40,17 @@ class TaxReportController extends Controller
             $m = (int) $request->query('month');
             $month = ($m >= 1 && $m <= 12) ? $m : null;
         }
-        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null);
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
+        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
         [$start, $end] = $filter->range();
+        $accountIds = $filter->marketplaceAccountIds();
 
         $totals = DB::table('transaction_financials as f')
             ->join('sales_orders as o', 'o.id', '=', 'f.sales_order_id')
             ->where('o.order_created_at', '>=', $start)
             ->where('o.order_created_at', '<', $end)
             ->when($shopId !== null, fn ($q) => $q->where('o.shop_id', $shopId))
+            ->when($accountIds !== null, fn ($q) => $q->whereIn('o.marketplace_account_id', $accountIds))
             ->selectRaw('
                 COUNT(*) as orders,
                 COALESCE(SUM(f.sales_amount), 0) as sales_amount,
@@ -64,12 +67,14 @@ class TaxReportController extends Controller
             ->where('settlement_date', '>=', substr($start, 0, 10))
             ->where('settlement_date', '<', substr($end, 0, 10))
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($accountIds !== null, fn ($q) => $q->whereIn('marketplace_account_id', $accountIds))
             ->count();
         $fees = DB::table('transaction_financials as f')
             ->join('sales_orders as o', 'o.id', '=', 'f.sales_order_id')
             ->where('o.order_created_at', '>=', $start)
             ->where('o.order_created_at', '<', $end)
             ->when($shopId !== null, fn ($q) => $q->where('o.shop_id', $shopId))
+            ->when($accountIds !== null, fn ($q) => $q->whereIn('o.marketplace_account_id', $accountIds))
             ->selectRaw('COALESCE(SUM(f.marketplace_fee), 0) as mp_fee, COALESCE(SUM(f.admin_fee), 0) as admin_fee, SUM(CASE WHEN f.marketplace_fee IS NOT NULL THEN 1 ELSE 0 END) as filled')
             ->first();
 
@@ -78,9 +83,11 @@ class TaxReportController extends Controller
         return view('reports.tax', [
             'shops' => $shops,
             'shopCode' => $shopCode,
+            'marketplace' => $marketplace,
+            'marketplaces' => $this->recap->marketplaceOptions(),
             'year' => $filter->year,
             'month' => $filter->month,
-            'years' => $this->recap->availableYears($shopId),
+            'years' => $this->recap->availableYears($shopId, $marketplace),
             'filter' => $filter,
             'totals' => $totals,
             'settlementCount' => $settlements,

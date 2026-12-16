@@ -27,6 +27,15 @@
         </select>
     </div>
     <div class="f-item">
+        <label for="f-marketplace">Marketplace</label>
+        <select class="form-select form-select-sm" id="f-marketplace" name="marketplace">
+            <option value="">Semua Marketplace</option>
+            @foreach ($marketplaces as $mp)
+                <option value="{{ $mp['code'] }}" @selected(($filter['marketplace'] ?? '') === $mp['code'])>{{ $mp['label'] }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="f-item">
         <label for="f-type">Jenis File</label>
         <select class="form-select form-select-sm" id="f-type" name="type">
             <option value="">Semua Jenis</option>

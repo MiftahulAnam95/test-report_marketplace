@@ -4,6 +4,7 @@ namespace App\Services\Reporting;
 
 use App\Models\ImportFile;
 use App\Models\ImportPeriod;
+use App\Models\MarketplaceAccount;
 use App\Models\Shop;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +22,15 @@ class FileRecapService
      *
      * @return array{months: array<int, array<string, mixed>>, totals: array<string, mixed>, years: array<int, int>}
      */
-    public function yearOverview(int $year, ?int $shopId = null): array
+    public function yearOverview(int $year, ?int $shopId = null, ?string $marketplace = null): array
     {
         $monthExpr = ReportFilter::monthSql('order_created_at');
         $orderRows = DB::table('sales_orders')
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereIn('marketplace_account_id',
+                MarketplaceAccount::query()->where('marketplace', $marketplace)->pluck('id')->all()))
             ->selectRaw("{$monthExpr} as m, COUNT(*) as orders,
                 SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
                 SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as cancelled,
@@ -41,6 +44,8 @@ class FileRecapService
             ->join('import_periods as p', 'p.id', '=', 'f.import_period_id')
             ->where('p.year', $year)
             ->when($shopId !== null, fn ($q) => $q->where('f.shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereIn('f.marketplace_account_id',
+                MarketplaceAccount::query()->where('marketplace', $marketplace)->pluck('id')->all()))
             ->selectRaw("p.month as m, COUNT(*) as files, MAX(f.created_at) as last_upload,
                 SUM(CASE WHEN f.status IN ('completed') THEN 1 ELSE 0 END) as done,
                 SUM(CASE WHEN f.status IN ('queued','processing') THEN 1 ELSE 0 END) as running,
@@ -53,6 +58,8 @@ class FileRecapService
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereIn('marketplace_account_id',
+                MarketplaceAccount::query()->where('marketplace', $marketplace)->pluck('id')->all()))
             ->selectRaw("{$monthExpr} as m, COUNT(*) as returns, COALESCE(SUM(refund_total),0) as refund")
             ->groupByRaw($monthExpr)
             ->get()
@@ -107,20 +114,29 @@ class FileRecapService
         return [
             'months' => $months,
             'totals' => $totals,
-            'years' => $this->availableYears($shopId),
+            'years' => $this->availableYears($shopId, $marketplace),
         ];
     }
 
     /** @return array<int, int> */
-    public function availableYears(?int $shopId = null): array
+    public function availableYears(?int $shopId = null, ?string $marketplace = null): array
     {
         $years = [];
         try {
+            $accountIds = null;
+            if ($marketplace !== null) {
+                $accountIds = MarketplaceAccount::query()->where('marketplace', $marketplace)->pluck('id')->map(fn ($i) => (int) $i)->all();
+            }
             $fromOrders = DB::table('sales_orders')
                 ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+                ->when($accountIds !== null, fn ($q) => $q->whereIn('marketplace_account_id', $accountIds))
                 ->selectRaw(ReportFilter::yearSql('order_created_at').' as y')
                 ->distinct()->pluck('y')->all();
-            $fromFiles = ImportPeriod::query()->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))->distinct()->pluck('year')->all();
+            $fileQuery = ImportFile::query()
+                ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+                ->when($accountIds !== null, fn ($q) => $q->whereIn('marketplace_account_id', $accountIds));
+            $fromFiles = (clone $fileQuery)->join('import_periods', 'import_periods.id', '=', 'import_files.import_period_id')
+                ->distinct()->pluck('import_periods.year')->all();
             $years = array_values(array_unique(array_map('intval', array_merge($fromOrders, $fromFiles))));
         } catch (\Throwable) {
         }
@@ -136,12 +152,13 @@ class FileRecapService
     }
 
     /** Daftar file (semua jenis) pada periode satu bulan. */
-    public function monthFiles(int $year, int $month, ?int $shopId = null)
+    public function monthFiles(int $year, int $month, ?int $shopId = null, ?string $marketplace = null)
     {
         return ImportFile::query()
             ->with(['shop:id,code,name', 'period', 'account:id,label'])
             ->whereHas('period', fn ($q) => $q->where('year', $year)->where('month', $month))
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
@@ -162,9 +179,9 @@ class FileRecapService
     }
 
     /** Bulan terakhir yang punya data (file atau transaksi) pada tahun tersebut; null bila tidak ada. */
-    public function latestMonthWithData(int $year, ?int $shopId = null): ?int
+    public function latestMonthWithData(int $year, ?int $shopId = null, ?string $marketplace = null): ?int
     {
-        $overview = $this->yearOverview($year, $shopId);
+        $overview = $this->yearOverview($year, $shopId, $marketplace);
         $latest = null;
         foreach ($overview['months'] as $m => $data) {
             if ($data['has_data']) {
@@ -173,6 +190,30 @@ class FileRecapService
         }
 
         return $latest;
+    }
+
+    /**
+     * Pilihan marketplace untuk filter bar: gabungan akun marketplace yang
+     * terdaftar di database + marketplace aktif di config.
+     *
+     * @return array<int, array{code:string, label:string}>
+     */
+    public function marketplaceOptions(): array
+    {
+        $out = [];
+        $default = (string) config('marketplace.marketplace.key', 'shopee');
+        $out[$default] = (string) config('marketplace.marketplace.label', ucfirst($default));
+        try {
+            foreach (MarketplaceAccount::query()->distinct()->pluck('marketplace') as $mp) {
+                $code = strtolower(trim((string) $mp));
+                if ($code !== '' && ! isset($out[$code])) {
+                    $out[$code] = ucfirst($code);
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return array_map(fn ($code, $label) => ['code' => $code, 'label' => $label], array_keys($out), $out);
     }
 
     /** @return array<int, array{id:int, code:string, name:string}> */

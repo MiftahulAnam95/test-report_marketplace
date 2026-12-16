@@ -29,6 +29,7 @@ class TransactionReportController extends Controller
         $filter = ReportFilter::fromRequest($request);
         $summary = $this->sales->summary($filter);
         $trend = $this->sales->monthlyTrend($filter);
+        $comparison = $this->sales->comparisonTrend($filter);
         $statusBreakdown = $this->sales->statusBreakdown($filter);
         $topProducts = $this->sales->topProducts($filter, 10);
         $topCustomers = $this->sales->topCustomers($filter, 10);
@@ -38,9 +39,13 @@ class TransactionReportController extends Controller
         return view('transactions.dashboard', [
             'filter' => $filter,
             'shops' => $this->recap->shopOptions(),
-            'years' => $this->recap->availableYears($filter->shopId),
+            'marketplaces' => $this->recap->marketplaceOptions(),
+            'years' => $this->recap->availableYears($filter->shopId, $filter->marketplace),
             'summary' => $summary,
+            'previous' => $this->sales->previousSummary($filter),
+            'previousLabel' => $this->sales->previousLabel($filter),
             'trend' => $trend,
+            'comparison' => $comparison,
             'statusBreakdown' => $statusBreakdown,
             'topProducts' => $topProducts,
             'topCustomers' => $topCustomers,
@@ -69,6 +74,7 @@ class TransactionReportController extends Controller
         $query = SalesOrder::query()
             ->with(['shop:id,name', 'items:id,sales_order_id,product_name,sku,variation,quantity,subtotal'])
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->when($filter->marketplace !== null, fn ($q) => $q->whereIn('marketplace_account_id', $filter->marketplaceAccountIds() ?? []))
             ->when($status !== '', fn ($q) => $q->where('status', $status));
         [$start, $end] = $filter->range();
         $query->where('order_created_at', '>=', $start)->where('order_created_at', '<', $end);
@@ -96,7 +102,8 @@ class TransactionReportController extends Controller
         return view('transactions.index', [
             'filter' => $filter,
             'shops' => $this->recap->shopOptions(),
-            'years' => $this->recap->availableYears($filter->shopId),
+            'marketplaces' => $this->recap->marketplaceOptions(),
+            'years' => $this->recap->availableYears($filter->shopId, $filter->marketplace),
             'orders' => $orders,
             'q' => $search,
             'status' => $status,
@@ -170,6 +177,7 @@ class TransactionReportController extends Controller
         SalesOrder::query()
             ->with(['shop:id,name', 'items'])
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->when($filter->marketplace !== null, fn ($q) => $q->whereIn('marketplace_account_id', $filter->marketplaceAccountIds() ?? []))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->where('order_created_at', '>=', $start)->where('order_created_at', '<', $end)
             ->orderBy('order_created_at')

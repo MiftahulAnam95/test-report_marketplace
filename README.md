@@ -53,13 +53,13 @@ Akun awal (dapat diubah lewat variabel `SEED_*` di `.env`, **ganti sebelum produ
 
 | Menu | Fungsi |
 |---|---|
-| Dashboard | Ringkasan total transaksi, pesanan, produk terjual, omzet, berhasil/cancel/failed/return/refund/% sukses; filter toko/tanggal/bulan/tahun; grafik tren penjualan, jumlah transaksi, status, produk, customer, perbandingan periode. |
+| Dashboard | Ringkasan total transaksi, pesanan, produk terjual, omzet, berhasil/cancel/failed/return/refund/% sukses; filter toko/marketplace/tahun/bulan dan rentang tanggal (dari–sampai); grafik tren penjualan, jumlah transaksi, status, produk, customer, dan perbandingan periode (delta vs bulan/tahun/rentang sebelumnya + garis pembanding tahun lalu). |
 | Upload File | Unggah 4 jenis file Shopee: `order_all`, `order_cancelled`, `order_failed_delivery`, `order_return`. Wajib pilih Toko, Marketplace, Periode, Jenis file. |
-| Hasil Parsing | Daftar semua file + progress nyata (polling), detail per baris, daftar error yang dapat diunduh (CSV), hapus record (transaksi tidak ikut terhapus). |
+| Hasil Parsing | Daftar semua file (filter toko/marketplace/jenis/status) + progress nyata (polling + estimasi sisa waktu/ETA), detail per baris, daftar error yang dapat diunduh (CSV), hapus record (transaksi tidak ikut terhapus). |
 | Dashboard Transaksi | Visualisasi transaksi dari agregasi SQL (status, tren, toko). |
-| Transaksi | Daftar transaksi server-side (cari, filter, sort, paginasi), detail JSON modal, ekspor Excel. |
+| Transaksi | Daftar transaksi server-side (cari, filter toko/marketplace/status/tanggal, sort, paginasi), detail JSON modal, ekspor Excel. |
 | Rekap per File | Kartu 12 bulan (jumlah transaksi, jumlah file, status upload), daftar file bulan terpilih, tombol unduh rekap Excel, filter toko & marketplace. |
-| Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; cari, sort, paginasi, detail. |
+| Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; filter toko/marketplace; cari, sort, paginasi, detail. |
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
 | Laporan Pajak | Fondasi 10 komponen: nilai penjualan, diskon, pembatalan, pengembalian dana, biaya marketplace, biaya administrasi, kompensasi, nilai bersih, DPP, pajak terutang. Tarif **tidak di-hard-code**; diatur di Pengaturan. |
 | Log Aktivitas | Audit: login/logout, upload/re-upload, import selesai/gagal, mapping, perubahan data, ekspor. |
@@ -117,7 +117,113 @@ Test memakai SQLite in-memory (`phpunit.xml`) sehingga tidak menyentuh MySQL.
 Cakupan: normalisasi nilai & header, fingerprint & prioritas status, pipeline
 Order.all + upload ulang, Cancel/Failed Delivery/Return, reporting (ringkasan,
 customer, rekap file), auth & role, mapping produk & pajak, antrean database,
-halaman & ekspor, parameter import.
+halaman & ekspor, parameter import, filter marketplace & rentang tanggal,
+perbandingan periode, ETA progress.
+
+## Pengujian & optimasi (PHASE 9)
+
+### Hasil tes otomatis
+
+- **84 tes, 694 assertion — OK** (±24 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+  sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
+- Berkas tes & fokusnya:
+
+| Berkas | Fokus |
+|---|---|
+| `tests/Unit/ValueNormalizerTest.php` | angka Indonesia/US, tanggal Indonesia, serial Excel, kosong/rusak |
+| `tests/Unit/HeaderMatcherTest.php` | pencocokan header longgar + alias + header di baris judul |
+| `tests/Unit/FingerprintStatusTest.php` | fingerprint identitas baris + prioritas status |
+| `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON |
+| `tests/Feature/ImportSupportingFilesTest.php` | Cancel hanya melengkapi pesanan (tidak membuat transaksi), prioritas cancel, Failed Delivery + kompensasi, Return terpisah & multi-return per pesanan, urutan file salah, upload ulang pendukung |
+| `tests/Feature/ReportingTest.php` | ringkasan status internal, filter toko & rentang tanggal, tren 12 bulan, status, produk, customer, rekap per customer (paginasi/sort/cari/detail), rekap per file, ekspor Excel/CSV |
+| `tests/Feature/ReportingFiltersAndComparisonTest.php` | **baru**: filter marketplace di semua laporan (order, item, return, file, customer), sanitasi parameter marketplace, rentang tanggal `from`/`to`, ringkasan & tren pembanding (bulan/tahun/rentang), halaman dengan filter baru, ETA progress |
+| `tests/Feature/AuthAndPagesTest.php` | guest → login, pesan login seragam, user nonaktif, throttle login, logout, matriks hak akses 3 role, header keamanan & tidak ada data sensitif di HTML, halaman Pengaturan |
+| `tests/Feature/ProductMappingAndTaxTest.php` | mapping pending → matched → rejected, upload ulang tidak menimpa mapping, filter/cari mapping, adapter default nonaktif, fondasi pajak tanpa tarif hard-code, validasi konfigurasi pajak, halaman laporan pajak & log aktivitas |
+| `tests/Feature/AsyncImportAndPagesTest.php` | antrean database menunda proses sampai worker jalan, progress JSON nyata, chunk kecil → banyak job, job gagal tercatat, halaman detail/error/export, daftar & detail transaksi JSON + export, hapus record import tidak menghapus transaksi, semua halaman utama render |
+| `tests/Feature/SettingsParamsTest.php` | parameter import (chunk/worker/catatan) tersimpan & tervalidasi, setting chunk dipakai saat import, tombol hapus dengan konfirmasi tanpa inline JS, modal mapping |
+
+- Pemeriksaan manual yang tercakup tes: **upload ulang** (tidak duplikat, update,
+  tambah baru, tidak hapus yang hilang), **duplikat file** (hash SHA-256 sama
+  ditolak), **file invalid** (ekstensi/header/jenis/periode), **mapping**,
+  **rekap per file/customer**, **hak akses role** (staff tidak bisa upload/ubah).
+
+### Benchmark 7.500 baris (dataset sintetis, SQLite, antrean `sync`)
+
+Skenario: 5.000 pesanan × 1–2 item = **7.500 baris Order.all**; upload ulang
+berisi revisi harga seluruh produk (+Rp2.000) dan 200 pesanan baru = 7.800 baris.
+
+| Tahap | Sebelum optimasi | Sesudah optimasi | Selisih |
+|---|---|---|---|
+| Import pertama (7.500 baris, 15 chunk) | 74,27 dtk | **56,99 dtk** | −23% |
+| Upload ulang (7.800 baris: 200 baru, 7.600 diperbarui) | 96,09 dtk | **73,09 dtk** | −24% |
+| Memori puncak | 46 MB | 44 MB | — |
+| `SalesReportService::summary()` (5.200 pesanan) | 6 ms | 4 ms | — |
+
+Hasil tetap identik: `completed`, 7.500/7.500 baris berhasil, 5.000 pesanan /
+7.500 item; setelah upload ulang 5.200 pesanan / 7.800 item, tanpa duplikat.
+
+Waktu render halaman setelah 5.200 pesanan (SQLite, 1 proses):
+
+| Halaman | Waktu | Query |
+|---|---|---|
+| `/` (Dashboard) | 127 ms | 23 |
+| `/dashboard-transaksi` | 48 ms | 20 |
+| `/transaksi` | 35 ms | 9 |
+| `/rekap-file` | 59 ms | 21 |
+| `/rekap-customer` | 28 ms | 8 |
+| `/mapping-produk` | 11 ms | 9 |
+| `/laporan-pajak` | 20 ms | 9 |
+| `/log-aktivitas` | 8 ms | 4 |
+
+**Optimasi yang diterapkan (PHASE 9):**
+
+1. `RowApplier::beginChunk()` memindai seluruh pesanan & produk unik satu chunk
+   dengan satu query `WHERE ... IN (...)` (dipecah per 500) alih-alih satu query
+   per baris; pesanan baru diingat di cache chunk sehingga beberapa baris item
+   untuk pesanan yang sama memakai objek yang sama.
+2. `ProductMappingService::beginBatch()/endBatch()` — produk baru hasil
+   `discover()` dikumpulkan lalu ditulis dengan `insertOrIgnore` massal (per 200)
+   di akhir chunk, bukan satu insert per baris.
+3. `FinanceService` membaca Σ item & Σ refund lewat agregat SQL (bukan memuat
+   relasi) dan meng-cache konfigurasi pajak aktif selama satu chunk
+   (`beginBatch()/endBatch()`), sehingga tidak ada query berulang per baris.
+4. `ProcessImportChunk` memperbarui status staging `applied` secara massal per
+   200 baris (`whereIn(...)->update(...)`), bukan satu UPDATE per baris.
+5. Progress kini menyertakan **`eta_seconds`** (dihitung dari laju nyata
+   `processed_rows / waktu berjalan`) dan ditampilkan di halaman detail import.
+
+**Catatan kinerja di MySQL (dependensi lingkungan):** benchmark di atas berjalan
+di SQLite dalam sandbox tanpa MySQL, sehingga `EXPLAIN` MySQL belum dapat diukur.
+Indeks yang relevan sudah tersedia: `sales_orders` (unique `shop_id +
+marketplace_account_id + marketplace_order_no`; idx `order_created_at+status`,
+`status+order_created_at`, `buyer_username+order_created_at`, `tracking_no`),
+`sales_order_items` (unique `sales_order_id+source_line_key`; idx `sku`,
+`product_name`), `sales_returns` (unique + idx `order_created_at`,
+`marketplace_order_no`), `import_staging_rows` (`import_file_id+chunk_index`,
+`import_file_id+status`), `import_files` (hash idx, periode+status),
+`import_errors` (`import_file_id+severity`). Di MySQL produksi, jalankan
+`EXPLAIN` untuk query `summary()/monthlyTrend()` setelah data nyata masuk; bila
+diperlukan, tambahkan indeks komposit `(shop_id, order_created_at, status)`.
+
+### Keamanan yang diverifikasi
+
+- Semua rute internal di balik `auth`; hak kelola (upload, hapus, mapping,
+  pengaturan) dibatasi middleware `role` (diuji per role di `AuthAndPagesTest`).
+- CSRF aktif untuk seluruh form; AJAX memakai header `X-CSRF-TOKEN`
+  (`window.mktFetch`) dan `Accept: application/json`.
+- Validasi server-side untuk upload (ekstensi, ukuran, header, jenis file, toko,
+  periode, duplikat SHA-256, kecocokan prefix jenis file) dan semua input filter.
+- File disimpan di disk `local` (`storage/app/private`), nama file acak +
+  nama standar; nama asli hanya metadata.
+- Password di-hash (`Hash::make`), tidak ada password plaintext di HTML/log;
+  pesan login gagal seragam; login di-throttle (`throttle:20,1`).
+- Header keamanan (CSP `script-src 'self'` tanpa inline script, X-Frame-Options,
+  X-Content-Type-Options, Referrer-Policy) dipasang middleware `SecurityHeaders`.
+- Semua query memakai query builder/Eloquent dengan binding parameter; input
+  pencarian di-escape (`addcslashes`), parameter filter divalidasi whitelist.
+- Import memakai transaksi DB per baris + per flush; error baris tidak
+  menggagalkan baris valid; audit log mencatat login/logout, upload, hasil
+  import, mapping, perubahan data, ekspor.
 
 ## Asumsi & dependensi yang perlu dikonfirmasi
 

@@ -1,10 +1,11 @@
 @php
     $s = $summary;
     $p = $previous;
-    $delta = function (float $now, float $prev): string {
+    $prevLabel = $previousLabel ?? 'periode lalu';
+    $delta = function (float $now, float $prev) use ($prevLabel): string {
         if ($prev <= 0) { return $now > 0 ? 'baru' : '—'; }
         $d = ($now - $prev) / $prev * 100;
-        return ($d >= 0 ? '+' : '') . number_format($d, 1, ',', '.') . '% vs periode lalu';
+        return ($d >= 0 ? '+' : '') . number_format($d, 1, ',', '.') . '% vs '.$prevLabel;
     };
 @endphp
 <div class="stat-grid cols-5" style="grid-template-columns:repeat(5,minmax(0,1fr))">

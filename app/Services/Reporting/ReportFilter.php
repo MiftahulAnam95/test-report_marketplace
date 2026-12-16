@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Models\MarketplaceAccount;
 use App\Models\SalesOrder;
 use App\Models\Shop;
 use Carbon\CarbonImmutable;
@@ -9,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Filter laporan: toko, rentang tanggal / bulan / tahun.
+ * Filter laporan: toko, marketplace, rentang tanggal / bulan / tahun.
  * Rentang selalu dihitung sebagai [start, endExclusive) berbasis
  * sales_orders.order_created_at (Waktu Pesanan Dibuat).
  */
@@ -22,7 +23,13 @@ class ReportFilter
         public readonly ?int $month,
         public readonly ?string $from,
         public readonly ?string $to,
+        public readonly ?string $marketplace = null,
     ) {}
+
+    /** @var array<int, int>|null cache id akun marketplace untuk filter ini */
+    private ?array $accountIdsCache = null;
+
+    private bool $accountIdsResolved = false;
 
     public static function fromRequest(Request $request, bool $withShop = true): self
     {
@@ -51,6 +58,7 @@ class ReportFilter
 
         $from = self::cleanDate($request->query('from'));
         $to = self::cleanDate($request->query('to'));
+        $marketplace = self::cleanMarketplace($request->query('marketplace'));
 
         if ($from === null && $to === null && $year === null) {
             $latest = self::latestDataYear();
@@ -72,7 +80,7 @@ class ReportFilter
             [$from, $to] = [$to, $from];
         }
 
-        return new self($shopId, $shopCode, $year, $month, $from, $to);
+        return new self($shopId, $shopCode, $year, $month, $from, $to, $marketplace);
     }
 
     public static function latestDataYear(): int
@@ -113,6 +121,76 @@ class ReportFilter
         $y = (int) $dt->format('Y');
 
         return ($y >= 2000 && $y <= 2100) ? $value : null;
+    }
+
+    /**
+     * Marketplace hanya diterima bila berupa kode aman dan dikenal (ada di
+     * marketplace_accounts atau marketplace aktif di config).
+     */
+    public static function cleanMarketplace(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $value = strtolower(trim($value));
+        if ($value === '' || $value === 'semua' || $value === 'all') {
+            return null;
+        }
+        if (preg_match('/^[a-z0-9_-]{1,32}$/', $value) !== 1) {
+            return null;
+        }
+        if ($value === (string) config('marketplace.marketplace.key', 'shopee')) {
+            return $value;
+        }
+        try {
+            if (MarketplaceAccount::query()->where('marketplace', $value)->exists()) {
+                return $value;
+            }
+        } catch (\Throwable) {
+        }
+
+        return null;
+    }
+
+    /** @return array<int, int>|null null = semua marketplace; [] = marketplace tanpa akun */
+    public function marketplaceAccountIds(): ?array
+    {
+        if ($this->marketplace === null) {
+            return null;
+        }
+        if (! $this->accountIdsResolved) {
+            $this->accountIdsCache = MarketplaceAccount::query()
+                ->where('marketplace', $this->marketplace)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $this->accountIdsResolved = true;
+        }
+
+        return $this->accountIdsCache;
+    }
+
+    /** Terapkan filter marketplace ke query yang punya kolom akun marketplace. */
+    public function applyMarketplace($query, string $column = 'marketplace_account_id')
+    {
+        $ids = $this->marketplaceAccountIds();
+        if ($ids !== null) {
+            $query->whereIn($column, $ids);
+        }
+
+        return $query;
+    }
+
+    public function marketplaceLabel(): string
+    {
+        if ($this->marketplace === null) {
+            return 'Semua Marketplace';
+        }
+        if ($this->marketplace === (string) config('marketplace.marketplace.key', 'shopee')) {
+            return (string) config('marketplace.marketplace.label', ucfirst($this->marketplace));
+        }
+
+        return ucfirst($this->marketplace);
     }
 
     /**
@@ -165,16 +243,16 @@ class ReportFilter
         $s = CarbonImmutable::parse($start);
         $e = CarbonImmutable::parse($end)->subSecond();
         if ($this->month !== null && $this->from === null) {
-            return period_label_id((int) $s->format('Y'), (int) $s->format('n'));
-        }
-        if ($this->from !== null && $this->to !== null && $this->from === $this->to) {
-            return $s->format('d M Y');
-        }
-        if ($this->from !== null) {
-            return $s->format('d M Y').' – '.$e->format('d M Y');
+            $base = period_label_id((int) $s->format('Y'), (int) $s->format('n'));
+        } elseif ($this->from !== null && $this->to !== null && $this->from === $this->to) {
+            $base = $s->format('d M Y');
+        } elseif ($this->from !== null) {
+            $base = $s->format('d M Y').' – '.$e->format('d M Y');
+        } else {
+            $base = 'Tahun '.$s->format('Y');
         }
 
-        return 'Tahun '.$s->format('Y');
+        return $this->marketplace !== null ? $base.' · '.$this->marketplaceLabel() : $base;
     }
 
     public function rangeLabel(): string
@@ -194,11 +272,12 @@ class ReportFilter
         if ($this->shopId !== null) {
             $query->where('shop_id', $this->shopId);
         }
+        $this->applyMarketplace($query);
 
         return $query;
     }
 
-    /** Terapkan filter toko + rentang ke query sales_returns (kolom order_created_at). */
+    /** Terapkan filter toko + marketplace + rentang ke query sales_returns (kolom order_created_at). */
     public function applyReturns($query, string $column = 'order_created_at')
     {
         [$start, $end] = $this->range();
@@ -206,6 +285,7 @@ class ReportFilter
         if ($this->shopId !== null) {
             $query->where('shop_id', $this->shopId);
         }
+        $this->applyMarketplace($query);
 
         return $query;
     }

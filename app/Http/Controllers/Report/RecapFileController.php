@@ -36,6 +36,7 @@ class RecapFileController extends Controller
                 break;
             }
         }
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
 
         $databaseError = null;
         $year = $this->cleanYear($request->query('year'));
@@ -46,8 +47,8 @@ class RecapFileController extends Controller
         $monthRecap = null;
 
         try {
-            $years = $this->recap->availableYears($shopId);
-            $latestYear = $this->latestYearWithData($years, $shopId);
+            $years = $this->recap->availableYears($shopId, $marketplace);
+            $latestYear = $this->latestYearWithData($years, $shopId, $marketplace);
             if ($year === null) {
                 $year = $latestYear ?? (int) now()->format('Y');
             }
@@ -56,14 +57,14 @@ class RecapFileController extends Controller
                 sort($years);
             }
             if ($month === null) {
-                $month = $this->recap->latestMonthWithData($year, $shopId);
+                $month = $this->recap->latestMonthWithData($year, $shopId, $marketplace);
                 if ($month === null) {
                     $month = ($year === (int) now()->format('Y')) ? (int) now()->format('n') : 12;
                 }
             }
-            $overview = $this->recap->yearOverview($year, $shopId);
-            $files = $this->recap->monthFiles($year, $month, $shopId);
-            $monthRecap = $this->sales->monthRecap($year, $month, $shopId);
+            $overview = $this->recap->yearOverview($year, $shopId, $marketplace);
+            $files = $this->recap->monthFiles($year, $month, $shopId, $marketplace);
+            $monthRecap = $this->sales->monthRecap($year, $month, $shopId, $marketplace);
         } catch (Throwable $e) {
             report($e);
             $databaseError = 'Database belum siap atau tidak bisa dihubungi: '.$e->getMessage();
@@ -78,6 +79,8 @@ class RecapFileController extends Controller
         return view('reports.recap-file', [
             'shops' => $shops,
             'shopCode' => $shopCode,
+            'marketplace' => $marketplace,
+            'marketplaces' => $this->recap->marketplaceOptions(),
             'year' => $year,
             'month' => $month,
             'years' => $years,
@@ -105,6 +108,7 @@ class RecapFileController extends Controller
     {
         $shops = $this->recap->shopOptions();
         $shopCode = $this->cleanShop((string) $request->query('shop', ''), $shops);
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
         $shopId = null;
         $shopName = 'Semua Toko';
         foreach ($shops as $s) {
@@ -124,12 +128,13 @@ class RecapFileController extends Controller
 
         [$periodStart, $periodEnd] = $this->recap->periodRange($year, $month);
         $monthLabel = period_label_id($year, $month);
-        $recap = $this->sales->monthRecap($year, $month, $shopId);
-        $files = $this->recap->monthFiles($year, $month, $shopId);
+        $recap = $this->sales->monthRecap($year, $month, $shopId, $marketplace);
+        $files = $this->recap->monthFiles($year, $month, $shopId, $marketplace);
+        $marketplaceName = $marketplace !== null ? ucfirst($marketplace) : 'Semua Marketplace';
 
         $summarySheet = [
             'title' => 'Rekap '.period_label_short($year, $month),
-            'heading' => ['Rekap per File — '.$monthLabel, 'Toko: '.$shopName.' | Periode: '.$periodStart.' s.d. '.$periodEnd],
+            'heading' => ['Rekap per File — '.$monthLabel, 'Toko: '.$shopName.' | Marketplace: '.$marketplaceName.' | Periode: '.$periodStart.' s.d. '.$periodEnd],
             'headers' => ['Komponen', 'Nilai'],
             'rows' => [
                 ['Total Transaksi (pesanan)', $recap['orders']],
@@ -173,6 +178,7 @@ class RecapFileController extends Controller
             ->where('order_created_at', '>=', $periodStart.' 00:00:00')
             ->where('order_created_at', '<', CarbonImmutable::parse($periodEnd)->addDay()->format('Y-m-d').' 00:00:00')
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)))
             ->orderBy('order_created_at')
             ->limit(20000)
             ->get();
@@ -209,19 +215,19 @@ class RecapFileController extends Controller
             'widths' => [20, 14, 18, 18, 16, 36, 18, 18, 8, 16, 14, 16],
         ];
 
-        ActivityLogger::log('export_report', 'Unduh rekap file '.$monthLabel.' ('.$shopName.'): '.$recap['orders'].' transaksi, '.$files->count().' file', ImportFile::class, null, ['year' => $year, 'month' => $month, 'shop' => $shopCode]);
+        ActivityLogger::log('export_report', 'Unduh rekap file '.$monthLabel.' ('.$shopName.' / '.$marketplaceName.'): '.$recap['orders'].' transaksi, '.$files->count().' file', ImportFile::class, null, ['year' => $year, 'month' => $month, 'shop' => $shopCode, 'marketplace' => $marketplace]);
 
-        $filename = 'rekap_file_'.($shopCode ?: 'semua').'_'.sprintf('%04d%02d', $year, $month).'_'.date('Ymd_His').'.xlsx';
+        $filename = 'rekap_file_'.($shopCode ?: 'semua').'_'.($marketplace ?: 'semua').'_'.sprintf('%04d%02d', $year, $month).'_'.date('Ymd_His').'.xlsx';
 
         return $exporter->download([$summarySheet, $fileSheet, $orderSheet], $filename);
     }
 
-    private function latestYearWithData(array $years, ?int $shopId): ?int
+    private function latestYearWithData(array $years, ?int $shopId, ?string $marketplace = null): ?int
     {
         $sorted = $years;
         rsort($sorted);
         foreach ($sorted as $y) {
-            if ($this->recap->latestMonthWithData((int) $y, $shopId) !== null) {
+            if ($this->recap->latestMonthWithData((int) $y, $shopId, $marketplace) !== null) {
                 return (int) $y;
             }
         }

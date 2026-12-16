@@ -24,6 +24,7 @@ class CustomerReportService
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->when($search !== '', fn ($q) => $q->where('buyer_username', 'like', '%'.addcslashes($search, '%_\\').'%'));
 
         $sortMap = [
@@ -69,6 +70,7 @@ class CustomerReportService
                 ->where('r.order_created_at', '>=', $start)
                 ->where('r.order_created_at', '<', $end)
                 ->when($filter->shopId !== null, fn ($q) => $q->where('r.shop_id', $filter->shopId))
+                ->tap(fn ($q) => $filter->applyMarketplace($q, 'r.marketplace_account_id'))
                 ->groupBy('o.buyer_username')
                 ->selectRaw('o.buyer_username, COUNT(DISTINCT r.id) as returns, COALESCE(SUM(r.refund_total), 0) as refund')
                 ->get()
@@ -118,6 +120,7 @@ class CustomerReportService
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->orderByDesc('order_created_at')
             ->limit($limit)
             ->get();

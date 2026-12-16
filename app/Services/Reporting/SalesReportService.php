@@ -24,6 +24,7 @@ class SalesReportService
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId));
+        $filter->applyMarketplace($base);
 
         $row = (clone $base)->selectRaw("
             COUNT(*) as orders,
@@ -41,6 +42,7 @@ class SalesReportService
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId));
+        $filter->applyMarketplace($returnsQuery);
         $ret = (clone $returnsQuery)->selectRaw('COUNT(*) as returns, COALESCE(SUM(refund_total), 0) as refund')->first();
 
         $orders = (int) ($row->orders ?? 0);
@@ -69,12 +71,22 @@ class SalesReportService
      */
     public function monthlyTrend(ReportFilter $filter): array
     {
-        $year = $filter->yearFor();
+        return $this->monthlyTrendForYear($filter, $filter->yearFor());
+    }
+
+    /**
+     * Tren bulanan untuk tahun tertentu (dipakai juga untuk tahun pembanding).
+     *
+     * @return array<int, array{month:int, orders:int, completed:int, omzet:float}>
+     */
+    public function monthlyTrendForYear(ReportFilter $filter, int $year): array
+    {
         $monthExpr = ReportFilter::monthSql('order_created_at');
         $rows = DB::table('sales_orders')
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->selectRaw("{$monthExpr} as m, COUNT(*) as orders, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed, COALESCE(SUM(CASE WHEN status = 'completed' THEN subtotal ELSE 0 END), 0) as omzet")
             ->groupByRaw($monthExpr)
             ->orderBy('m')
@@ -97,6 +109,58 @@ class SalesReportService
         return $full;
     }
 
+    /**
+     * Data perbandingan periode: tren 12 bulan tahun filter vs tahun sebelumnya.
+     *
+     * @return array{year:int, previous_year:int, current:array<int, array<string, mixed>>, previous:array<int, array<string, mixed>>}
+     */
+    public function comparisonTrend(ReportFilter $filter): array
+    {
+        $year = $filter->yearFor();
+
+        return [
+            'year' => $year,
+            'previous_year' => $year - 1,
+            'current' => array_values($this->monthlyTrendForYear($filter, $year)),
+            'previous' => array_values($this->monthlyTrendForYear($filter, $year - 1)),
+        ];
+    }
+
+    /**
+     * Filter periode pembanding: rentang tanggal sebelumnya (bila filter
+     * from/to), bulan sebelumnya (bila filter bulanan), atau tahun sebelumnya.
+     */
+    public function previousFilter(ReportFilter $filter): ReportFilter
+    {
+        if ($filter->from !== null) {
+            [$start, $end] = $filter->previousRange();
+            $from = substr($start, 0, 10);
+            $to = \Carbon\CarbonImmutable::parse($end)->subDay()->format('Y-m-d');
+
+            return new ReportFilter($filter->shopId, $filter->shopCode, null, null, $from, $to, $filter->marketplace);
+        }
+        $year = $filter->yearFor();
+        if ($filter->month !== null) {
+            $prev = \Carbon\CarbonImmutable::create($year, $filter->month, 1)->subMonthNoOverflow();
+
+            return new ReportFilter($filter->shopId, $filter->shopCode, (int) $prev->format('Y'), (int) $prev->format('n'), null, null, $filter->marketplace);
+        }
+
+        return new ReportFilter($filter->shopId, $filter->shopCode, $year - 1, null, null, null, $filter->marketplace);
+    }
+
+    /** Ringkasan periode pembanding (bulan lalu / tahun lalu / rentang sebelumnya). */
+    public function previousSummary(ReportFilter $filter): array
+    {
+        return $this->summary($this->previousFilter($filter));
+    }
+
+    /** Label periode pembanding untuk teks UI. */
+    public function previousLabel(ReportFilter $filter): string
+    {
+        return $this->previousFilter($filter)->label();
+    }
+
     /** @return array<string, int> status → jumlah pesanan */
     public function statusBreakdown(ReportFilter $filter): array
     {
@@ -105,6 +169,7 @@ class SalesReportService
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->selectRaw('status, COUNT(*) as c')
             ->groupBy('status')
             ->pluck('c', 'status')
@@ -132,6 +197,7 @@ class SalesReportService
             ->where('o.order_created_at', '>=', $start)
             ->where('o.order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('o.shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q, 'o.marketplace_account_id'))
             ->groupBy('i.product_name', 'i.sku', 'i.variation')
             ->selectRaw('i.product_name, i.sku, i.variation, COALESCE(SUM(i.quantity),0) as qty, COALESCE(SUM(i.subtotal),0) as subtotal')
             ->orderByDesc('subtotal')
@@ -163,6 +229,7 @@ class SalesReportService
             ->where('o.order_created_at', '>=', $start)
             ->where('o.order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('o.shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q, 'o.marketplace_account_id'))
             ->groupBy('s.id', 's.name')
             ->selectRaw("s.id as shop_id, s.name as shop_name, COUNT(*) as orders,
                 SUM(CASE WHEN o.status = 'completed' THEN 1 ELSE 0 END) as completed,
@@ -198,6 +265,7 @@ class SalesReportService
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->groupBy('buyer_username')
             ->selectRaw("buyer_username, COUNT(*) as orders, COALESCE(SUM(subtotal),0) as subtotal, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed")
             ->orderByDesc('subtotal')
@@ -226,6 +294,7 @@ class SalesReportService
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->selectRaw("{$monthExpr} as m,
                 SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as cancelled,
                 SUM(CASE WHEN status = 'failed_delivery' THEN 1 ELSE 0 END) as failed_delivery")
@@ -237,6 +306,7 @@ class SalesReportService
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
+            ->tap(fn ($q) => $filter->applyMarketplace($q))
             ->selectRaw("{$monthExpr} as m, COUNT(*) as returns, COALESCE(SUM(refund_total),0) as refund")
             ->groupByRaw($monthExpr)
             ->get()
@@ -261,9 +331,9 @@ class SalesReportService
      *
      * @return array{orders:int, completed:int, cancelled:int, failed_delivery:int, processing:int, unknown:int, returns:int, refund:float, subtotal:float}
      */
-    public function monthRecap(int $year, int $month, ?int $shopId = null): array
+    public function monthRecap(int $year, int $month, ?int $shopId = null, ?string $marketplace = null): array
     {
-        $filter = new ReportFilter($shopId, null, $year, $month, null, null);
+        $filter = new ReportFilter($shopId, null, $year, $month, null, null, $marketplace);
         $summary = $this->summary($filter);
 
         return [

@@ -8,6 +8,7 @@
     try {
       D = {
         trend: JSON.parse(host.dataset.trend || '[]'),
+        compare: JSON.parse(host.dataset.compare || 'null'),
         status: JSON.parse(host.dataset.status || '{}'),
         products: JSON.parse(host.dataset.products || '[]'),
         customers: JSON.parse(host.dataset.customers || '[]'),
@@ -39,17 +40,25 @@
     return new Chart(el, cfg);
   }
 
-  // 1. Tren penjualan + jumlah transaksi
+  // 1. Tren penjualan + jumlah transaksi (+ pembanding tahun sebelumnya, bila ada)
   if (document.getElementById('chartTrend')) {
     var t = D.trend || [];
+    var datasets = [
+      { type: 'bar', label: 'Omzet Completed (Rp)', data: t.map(function (r) { return r.omzet; }), backgroundColor: 'rgba(13,131,253,.75)', borderRadius: 6, yAxisID: 'y', maxBarThickness: 34 },
+      { type: 'line', label: 'Jumlah Pesanan', data: t.map(function (r) { return r.orders; }), borderColor: palette.purple, backgroundColor: palette.purple, tension: .35, pointRadius: 3, yAxisID: 'y1' },
+      { type: 'line', label: 'Completed', data: t.map(function (r) { return r.completed; }), borderColor: palette.ok, backgroundColor: palette.ok, tension: .35, pointRadius: 3, borderDash: [5, 4], yAxisID: 'y1' }
+    ];
+    // Perbandingan periode: omzet & jumlah pesanan tahun sebelumnya (garis putus-putus abu-abu).
+    if (D.compare && Array.isArray(D.compare.previous)) {
+      var prevYear = D.compare.previous_year || ((D.compare.year || 0) - 1);
+      var prev = D.compare.previous;
+      datasets.push({ type: 'line', label: 'Omzet ' + prevYear + ' (pembanding)', data: prev.map(function (r) { return r.omzet; }), borderColor: palette.neutral, backgroundColor: 'rgba(152,162,179,.12)', tension: .35, pointRadius: 2, borderDash: [3, 3], yAxisID: 'y', fill: false });
+      datasets.push({ type: 'line', label: 'Pesanan ' + prevYear + ' (pembanding)', data: prev.map(function (r) { return r.orders; }), borderColor: 'rgba(152,162,179,.65)', backgroundColor: 'rgba(152,162,179,.65)', tension: .35, pointRadius: 2, borderDash: [3, 3], yAxisID: 'y1', fill: false });
+    }
     draw('chartTrend', {
       data: {
         labels: months,
-        datasets: [
-          { type: 'bar', label: 'Omzet Completed (Rp)', data: t.map(function (r) { return r.omzet; }), backgroundColor: 'rgba(13,131,253,.75)', borderRadius: 6, yAxisID: 'y', maxBarThickness: 34 },
-          { type: 'line', label: 'Jumlah Pesanan', data: t.map(function (r) { return r.orders; }), borderColor: palette.purple, backgroundColor: palette.purple, tension: .35, pointRadius: 3, yAxisID: 'y1' },
-          { type: 'line', label: 'Completed', data: t.map(function (r) { return r.completed; }), borderColor: palette.ok, backgroundColor: palette.ok, tension: .35, pointRadius: 3, borderDash: [5, 4], yAxisID: 'y1' }
-        ]
+        datasets: datasets
       },
       options: {
         responsive: true, maintainAspectRatio: false,
