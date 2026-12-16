@@ -209,4 +209,16 @@ final class MarketplaceRecapTest extends TestCase
         $response->assertJsonPath('events.0.event', 'PERIOD_DUPLICATE');
         $response->assertJsonPath('events.0.level', 'WARN');
     }
+
+    public function test_content_area_fills_available_width_without_max_width(): void
+    {
+        $css = (string) file_get_contents(public_path('assets/css/layout.css'));
+
+        $this->assertMatchesRegularExpression('/\.app-content\{[^}]*max-width:\s*none/', $css);
+        $this->assertDoesNotMatchRegularExpression('/\.app-content\{[^}]*max-width:\s*\d/', $css);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('class="container', false);
+    }
 }

@@ -74,8 +74,9 @@ details.app-nav-group[open]>summary .nav-chevron{transform:rotate(180deg)}
   .app-main{padding:16px 14px 28px}
 }
 
-/* Konten utama */
-.app-content{max-width:1240px;width:100%}
+/* Konten utama: mengisi seluruh lebar yang tersedia (tanpa max-width) */
+.app-content{width:100%;max-width:none;min-width:0}
+.app-main > .app-content{margin:0}
 .app-content .eyebrow{font-size:.72rem;letter-spacing:.13em;color:#63748a;font-weight:700}
 .app-sidebar::-webkit-scrollbar{width:6px}
 .app-sidebar::-webkit-scrollbar-thumb{background:#d7e4f5;border-radius:6px}
