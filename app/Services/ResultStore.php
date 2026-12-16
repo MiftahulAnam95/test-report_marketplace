@@ -468,7 +468,125 @@ final class ResultStore
             throw $this->unavailable($exception);
         }
 
-        return $rows->map(static fn ($row): array => [
+        return $rows->map(static fn ($row): array => self::mapUpload($row))->all();
+    }
+
+    /**
+     * Semua upload pada satu periode bulanan (dipakai halaman Rekap per File
+     * dan ekspor Excel) — tanpa batas limit riwayat.
+     *
+     * @return list<array{id:string,name:string,status:string,total:int,success:int,failed:int,uploader:?string,marketplace:?string,attempt:?string,period:?array{year:int,month:int,label:string},created_at:string}>
+     */
+    public function periodUploads(?string $marketplace, int $year, int $month): array
+    {
+        $market = self::normalizeMarketplace($marketplace);
+
+        try {
+            $query = DB::table('uploads as u')
+                ->join('report_periods as p', 'p.id', '=', 'u.period_id')
+                ->select([
+                    'u.upload_id',
+                    'u.original_name',
+                    'u.status',
+                    'u.total_rows',
+                    'u.success_rows',
+                    'u.failed_rows',
+                    'u.uploaded_by',
+                    'u.marketplace',
+                    'u.latest_attempt',
+                    'u.created_at',
+                    'p.year',
+                    'p.month',
+                    'p.label',
+                    DB::raw('(select a.attempt from upload_attempts a where a.upload_id = u.upload_id and a.complete = 1 order by a.id desc limit 1) as result_attempt'),
+                ])
+                ->where('p.year', $year)
+                ->where('p.month', $month)
+                ->orderByDesc('u.created_at')
+                ->orderByDesc('u.id');
+
+            if ($market !== null) {
+                $query->where('u.marketplace', $market);
+            }
+
+            $rows = $query->get();
+        } catch (QueryException $exception) {
+            throw $this->unavailable($exception);
+        }
+
+        return $rows->map(static fn ($row): array => self::mapUpload($row))->all();
+    }
+
+    /**
+     * Ringkasan rekap per periode untuk halaman "Rekap per File":
+     * total file/baris per bulan pada satu tahun, tahun-tahun yang punya data,
+     * dan upload tanpa periode (tidak muncul di rekap bulanan).
+     *
+     * @return array{year:int,periods:list<array{year:int,month:int,label:string,files:int,total:int,success:int,failed:int}>,years:list<int>,unassigned:array{files:int,total:int,success:int,failed:int}}
+     */
+    public function periodSummary(?string $marketplace, int $year): array
+    {
+        $market = self::normalizeMarketplace($marketplace);
+
+        try {
+            $periodsQuery = DB::table('uploads as u')
+                ->join('report_periods as p', 'p.id', '=', 'u.period_id')
+                ->where('p.year', $year)
+                ->groupBy('p.year', 'p.month', 'p.label')
+                ->orderBy('p.month')
+                ->selectRaw('p.year as year, p.month as month, p.label as label, COUNT(u.id) as files, COALESCE(SUM(u.total_rows), 0) as total, COALESCE(SUM(u.success_rows), 0) as success, COALESCE(SUM(u.failed_rows), 0) as failed');
+
+            $yearsQuery = DB::table('uploads as u')
+                ->join('report_periods as p', 'p.id', '=', 'u.period_id')
+                ->distinct()
+                ->orderBy('p.year');
+
+            $unassignedQuery = DB::table('uploads')
+                ->whereNull('period_id')
+                ->selectRaw('COUNT(*) as files, COALESCE(SUM(total_rows), 0) as total, COALESCE(SUM(success_rows), 0) as success, COALESCE(SUM(failed_rows), 0) as failed');
+
+            if ($market !== null) {
+                $periodsQuery->where('u.marketplace', $market);
+                $yearsQuery->where('u.marketplace', $market);
+                $unassignedQuery->where('marketplace', $market);
+            }
+
+            $rows = $periodsQuery->get();
+            $years = $yearsQuery->pluck('p.year')->map(static fn ($y): int => (int) $y)->all();
+            $unassigned = $unassignedQuery->first();
+        } catch (QueryException $exception) {
+            throw $this->unavailable($exception);
+        }
+
+        return [
+            'year' => $year,
+            'periods' => $rows->map(static fn ($row): array => [
+                'year' => (int) $row->year,
+                'month' => (int) $row->month,
+                'label' => (string) $row->label,
+                'files' => (int) $row->files,
+                'total' => (int) $row->total,
+                'success' => (int) $row->success,
+                'failed' => (int) $row->failed,
+            ])->all(),
+            'years' => $years,
+            'unassigned' => [
+                'files' => (int) ($unassigned->files ?? 0),
+                'total' => (int) ($unassigned->total ?? 0),
+                'success' => (int) ($unassigned->success ?? 0),
+                'failed' => (int) ($unassigned->failed ?? 0),
+            ],
+        ];
+    }
+
+    /**
+     * Bentuk array satu baris upload (dipakai riwayat & rekap per file).
+     *
+     * @return array{id:string,name:string,status:string,total:int,success:int,failed:int,uploader:?string,marketplace:?string,attempt:?string,period:?array{year:int,month:int,label:string},created_at:string}
+     */
+    private static function mapUpload(object $row): array
+    {
+        return [
             'id' => (string) $row->upload_id,
             'name' => (string) $row->original_name,
             'status' => (string) $row->status,
@@ -486,7 +604,7 @@ final class ResultStore
                 'label' => (string) $row->label,
             ],
             'created_at' => $row->created_at === null ? '' : (string) $row->created_at,
-        ])->all();
+        ];
     }
 
     /**

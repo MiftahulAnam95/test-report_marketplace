@@ -263,7 +263,7 @@ resources/views/layouts/app.blade.php      sidebar + logo + menu
 resources/views/upload-center.blade.php    halaman Dashboard
 resources/views/pages/                     rekap-file, recap-customer, activity
 public/.htaccess                  rewrite Apache + tolak berkas titik
-public/assets/{css/app.css,css/layout.css,js/app.js,js/recap.js,img/logo.png,vendor/bootstrap/}
+public/assets/{css/app.css,css/layout.css,css/roboto.css,js/app.js,js/recap.js,img/logo.png,vendor/bootstrap/,vendor/fonts/roboto/}
 storage/app/uploads/              file tersimpan (ID acak + ekstensi asli)
 storage/logs/upload_log.txt       log operasional
 database/migrations/              7 tabel skema produksi (lihat 'Skema database')
@@ -272,16 +272,30 @@ tools/lib/db.php                  helper koneksi + pembuatan database untuk skri
 
 ### Halaman (sidebar)
 
-Tampilan memakai sidebar dengan logo **Sistem Manajemen Transaksi Marketplace**:
+Tampilan memakai sidebar dengan logo **Sistem Manajemen Transaksi Marketplace**, font
+**Roboto** (`assets/css/roboto.css` + berkas `.woff2` di `assets/vendor/fonts/roboto/`,
+tanpa request ke internet):
 
-| Halaman | URL | Isi |
+| Menu sidebar | URL | Isi |
 | --- | --- | --- |
 | Dashboard | `/` | Upload file (marketplace, periode, pengunggah), hasil parsing, riwayat, rekap per periode, log |
-| Rekap Data File Bertamed | `/rekap-file/bertamed` | Rekap bulanan satu kolom + daftar file Bertamed |
-| Rekap Data File Saimed | `/rekap-file/saimed` | Rekap bulanan satu kolom + daftar file Saimed |
-| Rekap Data CS Bertamed | `/rekap-customer/bertamed` | Rekap per nilai kolom `CS` (customer service) untuk Bertamed |
-| Rekap Data CS Saimed | `/rekap-customer/saimed` | Rekap per nilai kolom `CS` untuk Saimed |
+| Upload File | `/#uploadPanel` | Langsung ke form upload di Dashboard; link dari rekap mengisi periode & marketplace otomatis |
+| Hasil Parsing | `/#resultPanel` | Langsung ke panel hasil upload di Dashboard |
+| Rekap per File | `/rekap-file` (tab Semua / Bertamed / Saimed) | Halaman **Rekap per File (Periodik Bulanan)**: 4 kartu statistik (Total Transaksi, Success, Gagal, Total File), Daftar Periode Upload 12 kartu bulan (angka / "Belum Upload", panah tahun), tombol **Upload File Periode Baru**, panel rekap periode terpilih (daftar file + **Unduh Rekap (Excel)**; bila kosong tampil "Belum ada file yang diupload" + **Upload File Sekarang**) |
+| Rekap per Customer | `/rekap-customer` (tab Semua / Bertamed / Saimed) | Rekap per nilai kolom `CS` (customer service): jumlah baris + opsional jumlah nominal |
 | Log Aktivitas | `/log-aktivitas` | Log TXT + jejak audit `upload_events` |
+
+Halaman Rekap per File memilih periode lewat query string, jadi tetap jalan tanpa
+JavaScript: `?period=YYYY-MM`, `?year=YYYY`, `?marketplace=bertamed|saimed`, `?q=teks`
+(cari nama file/pengunggah). Bila `period` tidak disebut, dipilih bulan terakhir yang
+punya file pada tahun itu. Data kartu statistik berasal dari database (`uploads`):
+Total Transaksi = jumlah `total_rows`, Success = `success_rows` (+%), Gagal = `failed_rows`
+(+%), Total File = jumlah file pada periode & marketplace terpilih.
+Tombol **Unduh Rekap (Excel)** mengunduh `/rekap-file/export?period=YYYY-MM[&marketplace=]`
+sebagai `.xls` (tabel HTML yang dibuka Excel/LibreOffice, berisi ringkasan + daftar file).
+
+URL lama per marketplace tetap ada: `/rekap-file/bertamed` = `/rekap-file?marketplace=bertamed`,
+`/rekap-customer/saimed` = `/rekap-customer?marketplace=saimed`.
 
 **Marketplace** dipilih saat upload (`<select>` di Dashboard) — nilainya disimpan di
 `uploads.marketplace` (`bertamed` / `saimed`, daftar di `config/upload_center.php` → `marketplaces`).
@@ -294,14 +308,16 @@ bila kolom nominal diisi — jumlah nominalnya. Kolom `CS` dan kolom nominal dic
 setelah dinormalisasi (huruf kecil, spasi dirapatkan).
 
 Aset baru: `public/assets/img/logo.png` (logo asli apa adanya — ikon + tulisan "Sistem Manajemen Transaksi Marketplace", dipakai utuh di sidebar), `favicon.png`/`favicon.ico`,
-`public/assets/css/layout.css` (sidebar + latar biru), `public/assets/js/recap.js`
-(halaman rekap & log aktivitas).
+`public/assets/css/layout.css` (sidebar, topbar, kartu & panel halaman rekap), `public/assets/css/roboto.css`
+(font Roboto lokal), `public/assets/js/recap.js` (pencarian file, tombol "Lihat hasil", halaman rekap customer & log aktivitas).
 
 ### Endpoint
 
 | Metode | URL | Fungsi |
 | --- | --- | --- |
 | GET | `/` | Dashboard Upload Center |
+| GET | `/rekap-file?period=&year=&marketplace=&q=` | Halaman Rekap per File (server-side) |
+| GET | `/rekap-file/export?period=YYYY-MM&marketplace=` | Unduh rekap satu periode (.xls) |
 | GET | `/api/health` | Status PhpSpreadsheet/ekstensi + koneksi database |
 | GET | `/api/logs` | 200 baris log terakhir |
 | GET | `/api/download` | Unduh log lengkap (txt) |
