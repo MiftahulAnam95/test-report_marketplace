@@ -7,7 +7,7 @@
     <span class="page-head-icon"><x-icon name="clock" /></span>
     <div>
         <h1 class="page-title">Log Aktivitas</h1>
-        <p class="page-sub">Jejak audit: login, upload, upload ulang, import berhasil/gagal, mapping produk, perubahan data, export laporan.</p>
+        <p class="page-sub">Jejak audit: upload, upload ulang, import berhasil/gagal, mapping produk, perubahan data, export laporan, dan aktivitas login/SSO bila aktif.</p>
     </div>
 </div>
 

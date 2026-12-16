@@ -89,12 +89,7 @@
                     <li><a class="dropdown-item" href="{{ route('settings.index') }}">Pengaturan</a></li>
                     <li><a class="dropdown-item" href="{{ route('activity.index') }}">Log Aktivitas</a></li>
                     <li><hr class="dropdown-divider"></li>
-                    <li>
-                        <form action="{{ route('logout') }}" method="post">
-                            @csrf
-                            <button class="dropdown-item" type="submit">Keluar</button>
-                        </form>
-                    </li>
+                    <li><span class="dropdown-item-text small-mkt text-muted-mkt">Login dinonaktifkan sementara — menunggu SSO.</span></li>
                 </ul>
             </div>
         </header>

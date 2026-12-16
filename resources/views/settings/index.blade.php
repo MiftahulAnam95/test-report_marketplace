@@ -134,8 +134,9 @@
     @if ($canManageUsers)
         <div class="col-12">
             <div class="panel">
-                <div class="panel-head"><span class="panel-ico"><x-icon name="users" /></span><div><h2 class="panel-title">Pengguna &amp; Role</h2><p class="panel-sub">Super Admin · Admin Operasional · Staff — kata sandi disimpan sebagai hash bcrypt</p></div></div>
+                <div class="panel-head"><span class="panel-ico"><x-icon name="users" /></span><div><h2 class="panel-title">Pengguna &amp; Role</h2><p class="panel-sub">Super Admin · Admin Operasional · Staff — data pengguna siap dipakai SSO; kata sandi disimpan sebagai hash bcrypt</p></div></div>
                 <div class="panel-body pt-2">
+                    <div class="alert-mkt info small-mkt mb-3">Login lokal sedang dinonaktifkan sementara (menunggu SSO). Semua halaman memakai pengguna lokal <strong>Tanpa Login</strong> (Super Admin). Data pengguna &amp; role di bawah tetap disimpan untuk pemetaan role saat SSO aktif.</div>
                     <div class="table-wrap mb-3">
                         <table class="table-mkt">
                             <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th><th>Login Terakhir</th><th>Ubah</th></tr></thead>

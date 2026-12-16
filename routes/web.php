@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Import\ImportController;
 use App\Http\Controllers\ProductMapping\ProductMappingController;
@@ -16,18 +15,14 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Routes Marketplace Sales Management System
 |--------------------------------------------------------------------------
-| Semua halaman internal wajib login (auth). Hak kelola (upload, mapping,
-| hapus record, pengaturan) dibatasi middleware role.
+| Login dinonaktifkan sementara (menunggu SSO) → tidak ada rute /login dan
+| /logout. Middleware global UseLocalUser memasang pengguna lokal sementara
+| (Super Admin) bila belum ada yang terautentikasi, sehingga semua halaman
+| dapat dibuka tanpa langkah login. Hak kelola (upload, mapping, hapus record,
+| pengaturan) tetap dibatasi middleware role dan siap dipakai SSO nanti.
 */
 
-Route::middleware('guest')->group(function (): void {
-    Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:20,1')->name('login.submit');
-});
-
-Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
-
-Route::middleware(['auth', 'role'])->group(function (): void {
+Route::middleware(['role'])->group(function (): void {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     // Upload File & Hasil Parsing

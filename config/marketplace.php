@@ -23,6 +23,22 @@ return [
     ],
 
     /*
+    | Autentikasi.
+    | - mode 'none' : login dinonaktifkan sementara; setiap request memakai
+    |   pengguna lokal sementara (Super Admin, tidak disimpan ke database)
+    |   lewat middleware UseLocalUser. Role, tabel users, dan middleware
+    |   EnsureRole tetap tersedia untuk SSO nanti.
+    | - mode 'sso'  : login lokal mati; pengguna harus datang dari SSO
+    |   (implementasi SSO menyusul). Bila mode 'sso' dipakai sebelum SSO
+    |   terpasang, halaman internal akan mengembalikan 401/403.
+    */
+    'auth' => [
+        'mode' => (string) env('AUTH_MODE', 'none'),
+        'local_user_name' => 'Tanpa Login',
+        'local_user_email' => 'tanpa-login@localhost',
+    ],
+
+    /*
     | Toko yang dikelola. Seeder membuat/memperbarui baris shops sesuai daftar ini.
     */
     'shops' => [

@@ -368,7 +368,7 @@ if (! isset($dbFailed)) {
 }
 
 say();
-say('Langkah terakhir: isi akun awal (seeder, sekali saja):');
+say('Langkah terakhir: isi data awal — toko, akun marketplace, dan pengguna (seeder, sekali saja):');
 say('  '.$php.' artisan db:seed --force');
 say('Selesai. Jalankan:  '.$php.' serve.php   (atau '.$php.' artisan serve)');
 say('lalu buka http://127.0.0.1:8000');

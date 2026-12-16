@@ -2,9 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\ImportFile;
+use App\Models\MarketplaceAccount;
+use App\Models\ProductMarketplaceMapping;
+use App\Models\Shop;
 use App\Models\User;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
+/**
+ * Login lokal sudah dihapus (menunggu SSO): aplikasi harus bisa dipakai tanpa
+ * langkah login, tetapi role, tabel users, middleware EnsureRole, dan audit
+ * log tetap berjalan dan siap dipakai SSO nanti.
+ */
 class AuthAndPagesTest extends TestCase
 {
     protected function setUp(): void
@@ -13,71 +23,79 @@ class AuthAndPagesTest extends TestCase
         $this->seedBertamed();
     }
 
-    public function test_guest_diarahkan_ke_login_untuk_semua_halaman_internal(): void
+    public function test_tanpa_login_semua_halaman_internal_bisa_dibuka(): void
     {
         foreach (['/', '/upload', '/hasil-parsing', '/dashboard-transaksi', '/transaksi', '/rekap-file', '/rekap-customer', '/mapping-produk', '/laporan-pajak', '/log-aktivitas', '/pengaturan'] as $url) {
-            $this->get($url)->assertRedirect('/login');
+            $this->get($url)->assertOk();
         }
-        $this->get('/login')->assertOk()->assertSee('name="email"', false);
+        // Pengguna lokal sementara tidak pernah disimpan ke database.
+        $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_login_gagal_menampilkan_pesan_yang_sama_dan_tidak_membocorkan_akun(): void
+    public function test_rute_login_dan_logout_sudah_dihapus(): void
     {
-        $this->makeUser(User::ROLE_SUPER_ADMIN, 'admin@example.test');
+        $this->assertFalse(Route::has('login'));
+        $this->assertFalse(Route::has('login.submit'));
+        $this->assertFalse(Route::has('logout'));
 
-        $this->from('/login')->post('/login', ['email' => 'admin@example.test', 'password' => 'salah'])
-            ->assertRedirect('/login')
-            ->assertSessionHasErrors('email');
-        $this->assertGuest();
-        $this->assertDatabaseHas('activity_logs', ['action' => 'login_failed']);
-
-        $this->from('/login')->post('/login', ['email' => 'tidak-ada@example.test', 'password' => 'salah'])
-            ->assertRedirect('/login')
-            ->assertSessionHasErrors(['email' => 'Email atau kata sandi tidak sesuai.']);
-        $this->assertGuest();
+        $this->get('/login')->assertNotFound();
+        $this->post('/login', ['email' => 'admin@example.test', 'password' => 'rahasia123'])->assertNotFound();
+        $this->post('/logout')->assertNotFound();
     }
 
-    public function test_user_nonaktif_tidak_bisa_login(): void
+    public function test_topbar_menampilkan_pengguna_lokal_tanpa_tombol_keluar(): void
     {
-        $this->makeUser(User::ROLE_STAFF, 'staff@example.test', false);
-
-        $this->from('/login')->post('/login', ['email' => 'staff@example.test', 'password' => 'rahasia123'])
-            ->assertSessionHasErrors(['email' => 'Akun Anda nonaktif. Hubungi administrator.']);
-        $this->assertGuest();
+        $response = $this->get('/');
+        $response->assertOk();
+        $response->assertSee('Tanpa Login');
+        $response->assertDontSee('Keluar');
+        $response->assertDontSee('action="'.url('/logout').'"', false);
+        $response->assertSee('Login dinonaktifkan sementara');
     }
 
-    public function test_login_berhasil_mencatat_last_login_dan_audit(): void
+    public function test_pengguna_lokal_adalah_super_admin_dan_bisa_ubah_pengaturan_tanpa_login(): void
     {
-        $user = $this->makeUser(User::ROLE_ADMIN_OPERATIONAL, 'operator@example.test');
+        $this->put('/pengaturan/aplikasi', ['key' => 'import.note', 'value' => 'ok', 'group' => 'import'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('settings', ['key' => 'import.note', 'value' => 'ok']);
 
-        $this->post('/login', ['email' => 'operator@example.test', 'password' => 'rahasia123'])
-            ->assertRedirect('/');
-        $this->assertAuthenticatedAs($user);
-        $this->assertNotNull($user->fresh()->last_login_at);
-        $this->assertDatabaseHas('activity_logs', ['action' => 'login', 'user_id' => $user->id]);
-        // Password di DB selalu hash, bukan plaintext.
-        $this->assertNotSame('rahasia123', $user->fresh()->password);
-        $this->assertStringStartsWith('$2y$', $user->fresh()->password);
+        $this->post('/pengaturan/pengguna', [
+            'name' => 'Staf Baru', 'email' => 'stafbaru@example.test', 'password' => 'rahasia123', 'role' => 'staff',
+        ])->assertRedirect();
+        $created = User::where('email', 'stafbaru@example.test')->firstOrFail();
+        $this->assertSame(User::ROLE_STAFF, $created->role);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'data_change', 'subject_id' => $created->id, 'user_id' => null, 'user_name' => 'Tanpa Login']);
     }
 
-    public function test_batas_percobaan_login(): void
+    public function test_upload_lewat_http_tanpa_login_tercatat_atas_nama_pengguna_lokal(): void
     {
-        $this->makeUser(User::ROLE_STAFF, 'staff@example.test');
-        for ($i = 0; $i < 5; $i++) {
-            $this->post('/login', ['email' => 'staff@example.test', 'password' => 'salah']);
-        }
-        $this->post('/login', ['email' => 'staff@example.test', 'password' => 'rahasia123'])
-            ->assertSessionHasErrors('email');
-        $this->assertGuest();
-        $this->assertStringContainsString('Terlalu banyak percobaan login', session('errors')->first('email'));
+        $upload = $this->makeXlsx($this->orderAllHeaders(), [$this->orderRow('NL1')], 'Order.all.tanpa-login.xlsx');
+
+        $response = $this->post('/upload', [
+            'shop' => 'bertamed', 'marketplace' => 'shopee', 'file_type' => 'order_all',
+            'period_start' => '2026-10-01', 'period_end' => '2026-10-31',
+            'file' => $upload,
+        ], ['Accept' => 'application/json']);
+
+        $response->assertOk()->assertJsonStructure(['id', 'status', 'redirect']);
+        $file = ImportFile::findOrFail($response->json('id'));
+        $this->assertNull($file->uploaded_by);
+        $this->assertSame('Tanpa Login', $file->uploaded_by_name);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'upload_file', 'subject_id' => $file->id, 'user_id' => null, 'user_name' => 'Tanpa Login']);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'import_completed', 'subject_id' => $file->id]);
     }
 
-    public function test_logout_menghapus_sesi(): void
+    public function test_mode_sso_tanpa_pengguna_menolak_akses(): void
     {
-        $user = $this->makeUser(User::ROLE_STAFF, 'staff@example.test');
-        $this->actingAs($user)->post('/logout')->assertRedirect('/login');
-        $this->assertGuest();
-        $this->assertDatabaseHas('activity_logs', ['action' => 'logout', 'user_id' => $user->id]);
+        config(['marketplace.auth.mode' => 'sso']);
+        $this->get('/')->assertForbidden();
+        $this->get('/', ['Accept' => 'application/json'])->assertUnauthorized();
+    }
+
+    public function test_pengguna_nonaktif_tetap_ditolak(): void
+    {
+        $staff = $this->makeUser(User::ROLE_STAFF, 'staff@example.test', false);
+        $this->actingAs($staff)->get('/')->assertForbidden();
     }
 
     public function test_semua_role_bisa_membuka_halaman_baca(): void
@@ -93,14 +111,14 @@ class AuthAndPagesTest extends TestCase
         $staff = $this->makeUser(User::ROLE_STAFF, 'staff@example.test');
 
         // Resource nyata agar route-model binding lewat dan yang diuji benar-benar otorisasi role.
-        $mapping = \App\Models\ProductMarketplaceMapping::create([
-            'marketplace_account_id' => \App\Models\MarketplaceAccount::first()->id,
+        $mapping = ProductMarketplaceMapping::create([
+            'marketplace_account_id' => MarketplaceAccount::first()->id,
             'product_key' => str_repeat('a', 40), 'product_name' => 'Produk A', 'status' => 'pending',
         ]);
-        $file = \App\Models\ImportFile::create([
-            'import_period_id' => \App\Models\ImportPeriod::create(['shop_id' => \App\Models\Shop::first()->id, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'label' => 'Oktober 2026', 'year' => 2026, 'month' => 10])->id,
-            'shop_id' => \App\Models\Shop::first()->id,
-            'marketplace_account_id' => \App\Models\MarketplaceAccount::first()->id,
+        $file = ImportFile::create([
+            'import_period_id' => \App\Models\ImportPeriod::create(['shop_id' => Shop::first()->id, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'label' => 'Oktober 2026', 'year' => 2026, 'month' => 10])->id,
+            'shop_id' => Shop::first()->id,
+            'marketplace_account_id' => MarketplaceAccount::first()->id,
             'file_type' => 'order_all', 'original_name' => 'x.xlsx', 'standard_name' => 'order_all_20261001_20261031.xlsx',
             'stored_path' => 'imports/x.xlsx', 'extension' => 'xlsx', 'size_bytes' => 10, 'status' => 'completed',
         ]);
@@ -136,6 +154,9 @@ class AuthAndPagesTest extends TestCase
         $created = User::where('email', 'stafbaru@example.test')->firstOrFail();
         $this->assertSame(User::ROLE_STAFF, $created->role);
         $this->assertDatabaseHas('activity_logs', ['action' => 'data_change', 'subject_id' => $created->id]);
+        // Password di DB selalu hash, bukan plaintext.
+        $this->assertNotSame('rahasia123', $created->getRawOriginal('password'));
+        $this->assertStringStartsWith('$2y$', $created->getRawOriginal('password'));
 
         $this->actingAs($admin)->put('/pengaturan/pengguna/'.$created->id, ['role' => 'admin_operational', 'is_active' => 1])->assertRedirect();
         $this->assertSame(User::ROLE_ADMIN_OPERATIONAL, $created->fresh()->role);
@@ -147,22 +168,24 @@ class AuthAndPagesTest extends TestCase
 
     public function test_kepala_keamanan_header_dan_tidak_ada_data_sensitif_di_html(): void
     {
-        $admin = $this->makeUser(User::ROLE_SUPER_ADMIN, 'admin@example.test');
-        $response = $this->actingAs($admin)->get('/pengaturan');
+        $response = $this->get('/pengaturan');
         $response->assertOk();
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $response->assertHeader('Referrer-Policy', 'same-origin');
         $this->assertStringContainsString("script-src 'self'", (string) $response->headers->get('Content-Security-Policy'));
+        // Hash kata sandi pengguna tidak boleh bocor ke HTML.
+        $this->makeUser(User::ROLE_SUPER_ADMIN, 'bocor@example.test');
+        $this->get('/pengaturan')->assertOk()->assertDontSee('$2y$');
     }
 
     public function test_halaman_pengaturan_menampilkan_toko_dari_seeder_dan_form_pajak(): void
     {
-        $admin = $this->makeUser(User::ROLE_SUPER_ADMIN, 'admin@example.test');
-        $this->actingAs($admin)->get('/pengaturan')
+        $this->get('/pengaturan')
             ->assertOk()
             ->assertSee('Bertamed')
             ->assertSee('Konfigurasi Pajak')
-            ->assertSee('Pengguna &amp; Role', false);
+            ->assertSee('Pengguna &amp; Role', false)
+            ->assertSee('Login lokal sedang dinonaktifkan sementara');
     }
 }
