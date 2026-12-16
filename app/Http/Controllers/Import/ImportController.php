@@ -15,6 +15,7 @@ use App\Services\Import\ImportValidationException;
 use App\Services\Reporting\ExcelExporter;
 use App\Services\Reporting\FileRecapService;
 use App\Support\ActivityLogger;
+use App\Support\ShopBootstrap;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,9 @@ class ImportController extends Controller
         if (! is_string($defaultEnd) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $defaultEnd)) {
             $defaultEnd = now()->endOfMonth()->format('Y-m-d');
         }
+        // Bila tabel shops masih kosong (seeder belum pernah jalan), isi dari config
+        // agar pilihan Toko di form tidak kosong.
+        ShopBootstrap::ensure();
         $prefillShop = (string) $request->query('shop', '');
         $prefillType = (string) $request->query('file_type', '');
         $prefillType = array_key_exists($prefillType, (array) config('marketplace.file_types', [])) ? $prefillType : '';
@@ -122,6 +126,8 @@ class ImportController extends Controller
             $query->whereHas('account', fn ($q) => $q->where('marketplace', $marketplace));
         }
         $files = $query->orderByDesc('id')->paginate(15)->withQueryString();
+
+        ShopBootstrap::ensure();
 
         return view('imports.index', [
             'files' => $files,

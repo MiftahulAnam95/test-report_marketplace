@@ -8,6 +8,7 @@ use App\Models\Shop;
 use App\Models\TaxConfiguration;
 use App\Models\User;
 use App\Support\ActivityLogger;
+use App\Support\ShopBootstrap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,7 @@ class SettingsController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        ShopBootstrap::ensure();
 
         return view('settings.index', [
             'users' => $user->isSuperAdmin()

@@ -219,6 +219,9 @@ class FileRecapService
     /** @return array<int, array{id:int, code:string, name:string}> */
     public function shopOptions(): array
     {
+        // Filter Toko di semua halaman laporan ikut terisi walau seeder belum jalan.
+        \App\Support\ShopBootstrap::ensure();
+
         return Shop::query()->orderBy('name')->get(['id', 'code', 'name'])
             ->map(fn ($s) => ['id' => (int) $s->id, 'code' => (string) $s->code, 'name' => (string) $s->name])
             ->all();

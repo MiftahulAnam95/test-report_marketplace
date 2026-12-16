@@ -163,6 +163,22 @@ function db_ready(array $config): bool
 }
 
 /**
+ * Tabel `shops` terhubung tetapi belum berisi data (seeder belum pernah jalan).
+ * Dipakai serve.php agar toko & akun marketplace dari config diisi otomatis.
+ * Tidak pernah melempar exception.
+ */
+function db_shops_empty(array $config): bool
+{
+    try {
+        $pdo = db_connect($config, $config['database']);
+
+        return (int) $pdo->query('SELECT COUNT(*) FROM shops')->fetchColumn() === 0;
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+/**
  * Ringkasan satu baris untuk diagnosa (check-env/setup).
  *
  * Tidak pernah melempar exception: server MySQL yang belum di-Start adalah
