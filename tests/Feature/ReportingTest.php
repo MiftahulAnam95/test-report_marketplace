@@ -1,0 +1,211 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ImportFile;
+use App\Models\SalesOrder;
+use App\Models\User;
+use App\Services\Import\ImportService;
+use App\Services\Reporting\CustomerReportService;
+use App\Services\Reporting\FileRecapService;
+use App\Services\Reporting\ReportFilter;
+use App\Services\Reporting\SalesReportService;
+use Tests\TestCase;
+
+class ReportingTest extends TestCase
+{
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedBertamed();
+        $this->admin = $this->makeUser(User::ROLE_SUPER_ADMIN, 'admin@example.test');
+
+        $svc = app(ImportService::class);
+        $store = fn ($upload, $type) => $svc->store($upload, [
+            'shop' => 'bertamed', 'marketplace' => 'shopee', 'file_type' => $type,
+            'period_start' => '2026-10-01', 'period_end' => '2026-10-31',
+        ], $this->admin);
+
+        $store($this->makeXlsx($this->orderAllHeaders(), [
+            ['A1', 'R1', 'Reguler', '2026-10-01 08:00:00', 'COD', 'Produk A', 'SKU-A', 'M', '50.000', '1', '50.000', 'budi', 'Bekasi', 'Jabar', '2026-10-05 10:00:00'],
+            ['A1', 'R1', 'Reguler', '2026-10-01 08:00:00', 'COD', 'Produk B', 'SKU-B', 'L', '30.000', '2', '60.000', 'budi', 'Bekasi', 'Jabar', '2026-10-05 10:00:00'],
+            ['A2', 'R2', 'Reguler', '2026-10-02 08:00:00', 'COD', 'Produk A', 'SKU-A', 'M', '50.000', '1', '50.000', 'siti', 'Depok', 'Jabar', '2026-10-06 10:00:00'],
+            ['A3', 'R3', 'Reguler', '2026-10-03 08:00:00', 'COD', 'Produk C', 'SKU-C', '', '40.000', '1', '40.000', 'andi', 'Jakarta', 'DKI', ''],
+            ['A4', 'R4', 'Reguler', '2026-11-02 08:00:00', 'COD', 'Produk D', 'SKU-D', '', '20.000', '1', '20.000', 'budi', 'Bekasi', 'Jabar', '2026-11-05 10:00:00'],
+        ], 'Order.all.Okt.xlsx'), 'order_all');
+
+        $store($this->makeXlsx($this->cancelHeaders(), [
+            ['A2', 'Batal', 'Pembeli batal', '2026-10-02 08:00:00', 'Produk A', 'M', '1', '50.000', '50.000'],
+        ], 'Cancel.Okt.xlsx'), 'cancel');
+
+        $store($this->makeXlsx($this->failedDeliveryHeaders(), [
+            ['A3', 'Gagal Kirim', 'R3', 'Reguler', '2026-10-03 08:00:00', 'Produk C', '', '1', '12.500'],
+        ], 'Failed.Okt.xlsx'), 'failed_delivery');
+
+        $store($this->makeXlsx($this->returnHeaders(), [
+            ['RET-1', 'A1', '2026-10-01 08:00:00', 'Produk A', 'M', '1', 'Selesai', 'Return Barang', 'Rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+        ], 'Return.Okt.xlsx'), 'return');
+    }
+
+    public function test_ringkasan_bulanan_sesuai_status_internal(): void
+    {
+        $sum = app(SalesReportService::class)->summary(new ReportFilter(null, null, 2026, 10, null, null));
+
+        // Oktober: A1 completed 110, A2 cancelled 50, A3 failed_delivery 40; A4 di November.
+        $this->assertSame(3, $sum['orders']);
+        $this->assertSame(1, $sum['completed']);
+        $this->assertSame(1, $sum['cancelled']);
+        $this->assertSame(1, $sum['failed_delivery']);
+        $this->assertSame(0, $sum['processing']);
+        $this->assertSame(110.0, $sum['omzet']);
+        $this->assertSame(1, $sum['returns']);
+        $this->assertSame(25.0, $sum['refund']);
+        $this->assertEqualsWithDelta(33.3, $sum['success_pct'], 0.01);
+        // Produk terjual = jumlah qty item pesanan (1 + 2 + 1 + 1).
+        $this->assertSame(5.0, $sum['items']);
+    }
+
+    public function test_filter_toko_dan_rentang_tanggal(): void
+    {
+        $svc = app(SalesReportService::class);
+
+        $oct = $svc->summary(new ReportFilter(null, null, 2026, 10, null, null));
+        $this->assertSame(3, $oct['orders']);
+
+        $nov = $svc->summary(new ReportFilter(null, null, 2026, 11, null, null));
+        $this->assertSame(1, $nov['orders']);
+        $this->assertSame('completed', SalesOrder::where('marketplace_order_no', 'A4')->value('status'));
+
+        // Tahun penuh: 4 pesanan.
+        $year = $svc->summary(new ReportFilter(null, null, 2026, null, null, null));
+        $this->assertSame(4, $year['orders']);
+
+        // Rentang tanggal kustom 1–10 Oktober.
+        $custom = $svc->summary(new ReportFilter(null, null, null, null, '2026-10-01', '2026-10-02'));
+        $this->assertSame(2, $custom['orders']);
+
+        // Filter toko yang tidak punya data → nol.
+        $other = \App\Models\Shop::create(['code' => 'siamed', 'name' => 'Siamed', 'is_active' => true]);
+        $none = $svc->summary(new ReportFilter($other->id, 'siamed', 2026, 10, null, null));
+        $this->assertSame(0, $none['orders']);
+        $this->assertSame(0.0, $none['omzet']);
+    }
+
+    public function test_tren_bulanan_status_produk_customer_dan_ekspor_data(): void
+    {
+        $svc = app(SalesReportService::class);
+        $filter = new ReportFilter(null, null, 2026, 10, null, null);
+
+        $trend = $svc->monthlyTrend($filter);
+        $this->assertCount(12, $trend);
+        $this->assertSame(3, $trend[10]['orders']);
+        $this->assertSame(1, $trend[10]['completed']);
+        $this->assertSame(110.0, $trend[10]['omzet']);
+        $this->assertSame(1, $trend[11]['orders']);
+        $this->assertSame(0, $trend[1]['orders']);
+
+        $status = $svc->statusBreakdown($filter);
+        $this->assertSame(['completed' => 1, 'cancelled' => 1, 'failed_delivery' => 1, 'processing' => 0, 'unknown' => 0], $status);
+
+        // Produk terlaris hanya dihitung dari pesanan completed (A1: Produk B 60, Produk A 50).
+        $products = $svc->topProducts($filter);
+        $this->assertCount(2, $products);
+        $this->assertSame('Produk B', $products[0]['product_name']);
+        $this->assertSame(60.0, (float) $products[0]['subtotal']);
+        $this->assertSame('Produk A', $products[1]['product_name']);
+        $this->assertSame(50.0, (float) $products[1]['subtotal']);
+
+        $customers = $svc->topCustomers($filter);
+        $this->assertSame('budi', $customers[0]['buyer_username']);
+        $this->assertSame(110.0, (float) $customers[0]['subtotal']);
+
+        $exceptions = $svc->exceptionTrend($filter);
+        $this->assertSame(1, $exceptions[10]['cancelled']);
+        $this->assertSame(1, $exceptions[10]['failed_delivery']);
+        $this->assertSame(1, $exceptions[10]['returns']);
+        $this->assertSame(25.0, $exceptions[10]['refund']);
+
+        $byShop = $svc->salesByShop($filter);
+        $this->assertSame('Bertamed', $byShop[0]['shop_name']);
+        $this->assertSame(3, $byShop[0]['orders']);
+    }
+
+    public function test_rekap_per_customer_pagination_sorting_dan_detail(): void
+    {
+        $svc = app(CustomerReportService::class);
+        $filter = new ReportFilter(null, null, 2026, 10, null, null);
+
+        $page = $svc->paginate($filter, ['sort' => 'subtotal', 'dir' => 'desc'], 1, 2);
+        $this->assertSame(3, $page['total']);
+        $this->assertCount(2, $page['rows']);
+        $this->assertSame('budi', $page['rows'][0]['buyer_username']);
+        $this->assertSame(1, $page['rows'][0]['orders']);
+        $this->assertSame(110.0, $page['rows'][0]['subtotal']);
+        $this->assertSame(3.0, $page['rows'][0]['items']);
+        $this->assertSame(1, $page['rows'][0]['completed']);
+        $this->assertSame(1, $page['rows'][0]['returns']);
+        $this->assertSame(25.0, $page['rows'][0]['refund']);
+        $this->assertSame('2026-10-01 08:00:00', $page['rows'][0]['last_order']);
+
+        $second = $svc->paginate($filter, ['sort' => 'subtotal', 'dir' => 'desc'], 2, 2);
+        $this->assertCount(1, $second['rows']);
+        $this->assertSame(2, $second['last_page']);
+
+        // Sort naik berdasarkan username.
+        $asc = $svc->paginate($filter, ['sort' => 'username', 'dir' => 'asc'], 1, 10);
+        $this->assertSame(['andi', 'budi', 'siti'], array_column($asc['rows'], 'buyer_username'));
+
+        // Pencarian.
+        $search = $svc->paginate($filter, ['search' => 'sit'], 1, 10);
+        $this->assertSame(1, $search['total']);
+        $this->assertSame('siti', $search['rows'][0]['buyer_username']);
+
+        // Detail satu customer.
+        $detail = $svc->detail($filter, 'budi', 10);
+        $this->assertCount(1, $detail);
+        $this->assertSame('A1', $detail[0]->marketplace_order_no);
+    }
+
+    public function test_rekap_per_file_ringkasan_12_bulan_dan_daftar_file(): void
+    {
+        $svc = app(FileRecapService::class);
+        $overview = $svc->yearOverview(2026, null);
+
+        $this->assertCount(12, $overview['months']);
+        $this->assertTrue($overview['months'][10]['has_data']);
+        $this->assertFalse($overview['months'][1]['has_data']);
+        $this->assertSame(3, $overview['months'][10]['orders']);
+        $this->assertSame(1, $overview['months'][10]['completed']);
+        $this->assertSame(1, $overview['months'][10]['cancelled']);
+        $this->assertSame(1, $overview['months'][10]['failed_delivery']);
+        $this->assertSame(1, $overview['months'][10]['returns']);
+        $this->assertSame(4, $overview['months'][10]['files']);
+        $this->assertSame(4, $overview['totals']['orders']);
+        $this->assertSame(4, $overview['totals']['files']);
+
+        // monthFiles mengembalikan Collection (satu bulan maksimal berisi beberapa file).
+        $files = $svc->monthFiles(2026, 10, null);
+        $this->assertSame(4, $files->count());
+        $this->assertSame(0, $svc->monthFiles(2026, 1, null)->count());
+        // November punya 1 pesanan (A4) → bulan terakhir ber-data = 11.
+        $this->assertSame(11, $svc->latestMonthWithData(2026, null));
+        $this->assertSame(2026, $svc->availableYears(null)[0]);
+    }
+
+    public function test_halaman_rekap_customer_dan_file_tampil_dengan_data(): void
+    {
+        $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10&sort=subtotal&dir=desc')
+            ->assertOk()->assertSee('budi')->assertSee('siti')->assertSee('andi');
+
+        $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10&customer=budi')
+            ->assertOk()->assertSee('A1');
+
+        $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')
+            ->assertOk()->assertSee('Oktober 2026');
+
+        $this->actingAs($this->admin)->get('/rekap-file/export?year=2026&month=10')->assertOk();
+        $this->actingAs($this->admin)->get('/rekap-customer/export?year=2026&month=10')->assertOk();
+    }
+}

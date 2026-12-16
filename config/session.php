@@ -9,9 +9,9 @@ return [
     | Default Session Driver
     |--------------------------------------------------------------------------
     |
-    | Upload Center tidak memakai login, tetapi sesi file diperlukan untuk
-    | perlindungan CSRF token dan pesan status. Driver default adalah file,
-    | jadi tidak ada ketergantungan database.
+    | Sesi file dipakai untuk autentikasi login, perlindungan CSRF token, dan
+    | pesan status. Driver default adalah file, jadi tidak ada ketergantungan
+    | database.
     |
     | Supported: "file", "cookie", "database", "array"
     |

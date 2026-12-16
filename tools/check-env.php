@@ -35,15 +35,15 @@ function ini_bytes(string $value): int
     };
 }
 
-echo "=== Diagnosa lingkungan Upload Center ===\n";
+echo "=== Diagnosa lingkungan Marketplace Sales Management System ===\n";
 line('PHP', PHP_VERSION.' ('.PHP_BINARY.')', PHP_VERSION_ID >= 80200);
 
 $required = [
     'openssl', 'mbstring', 'tokenizer', 'ctype', 'fileinfo', 'json', 'dom', 'xml', 'xmlwriter',
     'zip', 'gd', 'simplexml', 'xmlreader', 'iconv', 'zlib', 'session', 'filter', 'pdo',
 ];
-// Driver database dipilih dari .env; mysql wajib karena hasil parsing disimpan
-// ke database. PDO tetap dicek agar pesan errornya jelas bila belum aktif.
+// Driver database dipilih dari .env; mysql wajib karena seluruh data import
+// transaksi disimpan ke database test_report_marketplace.
 $requiredDrivers = ['mysql'];
 $missing = array_values(array_filter($required, static fn (string $e): bool => ! extension_loaded($e)));
 
@@ -83,15 +83,15 @@ if ($missingDrivers === []) {
     if ($dbCheck['ok'] && db_uses_mysql($dbConfig)) {
         $state = db_schema_state($dbConfig);
         line('Skema database', match ($state) {
-            'current' => 'skema produksi lengkap (7 tabel)',
-            'legacy' => 'skema testing lama — jalankan php tools/setup.php (dibangun ulang otomatis)',
+            'current' => 'skema lengkap (import, transaksi, return, mapping, pajak)',
+            'legacy' => 'sisa skema versi lama — jalankan php tools/setup.php (dibangun ulang otomatis)',
             'empty' => 'database kosong — jalankan php tools/setup.php atau php artisan migrate',
             default => 'belum dapat diperiksa',
         }, $state === 'current');
     }
 }
 
-foreach (['storage/app/uploads', 'storage/app/results', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'bootstrap/cache'] as $dir) {
+foreach (['storage/app/private/imports', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'bootstrap/cache'] as $dir) {
     $path = $root.'/'.$dir;
     $writable = is_dir($path) && is_writable($path);
     line($dir, $writable ? 'writable' : 'TIDAK WRITABLE', $writable);
@@ -105,7 +105,7 @@ if ($missing !== []) {
     $problems[] = 'Aktifkan ekstensi di php.ini: '.implode(', ', $missing).' (hapus tanda ; di awal baris).';
 }
 if ($missingDrivers !== []) {
-    $problems[] = 'Aktifkan ekstensi pdo_'.implode(', pdo_', $missingDrivers).' di php.ini (hasil upload disimpan ke MySQL).';
+    $problems[] = 'Aktifkan ekstensi pdo_'.implode(', pdo_', $missingDrivers).' di php.ini (seluruh data import disimpan ke MySQL).';
 }
 $advice = [];
 if (isset($dbCheck) && ! $dbCheck['ok']) {

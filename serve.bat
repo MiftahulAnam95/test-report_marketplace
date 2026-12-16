@@ -1,6 +1,6 @@
 @echo off
 setlocal
-REM Jalankan Upload Center dengan persiapan otomatis:
+REM Jalankan Marketplace Sales Management System dengan persiapan otomatis:
 REM   - buat vendor\ bila belum ada (composer install)
 REM   - buat .env + APP_KEY bila belum ada
 REM   - nyalakan server di http://127.0.0.1:8000

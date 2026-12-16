@@ -2,38 +2,41 @@
 
 namespace App\Providers;
 
-use App\Services\ExcelStatus;
-use App\Services\ParseService;
-use App\Services\ResultStore;
-use App\Services\RowParser;
-use App\Services\UploadLog;
-use App\Services\UploadService;
+use App\Services\Import\ImportFileValidator;
+use App\Services\Import\ImportService;
+use App\Services\Import\ParserRegistry;
+use App\Services\ProductMapping\ProductMappingService;
+use App\Services\Reporting\CustomerReportService;
+use App\Services\Reporting\ExcelExporter;
+use App\Services\Reporting\FileRecapService;
+use App\Services\Reporting\SalesReportService;
+use App\Services\Transaction\FinanceService;
+use App\Services\Transaction\RowApplier;
+use App\Services\Transaction\StatusResolver;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        // Service upload/parsing bersifat stateless; instance dibagi per request.
-        $this->app->singleton(UploadLog::class);
-        $this->app->singleton(ResultStore::class);
-        $this->app->singleton(ExcelStatus::class);
-        $this->app->singleton(RowParser::class);
-        $this->app->singleton(ParseService::class);
-        $this->app->singleton(UploadService::class);
+        $this->app->singleton(ParserRegistry::class);
+        $this->app->singleton(ImportFileValidator::class);
+        $this->app->singleton(StatusResolver::class);
+        $this->app->singleton(ProductMappingService::class);
+        $this->app->singleton(FinanceService::class);
+        $this->app->singleton(RowApplier::class);
+        $this->app->singleton(ImportService::class);
+        $this->app->singleton(SalesReportService::class);
+        $this->app->singleton(CustomerReportService::class);
+        $this->app->singleton(FileRecapService::class);
+        $this->app->singleton(ExcelExporter::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        // Direktif praktis untuk view: @angka($value) dan @bytes($bytes).
         Blade::directive('angka', static fn (string $expression): string => "<?php echo format_angka({$expression}); ?>");
-        Blade::directive('bytes', static fn (string $expression): string => "<?php echo format_bytes((int) ({$expression})); ?>");
+        Blade::directive('rupiah', static fn (string $expression): string => "<?php echo format_rupiah({$expression}); ?>");
+        Blade::directive('persen', static fn (string $expression): string => "<?php echo format_persen({$expression}); ?>");
     }
 }

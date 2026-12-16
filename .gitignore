@@ -5,9 +5,8 @@
 /public/build
 /storage/*.key
 /storage/pail
-/storage/app/uploads/*
-!.gitkeep
-/storage/app/results/*
+/storage/app/private/imports/*
+!/storage/app/private/imports/.gitignore
 /storage/logs/*
 !.gitignore
 /storage/framework/cache/data/*

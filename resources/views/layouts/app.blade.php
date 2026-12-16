@@ -4,66 +4,130 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>@yield('title', 'Dashboard') · {{ config('upload_center.brand_name', 'Sistem Manajemen Transaksi Marketplace') }}</title>
+<title>@yield('title', 'Dashboard') · {{ config('marketplace.brand_name', 'Marketplace Sales Management System') }}</title>
 <link rel="icon" type="image/png" href="{{ asset('assets/img/favicon.png') }}">
 <link rel="preload" href="{{ asset('assets/vendor/fonts/roboto/roboto-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset('assets/css/roboto.css') }}?v={{ asset_version('assets/css/roboto.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/vendor/bootstrap/bootstrap.min.css') }}?v={{ asset_version('assets/vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/vendor/sweetalert2/sweetalert2.min.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/vendor/select2/css/select2.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v={{ asset_version('assets/css/app.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/css/layout.css') }}?v={{ asset_version('assets/css/layout.css') }}">
+@stack('head')
 </head>
 <body class="app-body">
 @php
     $section = trim((string) $__env->yieldContent('section', 'dashboard'));
-    $market = (string) $__env->yieldContent('marketplace', '');
-    $plain = $market === '' || $market === 'all';
+    $user = auth()->user();
+    if (! isset($topbarRange)) {
+        $sheetStart = request()->query('year') && request()->query('month')
+            ? \Carbon\CarbonImmutable::create((int) request()->query('year'), (int) request()->query('month'), 1)
+            : now();
+        $topbarRange = $sheetStart->startOfMonth()->format('d M Y').' – '.$sheetStart->endOfMonth()->format('d M Y');
+    }
+    if (! isset($topbarHasJobs)) {
+        try { $topbarHasJobs = \App\Models\ImportFile::query()->whereIn('status', ['queued', 'processing'])->exists(); } catch (\Throwable) { $topbarHasJobs = false; }
+    }
+    $navItems = [
+        ['key' => 'dashboard', 'label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'home'],
+        ['key' => 'imports-create', 'label' => 'Upload File', 'url' => route('imports.create'), 'icon' => 'upload'],
+        ['key' => 'imports', 'label' => 'Hasil Parsing', 'url' => route('imports.index'), 'icon' => 'database'],
+        ['key' => 'transactions-dashboard', 'label' => 'Dashboard Transaksi', 'url' => route('transactions.dashboard'), 'icon' => 'chart'],
+        ['key' => 'recap-file', 'label' => 'Rekap per File', 'url' => route('recap.file'), 'icon' => 'layers'],
+        ['key' => 'recap-customer', 'label' => 'Rekap per Customer', 'url' => route('recap.customer'), 'icon' => 'users'],
+        ['key' => 'mapping', 'label' => 'Mapping Produk', 'url' => route('mapping.index'), 'icon' => 'tag'],
+        ['key' => 'tax', 'label' => 'Laporan Pajak', 'url' => route('tax.index'), 'icon' => 'receipt'],
+        ['key' => 'activity', 'label' => 'Log Aktivitas', 'url' => route('activity.index'), 'icon' => 'clock'],
+        ['key' => 'settings', 'label' => 'Pengaturan', 'url' => route('settings.index'), 'icon' => 'gear'],
+    ];
 @endphp
 <div class="app-shell">
-    <aside class="app-sidebar" id="sidebar">
-        <a class="app-brand" href="{{ url('/') }}" aria-label="Sistem Manajemen Transaksi Marketplace — Dashboard">
+    <aside class="app-sidebar" id="appSidebar">
+        <a class="app-brand" href="{{ route('dashboard') }}" aria-label="{{ config('marketplace.brand_name') }} — Dashboard">
             <img src="{{ asset('assets/img/logo.png') }}" alt="Sistem Manajemen Transaksi Marketplace" width="720" height="184">
         </a>
         <nav class="app-nav" aria-label="Navigasi utama">
-            <a class="app-nav-link {{ $section === 'dashboard' ? 'is-active' : '' }}" href="{{ url('/') }}">
-                <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M10 21v-6h4v6"/></svg></span>
-                <span>Dashboard</span>
-            </a>
-            <a class="app-nav-link" href="{{ url('/') }}#uploadPanel">
-                <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg></span>
-                <span>Upload File</span>
-            </a>
-            <a class="app-nav-link" href="{{ url('/') }}#resultPanel">
-                <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg></span>
-                <span>Hasil Parsing</span>
-            </a>
-            <a class="app-nav-link {{ $section === 'recap-file' ? 'is-active' : '' }}" href="{{ url('/rekap-file') }}">
-                <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c.6-3.4 3.2-5.3 6.5-5.3S14.9 16.6 15.5 20"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.7c2.9-.2 5.2 1.5 5.9 4.6"/></svg></span>
-                <span>Rekap per File</span>
-            </a>
-            <a class="app-nav-link {{ $section === 'recap-customer' ? 'is-active' : '' }}" href="{{ url('/rekap-customer') }}">
-                <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c.6-3.4 3.2-5.3 6.5-5.3S14.9 16.6 15.5 20"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.7c2.9-.2 5.2 1.5 5.9 4.6"/></svg></span>
-                <span>Rekap per Customer</span>
-            </a>
-            <a class="app-nav-link {{ $section === 'activity' ? 'is-active' : '' }}" href="{{ url('/log-aktivitas') }}">
-                <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
-                <span>Log Aktivitas</span>
-            </a>
+            @foreach ($navItems as $item)
+                <a class="app-nav-link {{ $section === $item['key'] ? 'is-active' : '' }}" href="{{ $item['url'] }}">
+                    <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
+                    <span>{{ $item['label'] }}</span>
+                </a>
+            @endforeach
         </nav>
-
         <div class="app-sidebar-spacer"></div>
-        @yield('sidebar_promo')
-
-        <div class="app-sidebar-foot small text-secondary">
+        <div class="app-sidebar-foot">
             Laravel {{ app()->version() }} · MySQL {{ config('database.connections.'.config('database.default').'.database') }}
         </div>
     </aside>
 
     <div class="app-main">
-        @yield('topbar')
-        @yield('content')
+        <header class="app-topbar">
+            <button class="topbar-menu-btn" type="button" id="sidebarToggle" aria-label="Buka menu">☰</button>
+            <form class="topbar-search" action="{{ route('transactions.index') }}" method="get" role="search">
+                <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                <input type="search" name="q" value="{{ request()->routeIs('transactions.index') ? request('q') : '' }}" placeholder="Cari pesanan, no. resi, username, atau nama produk..." aria-label="Pencarian global">
+            </form>
+            <div class="topbar-spacer"></div>
+            <a class="topbar-chip" href="{{ route('recap.file') }}" title="Buka Rekap per File">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+                <span>{{ $topbarRange ?? now()->startOfMonth()->format('d M Y').' – '.now()->endOfMonth()->format('d M Y') }}</span>
+            </a>
+            <a class="topbar-icon-btn" href="{{ route('imports.index') }}?status=processing" title="Proses import berjalan" aria-label="Notifikasi">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+                @if (! empty($topbarHasJobs))
+                    <span class="topbar-dot"></span>
+                @endif
+            </a>
+            <div class="dropdown">
+                <button class="topbar-user" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="topbar-avatar">{{ strtoupper(mb_substr($user?->name ?? 'U', 0, 2)) }}</span>
+                    <span>
+                        <span class="topbar-user-name d-block">{{ $user?->name ?? 'Pengguna' }}</span>
+                        <span class="topbar-user-role d-block">{{ $user?->roleLabel() }}</span>
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{{ route('settings.index') }}">Pengaturan</a></li>
+                    <li><a class="dropdown-item" href="{{ route('activity.index') }}">Log Aktivitas</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form action="{{ route('logout') }}" method="post">
+                            @csrf
+                            <button class="dropdown-item" type="submit">Keluar</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </header>
+
+        <main class="app-content">
+            @php
+                $__errBag = session('errors');
+                if (! $__errBag && isset($errors) && $errors instanceof \Illuminate\Support\MessageBag) { $__errBag = $errors; }
+            @endphp
+            @if (session('status'))
+                <div class="alert-mkt ok mb-3" role="status">{{ session('status') }}</div>
+            @endif
+            @if ($__errBag && $__errBag->any())
+                <div class="alert-mkt bad mb-3" role="alert">
+                    <strong>Ada yang perlu diperbaiki:</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach ($__errBag->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+            @yield('content')
+        </main>
     </div>
 </div>
+
+<script src="{{ asset('assets/vendor/jquery/jquery.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/select2/js/select2.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ asset('assets/js/app.js') }}?v={{ asset_version('assets/js/app.js') }}"></script>
 @stack('scripts')
-@yield('scripts')
 </body>
 </html>
