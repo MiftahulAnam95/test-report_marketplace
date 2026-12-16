@@ -17,10 +17,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [UploadCenterController::class, 'index'])->name('upload-center');
 
-// Halaman sidebar: Rekap Data Per File / Per Customer per marketplace + Log Aktivitas.
+// Halaman sidebar: Rekap per File, Rekap per Customer, Log Aktivitas.
+// Tanpa {marketplace} = semua marketplace (tab "Semua"); dengan {marketplace}
+// = hanya Bertamed/Saimed. Export harus didaftarkan sebelum {marketplace}.
+Route::get('/rekap-file', [UploadCenterController::class, 'recapFile'])->name('recap.file.all');
+Route::get('/rekap-file/export', [UploadCenterController::class, 'exportRecapFile'])->name('recap.file.export');
 Route::get('/rekap-file/{marketplace}', [UploadCenterController::class, 'recapFile'])
     ->where('marketplace', '[a-z]+')
     ->name('recap.file');
+Route::get('/rekap-customer', [UploadCenterController::class, 'recapCustomer'])->name('recap.customer.all');
 Route::get('/rekap-customer/{marketplace}', [UploadCenterController::class, 'recapCustomer'])
     ->where('marketplace', '[a-z]+')
     ->name('recap.customer');
@@ -45,6 +50,6 @@ Route::match(['get', 'post'], '/', function (Request $request, UploadCenterContr
         return $controller->action($request, $action);
     }
 
-    return $controller->index();
+    return $controller->index($request);
 });
 

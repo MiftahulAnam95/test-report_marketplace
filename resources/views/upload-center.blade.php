@@ -31,7 +31,7 @@
         <div class="col-4"><div class="metric"><small>Row gagal</small><strong class="text-danger" id="rowfailed">0</strong></div></div>
     </div>
 
-    <section class="panel mb-4 p-3 p-md-4">
+    <section class="panel mb-4 p-3 p-md-4" id="uploadPanel">
         <h2 class="h5 fw-bold mb-3">Upload files</h2>
         <div class="row g-2 mb-3">
             <div class="col-12 col-md-3">
@@ -39,13 +39,13 @@
                 <select id="uploadMarketplace" class="form-select form-select-sm">
                     <option value="">— pilih —</option>
                     @foreach($marketplaces as $key => $meta)
-                        <option value="{{ $key }}">{{ $meta['label'] }}</option>
+                        <option value="{{ $key }}" @selected(($prefillMarketplace ?? '') === $key)>{{ $meta['label'] }}</option>
                     @endforeach
                 </select>
             </div>
             <div class="col-12 col-md-3">
                 <label for="uploadPeriod" class="form-label small mb-1">Periode laporan (bulan)</label>
-                <input id="uploadPeriod" type="month" class="form-control form-control-sm" placeholder="YYYY-MM">
+                <input id="uploadPeriod" type="month" class="form-control form-control-sm" placeholder="YYYY-MM" value="{{ $prefillPeriod ?? '' }}">
             </div>
             <div class="col-12 col-md-3">
                 <label for="uploadUploader" class="form-label small mb-1">Nama pengunggah (opsional)</label>
@@ -83,7 +83,7 @@
             <span data-stage="done">5. Hasil</span>
         </div>
         <p id="status" class="small text-secondary mt-2 mb-0" role="status">Belum ada file yang dipilih.</p>
-        <div class="d-flex flex-wrap gap-2 mt-3">
+        <div class="d-flex flex-wrap gap-2 mt-3" id="panduan">
             <button id="start" class="btn btn-primary" disabled>Mulai upload</button>
             <button id="retry" class="btn btn-outline-secondary" disabled>Ulangi yang gagal</button>
             <button id="clear" class="btn btn-outline-secondary" disabled>Bersihkan daftar</button>

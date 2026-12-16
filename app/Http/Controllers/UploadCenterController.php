@@ -48,42 +48,208 @@ final class UploadCenterController extends Controller
         private readonly UploadService $uploads,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $period = $request->query('period');
+        $period = is_string($period) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period) === 1 ? $period : '';
+        $marketplace = ResultStore::normalizeMarketplace($request->query('marketplace')) ?? '';
+
         return response()
             ->view('upload-center', [
                 'extensions' => (array) uc_config('extensions', []),
                 'maxBytes' => (int) uc_config('max_file_bytes'),
                 'maxRequestKb' => (int) uc_config('max_request_kilobytes'),
                 'marketplaces' => (array) uc_config('marketplaces', []),
+                'prefillPeriod' => $period,
+                'prefillMarketplace' => $marketplace,
             ])
             ->header('Cache-Control', 'no-store, private');
     }
 
-    /** Halaman Rekap Data Per File untuk satu marketplace. */
-    public function recapFile(string $marketplace): Response
+    /**
+     * Halaman "Rekap per File (Periodik Bulanan)".
+     *
+     * marketplace null = semua marketplace (tab "Semua"), atau satu kunci
+     * bertamed/saimed (dari route /rekap-file/{marketplace} atau ?marketplace=).
+     * Semua data dirender di server; memilih periode/tahun cukup lewat query
+     * string sehingga halaman tetap jalan tanpa JavaScript.
+     */
+    public function recapFile(Request $request, ?string $marketplace = null): Response
     {
-        $meta = $this->marketplaceMeta($marketplace);
-        abort_if($meta === null, 404);
+        $marketplace = $this->resolveMarketplaceFilter($request, $marketplace);
+        $meta = $marketplace === null ? null : $this->marketplaceMeta($marketplace);
+        abort_if($marketplace !== null && $meta === null, 404);
+
+        $now = now();
+        $period = $this->validPeriod($request->query('period'));
+        $year = $period !== null
+            ? (int) substr($period, 0, 4)
+            : $this->validYear($request->query('year')) ?? $now->year;
+
+        // Data mungkin belum bisa dibaca (DB belum siap) — halaman tetap tampil.
+        $summary = ['year' => $year, 'periods' => [], 'years' => [], 'unassigned' => ['files' => 0, 'total' => 0, 'success' => 0, 'failed' => 0]];
+        $files = [];
+        $databaseError = null;
+        try {
+            $summary = $this->results->periodSummary($marketplace, $year);
+            if ($period === null) {
+                $period = $this->defaultPeriod($summary, $year, $now);
+            }
+            $files = $this->results->periodUploads($marketplace, $year, (int) substr($period, 5, 2));
+        } catch (Throwable $exception) {
+            report($exception);
+            $databaseError = 'Data rekap belum dapat dibaca dari database. Periksa koneksi MySQL lalu muat ulang halaman.';
+            $period ??= sprintf('%04d-%02d', $year, $now->month);
+        }
+
+        $month = (int) substr($period, 5, 2);
+        $byMonth = [];
+        foreach ($summary['periods'] as $row) {
+            $byMonth[$row['month']] = $row;
+        }
+
+        $months = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $row = $byMonth[$m] ?? null;
+            $months[] = [
+                'month' => $m,
+                'short' => self::SHORT_MONTHS[$m],
+                'year' => $year,
+                'period' => sprintf('%04d-%02d', $year, $m),
+                'label' => self::SHORT_MONTHS[$m].' '.$year,
+                'files' => $row['files'] ?? 0,
+                'total' => $row['total'] ?? 0,
+                'success' => $row['success'] ?? 0,
+                'failed' => $row['failed'] ?? 0,
+            ];
+        }
+
+        $selected = $byMonth[$month] ?? ['files' => 0, 'total' => 0, 'success' => 0, 'failed' => 0];
+        $totalRows = (int) $selected['total'];
+        $successRows = (int) $selected['success'];
+        $failedRows = (int) $selected['failed'];
+        $fileCount = count($files);
+
+        $years = $summary['years'];
+        if (! in_array($year, $years, true)) {
+            $years[] = $year;
+            sort($years);
+        }
 
         return response()
             ->view('pages.recap-file', [
                 'marketplaceKey' => $marketplace,
                 'marketplace' => $meta,
+                'marketplaces' => (array) uc_config('marketplaces', []),
+                'year' => $year,
+                'years' => $years,
+                'prevYear' => $year > 2000 ? $year - 1 : null,
+                'nextYear' => $year < 2100 ? $year + 1 : null,
+                'period' => $period,
+                'periodLabel' => ResultStore::periodLabel($year, $month),
+                'periodRange' => sprintf('01 %s %d – %02d %s %d', self::SHORT_MONTHS[$month], $year, \Carbon\Carbon::create($year, $month, 1)->daysInMonth, self::SHORT_MONTHS[$month], $year),
+                'months' => $months,
+                'files' => $files,
+                'stats' => [
+                    'files' => $fileCount,
+                    'total' => $totalRows,
+                    'success' => $successRows,
+                    'failed' => $failedRows,
+                    'successPct' => $totalRows > 0 ? round($successRows / $totalRows * 100, 1) : null,
+                    'failedPct' => $totalRows > 0 ? round($failedRows / $totalRows * 100, 1) : null,
+                ],
+                'unassigned' => $summary['unassigned'],
+                'databaseError' => $databaseError,
             ])
             ->header('Cache-Control', 'no-store, private');
     }
 
-    /** Halaman Rekap Data CS (per customer) untuk satu marketplace. */
-    public function recapCustomer(string $marketplace): Response
+    /**
+     * Unduh rekap satu periode sebagai berkas Excel (.xls, tabel HTML yang
+     * dibuka Excel/LibreOffice) — tombol "Unduh Rekap (Excel)".
+     */
+    public function exportRecapFile(Request $request): Response
     {
-        $meta = $this->marketplaceMeta($marketplace);
-        abort_if($meta === null, 404);
+        $marketplace = $this->resolveMarketplaceFilter($request, null);
+        $meta = $marketplace === null ? null : $this->marketplaceMeta($marketplace);
+        abort_if($marketplace !== null && $meta === null, 404);
+
+        $period = $this->validPeriod($request->query('period'));
+        if ($period === null) {
+            return response('Parameter period harus YYYY-MM.', 400, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+
+        $year = (int) substr($period, 0, 4);
+        $month = (int) substr($period, 5, 2);
+        $label = ResultStore::periodLabel($year, $month);
+        $scope = $meta === null ? 'Semua Marketplace' : $meta['label'];
+
+        try {
+            $files = $this->results->periodUploads($marketplace, $year, $month);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response('Data rekap belum dapat dibaca dari database.', 503, ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+
+        $totals = ['files' => count($files), 'total' => 0, 'success' => 0, 'failed' => 0];
+        foreach ($files as $file) {
+            $totals['total'] += (int) $file['total'];
+            $totals['success'] += (int) $file['success'];
+            $totals['failed'] += (int) $file['failed'];
+        }
+        $pct = static fn (int $part, int $whole): string => $whole > 0 ? number_format($part / $whole * 100, 1, ',', '.').'%' : '0%';
+
+        $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $html = '<html><head><meta charset="utf-8"><title>Rekap File '.$e($label).' — '.$e($scope).'</title></head><body>';
+        $html .= '<table border="1" cellspacing="0" cellpadding="4">';
+        $html .= '<tr><th colspan="6" style="font-size:16pt">Rekap per File (Periodik Bulanan)</th></tr>';
+        $html .= '<tr><td colspan="6">Marketplace: '.$e($scope).' · Periode: '.$e($label).'</td></tr>';
+        $html .= '<tr><th>Total Transaksi</th><th>Success</th><th>%</th><th>Gagal</th><th>%</th><th>Total File</th></tr>';
+        $html .= '<tr><td>'.$e($totals['total']).'</td><td>'.$e($totals['success']).'</td><td>'.$e($pct($totals['success'], $totals['total'])).'</td><td>'.$e($totals['failed']).'</td><td>'.$e($pct($totals['failed'], $totals['total'])).'</td><td>'.$e($totals['files']).'</td></tr>';
+        $html .= '</table><br><table border="1" cellspacing="0" cellpadding="4">';
+        $html .= '<tr><th>No</th><th>Waktu Upload</th><th>Nama File</th><th>Pengunggah</th><th>Marketplace</th><th>Status</th><th>Sukses</th><th>Gagal</th><th>Total Row</th></tr>';
+        if ($files === []) {
+            $html .= '<tr><td colspan="9">Belum ada file yang diupload untuk periode '.$e($label).'.</td></tr>';
+        }
+        foreach ($files as $index => $file) {
+            $html .= '<tr>'
+                .'<td>'.($index + 1).'</td>'
+                .'<td>'.$e($file['created_at']).'</td>'
+                .'<td>'.$e($file['name']).'</td>'
+                .'<td>'.$e($file['uploader'] ?? '').'</td>'
+                .'<td>'.$e(isset($file['marketplace']) && $file['marketplace'] !== null ? ($this->marketplaceMeta((string) $file['marketplace'])['label'] ?? $file['marketplace']) : '').'</td>'
+                .'<td>'.$e($file['status']).'</td>'
+                .'<td>'.$e($file['success']).'</td>'
+                .'<td>'.$e($file['failed']).'</td>'
+                .'<td>'.$e($file['total']).'</td>'
+                .'</tr>';
+        }
+        $html .= '<tr><td colspan="6"><b>Total</b></td><td><b>'.$e($totals['success']).'</b></td><td><b>'.$e($totals['failed']).'</b></td><td><b>'.$e($totals['total']).'</b></td></tr>';
+        $html .= '</table></body></html>';
+
+        $name = 'Rekap-File-'.($marketplace ?? 'Semua').'-'.$period.'.xls';
+
+        return response($html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Halaman Rekap Data CS (per customer) untuk satu marketplace / semua. */
+    public function recapCustomer(Request $request, ?string $marketplace = null): Response
+    {
+        $marketplace = $this->resolveMarketplaceFilter($request, $marketplace);
+        $meta = $marketplace === null ? null : $this->marketplaceMeta($marketplace);
+        abort_if($marketplace !== null && $meta === null, 404);
 
         return response()
             ->view('pages.recap-customer', [
                 'marketplaceKey' => $marketplace,
                 'marketplace' => $meta,
+                'marketplaces' => (array) uc_config('marketplaces', []),
                 'csColumn' => (string) uc_config('cs_column', 'cs'),
             ])
             ->header('Cache-Control', 'no-store, private');
@@ -99,8 +265,72 @@ final class UploadCenterController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
+    /** Nama bulan pendek untuk kartu periode & rentang tanggal. */
+    private const SHORT_MONTHS = [
+        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+        7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+    ];
+
     /**
-     * @return array{label:string}|null
+     * Marketplace dari route (/rekap-file/{marketplace}) atau query
+     * (?marketplace=bertamed|saimed). Kosong = semua marketplace (null).
+     */
+    private function resolveMarketplaceFilter(Request $request, ?string $routeMarketplace): ?string
+    {
+        $candidate = $routeMarketplace;
+        if ($candidate === null) {
+            $query = $request->query('marketplace');
+            $candidate = is_string($query) ? $query : null;
+        }
+        $candidate = $candidate === null ? null : trim($candidate);
+        if ($candidate === null || $candidate === '') {
+            return null;
+        }
+
+        return ResultStore::normalizeMarketplace($candidate) ?? $candidate;
+    }
+
+    private function validPeriod(mixed $period): ?string
+    {
+        if (! is_string($period) || preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim($period), $match) !== 1) {
+            return null;
+        }
+        $year = (int) $match[1];
+
+        return $year >= 2000 && $year <= 2100 ? trim($period) : null;
+    }
+
+    private function validYear(mixed $year): ?int
+    {
+        if (! is_string($year) && ! is_int($year)) {
+            return null;
+        }
+        $year = (int) $year;
+
+        return $year >= 2000 && $year <= 2100 ? $year : null;
+    }
+
+    /**
+     * Periode yang dipilih bila URL tidak menyebut periode: bulan terakhir
+     * yang punya file pada tahun itu; bila tidak ada, bulan berjalan.
+     *
+     * @param  array{periods:list<array{month:int}>}  $summary
+     */
+    private function defaultPeriod(array $summary, int $year, \DateTimeInterface $now): string
+    {
+        if ($summary['periods'] !== []) {
+            $last = end($summary['periods']);
+
+            return sprintf('%04d-%02d', $year, (int) $last['month']);
+        }
+
+        $month = $year === (int) $now->format('Y') ? (int) $now->format('n') : 12;
+
+        return sprintf('%04d-%02d', $year, $month);
+    }
+
+    /**
+     * @return array{key:string,label:string}|null
      */
     private function marketplaceMeta(string $marketplace): ?array
     {

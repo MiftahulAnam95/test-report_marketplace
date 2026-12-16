@@ -109,23 +109,51 @@ final class MarketplaceRecapTest extends TestCase
         $dashboard->assertSee('assets/img/logo.png', false);
         $dashboard->assertDontSee('app-brand-text', false);
         $dashboard->assertSee('alt="Sistem Manajemen Transaksi Marketplace"', false);
-        $dashboard->assertSee('Rekap Data Per File', false);
-        $dashboard->assertSee('Rekap Data Per Customer', false);
-        $dashboard->assertSee('Rekap Data File Bertamed', false);
-        $dashboard->assertSee('Rekap Data CS Saimed', false);
+        // Menu sidebar mengikuti desain baru (versi ringkas, tanpa fitur yang belum ada).
+        $dashboard->assertSee('Dashboard', false);
+        $dashboard->assertSee('Upload File', false);
+        $dashboard->assertSee('Hasil Parsing', false);
+        $dashboard->assertSee('Rekap per File', false);
+        $dashboard->assertSee('Rekap per Customer', false);
         $dashboard->assertSee('Log Aktivitas', false);
+        $dashboard->assertDontSee('Dashboard Transaksi', false);
+        $dashboard->assertDontSee('Pengaturan', false);
         $dashboard->assertSee('Sistem Manajemen Transaksi Marketplace', false);
+        // Font Roboto di semua halaman (CSS lokal, tanpa internet).
+        $dashboard->assertSee('assets/css/roboto.css', false);
+        $dashboard->assertSee('assets/css/layout.css', false);
+        $roboto = (string) file_get_contents(public_path('assets/css/roboto.css'));
+        $this->assertStringContainsString("font-family:'Roboto'", $roboto);
+        $this->assertStringContainsString('roboto-latin-400-normal.woff2', $roboto);
+        $this->assertFileExists(public_path('assets/vendor/fonts/roboto/roboto-latin-400-normal.woff2'));
+        $layoutCss = (string) file_get_contents(public_path('assets/css/layout.css'));
+        $this->assertMatchesRegularExpression("/font-family:'Roboto'/", $layoutCss);
+        $this->assertStringContainsString('body.app-body', $layoutCss);
+
+        // Halaman Rekap per File: semua marketplace & per marketplace.
+        $all = $this->get('/rekap-file');
+        $all->assertOk();
+        $all->assertSee('Rekap per File (Periodik Bulanan)', false);
+        $all->assertSee('Daftar Periode Upload', false);
+        $all->assertSee('Upload File Periode Baru', false);
+        $all->assertSee('Unduh Rekap (Excel)', false);
+        $all->assertSee('Belum ada file yang diupload', false);
+        $all->assertSee('data-marketplace=""', false);
 
         $file = $this->get('/rekap-file/bertamed');
         $file->assertOk();
-        $file->assertSee('Rekap Data File Bertamed', false);
         $file->assertSee('data-marketplace="bertamed"', false);
+        $file->assertSee('Rekap File Periode:', false);
+        $file->assertSee('Upload File Sekarang', false);
+        $file->assertSee('Lihat Panduan Upload', false);
 
         $customer = $this->get('/rekap-customer/saimed');
         $customer->assertOk();
-        $customer->assertSee('Rekap Data CS Saimed', false);
+        $customer->assertSee('Rekap per Customer (CS)', false);
         $customer->assertSee('data-cs-column="cs"', false);
+        $customer->assertSee('data-marketplace="saimed"', false);
 
+        $this->get('/rekap-customer')->assertOk()->assertSee('Semua', false);
         $this->get('/log-aktivitas')->assertOk()->assertSee('Jejak audit database', false);
         $this->get('/rekap-file/tidak-ada')->assertNotFound();
         $this->get('/rekap-customer/tidak-ada')->assertNotFound();
@@ -220,5 +248,120 @@ final class MarketplaceRecapTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertDontSee('class="container', false);
+    }
+
+    public function test_period_summary_groups_files_and_rows_per_month(): void
+    {
+        $store = app(ResultStore::class);
+        $nov = str_repeat('b', 32);
+        $des = str_repeat('c', 32);
+
+        $store->registerUpload($nov, 'bertamed-nov.csv', 'csv', 100, null, ['period' => '2026-11', 'marketplace' => 'bertamed']);
+        $attempt = $store->createAttempt($nov);
+        $store->writeSummary($nov, $attempt, [
+            'status' => 'PARTIAL', 'total' => 4, 'expected' => 4, 'success' => 3,
+            'failed' => 1, 'complete' => true, 'reason' => '',
+        ]);
+        $store->registerUpload($des, 'saimed-des.csv', 'csv', 100, null, ['period' => '2026-12', 'marketplace' => 'saimed']);
+        $store->registerUpload(str_repeat('d', 32), 'tanpa-periode.csv', 'csv', 100, null, ['marketplace' => 'bertamed']);
+
+        $summary = $store->periodSummary('bertamed', 2026);
+        $this->assertSame(2026, $summary['year']);
+        $this->assertCount(1, $summary['periods']);
+        $this->assertSame(11, $summary['periods'][0]['month']);
+        $this->assertSame('November 2026', $summary['periods'][0]['label']);
+        $this->assertSame(1, $summary['periods'][0]['files']);
+        $this->assertSame(4, $summary['periods'][0]['total']);
+        $this->assertSame(3, $summary['periods'][0]['success']);
+        $this->assertSame(1, $summary['periods'][0]['failed']);
+        $this->assertSame([2026], $summary['years']);
+        $this->assertSame(1, $summary['unassigned']['files']);
+
+        $all = $store->periodSummary(null, 2026);
+        $this->assertCount(2, $all['periods']);
+
+        $files = $store->periodUploads('bertamed', 2026, 11);
+        $this->assertCount(1, $files);
+        $this->assertSame($nov, $files[0]['id']);
+        $this->assertSame('bertamed', $files[0]['marketplace']);
+
+        $this->assertCount(0, $store->periodUploads('saimed', 2026, 11));
+        $this->assertCount(1, $store->periodUploads(null, 2026, 12));
+    }
+
+    public function test_recap_file_page_shows_real_period_data_and_export_downloads_excel(): void
+    {
+        $store = app(ResultStore::class);
+        $nov = str_repeat('e', 32);
+        $store->registerUpload($nov, 'laporan-bertamed-nov.csv', 'csv', 100, null, [
+            'period' => '2026-11', 'marketplace' => 'bertamed', 'uploader' => 'Operator A',
+        ]);
+        $attempt = $store->createAttempt($nov);
+        $store->writeSummary($nov, $attempt, [
+            'status' => 'PARTIAL', 'total' => 4, 'expected' => 4, 'success' => 3,
+            'failed' => 1, 'complete' => true, 'reason' => '',
+        ]);
+
+        // Periode dipilih lewat query string → data nyata dirender server-side.
+        $page = $this->get('/rekap-file/bertamed?period=2026-11');
+        $page->assertOk();
+        $page->assertSee('Rekap File Periode: November 2026', false);
+        $page->assertSee('laporan-bertamed-nov.csv', false);
+        $page->assertSee('Periode: 01 Nov 2026 – 30 Nov 2026', false);
+        $page->assertSee('Total 1 file', false);
+        $page->assertSee('Total 4 transaksi', false);
+        $page->assertSee('Lihat hasil', false);
+        $page->assertDontSee('Belum ada file yang diupload', false);
+
+        // Bulan tanpa file pada tahun yang sama tetap muncul sebagai "Belum Upload".
+        $page->assertSee('Belum Upload', false);
+        $page->assertSee('Des 2026', false);
+        // Kartu November aktif & berisi angka.
+        $page->assertSee('data-period="2026-11"', false);
+        $this->assertMatchesRegularExpression('/rf-month is-filled is-active"[^>]*data-period="2026-11"/', $page->getContent());
+
+        // Tab marketplace: semua (memuat file) vs saimed (tidak ada).
+        $this->get('/rekap-file?period=2026-11')->assertOk()->assertSee('laporan-bertamed-nov.csv', false);
+        $this->get('/rekap-file/saimed?period=2026-11')->assertOk()->assertSee('Belum ada file yang diupload', false);
+
+        // Tombol Unduh Rekap (Excel) → berkas .xls berisi data.
+        $export = $this->get('/rekap-file/export?period=2026-11&marketplace=bertamed');
+        $export->assertOk();
+        $this->assertStringContainsString('application/vnd.ms-excel', (string) $export->headers->get('Content-Type'));
+        $this->assertStringContainsString('attachment; filename="Rekap-File-bertamed-2026-11.xls"', (string) $export->headers->get('Content-Disposition'));
+        $body = $export->getContent();
+        $this->assertStringContainsString('laporan-bertamed-nov.csv', $body);
+        $this->assertStringContainsString('November 2026', $body);
+        $this->assertStringContainsString('Operator A', $body);
+        $this->assertStringContainsString('Bertamed', $body);
+
+        $this->get('/rekap-file/export?period=2026-13')->assertStatus(400);
+        $this->get('/rekap-file/export?period=2026-11&marketplace=ngawur')->assertNotFound();
+    }
+
+    public function test_upload_page_prefills_period_and_marketplace_from_query(): void
+    {
+        $page = $this->get('/?period=2026-11&marketplace=bertamed');
+        $page->assertOk();
+        $page->assertSee('id="uploadPanel"', false);
+        $page->assertSee('id="resultPanel"', false);
+        $page->assertSee('value="2026-11"', false);
+        $this->assertMatchesRegularExpression('/<option value="bertamed"\s+selected>/', $page->getContent());
+
+        // Nilai tidak valid diabaikan (tidak bocor ke atribut).
+        $bad = $this->get('/?period=2026-13&marketplace=ngawur');
+        $bad->assertOk();
+        $bad->assertDontSee('value="2026-13"', false);
+        $bad->assertDontSee('value="ngawur"', false);
+    }
+
+    public function test_sidebar_links_are_real_routes(): void
+    {
+        $html = $this->get('/')->getContent();
+        foreach (['/rekap-file', '/rekap-customer', '/log-aktivitas'] as $path) {
+            $this->assertStringContainsString('href="'.url($path).'"', $html);
+        }
+        $this->assertStringContainsString('#uploadPanel', $html);
+        $this->assertStringContainsString('#resultPanel', $html);
     }
 }

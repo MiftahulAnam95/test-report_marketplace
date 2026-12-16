@@ -26,91 +26,68 @@
    * ------------------------------------------------------------------ */
   const filePage = $('recapFilePage');
   if (filePage) {
-    const marketplace = filePage.dataset.marketplace;
-    const uploadsUrl = filePage.dataset.uploadsEndpoint || '/api/uploads';
-    let files = [];
+    const marketplace = filePage.dataset.marketplace || '';
+    const marketLabels = (window.ucMarketplaceLabels || { bertamed: 'Bertamed', saimed: 'Saimed' });
 
-    async function fillColumns() {
-      const list = $('recapColumnList'); if (!list) return;
-      try {
-        const d = await fetchJson(actionUrl('columns') + '?' + new URLSearchParams({ marketplace }));
-        list.replaceChildren(...(d.columns || []).map(c => { const o = document.createElement('option'); o.value = c; return o; }));
-      } catch { /* saran kolom opsional */ }
+    /* "Lihat hasil": buka detail row lewat komponen dashboard (app.js). */
+    document.querySelectorAll('.js-open-result').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const up = {
+          id: btn.dataset.id,
+          name: btn.dataset.name || 'file',
+          status: btn.dataset.status || 'SUCCESS',
+          total: Number(btn.dataset.total || 0),
+          success: Number(btn.dataset.success || 0),
+          failed: Number(btn.dataset.failed || 0),
+          attempt: btn.dataset.attempt || null,
+          marketplace: btn.dataset.marketplace || null,
+        };
+        const panel = $('resultPanel');
+        if (panel) panel.hidden = false;
+        if ($('resultFileTitle')) $('resultFileTitle').textContent = up.name;
+        if (window.ucStored) {
+          window.ucStored.openStored(up);
+        } else {
+          const status = $('resultStatus');
+          if (status) status.textContent = 'Komponen hasil parsing tidak tersedia di halaman ini.';
+        }
+        panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    /* Pencarian cepat nama file / pengunggah pada tabel periode terpilih. */
+    const search = $('fileSearch');
+    if (search) {
+      const rows = [...document.querySelectorAll('#periodFiles tbody tr')];
+      const note = $('fileListNote');
+      const apply = () => {
+        const q = search.value.trim().toLowerCase();
+        let shown = 0;
+        for (const tr of rows) {
+          const hay = `${tr.dataset.fileName || ''} ${tr.dataset.uploader || ''}`;
+          const match = !q || hay.includes(q);
+          tr.hidden = !match;
+          if (match) shown++;
+        }
+        if (note) {
+          const total = rows.length;
+          note.textContent = q
+            ? `Menampilkan ${shown} dari ${total} file yang cocok dengan "${search.value.trim()}".`
+            : `Menampilkan ${total} file. Klik Lihat hasil untuk membuka detail per row dari database.`;
+        }
+      };
+      search.addEventListener('input', apply);
+      if (search.value.trim()) apply();
     }
 
-    async function runRecap() {
-      const body = $('recapRows'); if (!body) return;
-      const column = ($('recapColumn')?.value || '').trim();
-      const year = $('recapYear')?.value || '';
-      if (!column) { body.innerHTML = '<tr><td colspan="3" class="text-center text-secondary py-3">Isi nama kolom dulu.</td></tr>'; return; }
-      body.innerHTML = '<tr><td colspan="3" class="text-center text-secondary py-3">Menghitung…</td></tr>';
-      try {
-        const d = await fetchJson(actionUrl('summary') + '?' + new URLSearchParams({ column, year, marketplace }));
-        body.replaceChildren();
-        if (!d.periods.length) {
-          body.innerHTML = `<tr><td colspan="3" class="text-center text-secondary py-3">Tidak ada nilai angka untuk kolom itu pada ${marketplace} tahun ${year}.</td></tr>`; return;
-        }
-        let total = 0;
-        for (const p of d.periods) {
-          total += p.value;
-          const tr = document.createElement('tr');
-          tr.append(text('td', p.period, 'small fw-semibold'), text('td', num(p.value), 'text-end'), text('td', num(p.rows), 'text-end small text-secondary'));
-          body.append(tr);
-        }
-        const tr = document.createElement('tr'); tr.className = 'table-light';
-        tr.append(text('td', 'Total setahun', 'small fw-bold'), text('td', num(total), 'text-end fw-bold'), text('td', '', 'text-end'));
-        body.append(tr);
-      } catch (e) {
-        body.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-3">Rekap gagal: ${String(e.message || e)}</td></tr>`;
+    /* Tab marketplace: tombol kiri/kanan menggeser track bulan. */
+    const track = $('monthTrack');
+    if (track) {
+      const active = track.querySelector('.rf-month.is-active');
+      if (active && typeof active.scrollIntoView === 'function') {
+        active.scrollIntoView({ block: 'nearest', inline: 'center' });
       }
     }
-
-    async function loadFiles() {
-      const body = $('fileRows'); if (!body) return;
-      try {
-        const period = $('filePeriod')?.value || '';
-        const params = new URLSearchParams({ marketplace, limit: '100' });
-        if (period) params.set('period', period);
-        const d = await fetchJson(uploadsUrl + '?' + params);
-        files = d.uploads || [];
-        body.replaceChildren();
-        if (!files.length) { body.innerHTML = '<tr><td colspan="7" class="text-center text-secondary py-4">Belum ada file tersimpan untuk marketplace ini.</td></tr>'; return; }
-        for (const up of files) {
-          const tr = document.createElement('tr');
-          tr.append(text('td', up.created_at ? new Date(up.created_at.replace(' ', 'T')).toLocaleString('id-ID') : '—', 'small'));
-          tr.append(text('td', up.period ? up.period.label : '—', 'small'));
-          tr.append(text('td', up.name, 'fw-semibold'));
-          tr.append(text('td', up.uploader || '—', 'small'));
-          const st = text('td', '');
-          const cls = up.status === 'SUCCESS' ? 'success' : up.status === 'PARTIAL' ? 'warning' : ['FAILED', 'EMPTY'].includes(up.status) ? 'danger' : 'secondary';
-          st.append(text('span', labels[up.status] || up.status, 'badge text-bg-' + cls));
-          tr.append(st);
-          tr.append(text('td', `${num(up.success)} / ${num(up.total)}`, 'text-end small'));
-          const act = text('td', '');
-          if (up.attempt && (up.total || 0) > 0) {
-            const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-outline-primary'; btn.textContent = 'Lihat hasil';
-            btn.onclick = () => showResult(up, btn);
-            act.append(btn);
-          }
-          tr.append(act); body.append(tr);
-        }
-      } catch (e) {
-        body.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">File tidak dapat dimuat: ${String(e.message || e)}</td></tr>`;
-      }
-    }
-
-    /* Detail hasil memakai komponen dashboard (app.js) bila tersedia. */
-    function showResult(up) {
-      if (!window.ucStored) return;
-      window.ucStored.openStored(up);
-      $('resultPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    $('recapRun')?.addEventListener('click', runRecap);
-    $('recapColumn')?.addEventListener('keydown', e => { if (e.key === 'Enter') runRecap(); });
-    $('reloadFiles')?.addEventListener('click', loadFiles);
-    $('filePeriod')?.addEventListener('change', loadFiles);
-    fillColumns(); loadFiles();
   }
 
   /* ------------------------------------------------------------------ *
@@ -118,13 +95,15 @@
    * ------------------------------------------------------------------ */
   const customerPage = $('recapCustomerPage');
   if (customerPage) {
-    const marketplace = customerPage.dataset.marketplace;
+    const marketplace = customerPage.dataset.marketplace || '';
 
     async function fillColumns() {
       const cats = $('csColumnList'), vals = $('csValueColumnList');
       if (!cats && !vals) return;
       try {
-        const d = await fetchJson(actionUrl('columns') + '?' + new URLSearchParams({ marketplace }));
+        const params = new URLSearchParams();
+        if (marketplace) params.set('marketplace', marketplace);
+        const d = await fetchJson(actionUrl('columns') + (params.toString() ? '?' + params : ''));
         const opts = (d.columns || []).map(c => { const o = document.createElement('option'); o.value = c; return o; });
         if (cats) cats.replaceChildren(...opts.map(o => o.cloneNode(true)));
         if (vals) vals.replaceChildren(...opts.map(o => o.cloneNode(true)));
@@ -138,7 +117,8 @@
       const year = ($('csYear')?.value || '').trim();
       if (!category) { body.innerHTML = '<tr><td colspan="3" class="text-center text-secondary py-3">Isi nama kolom CS dulu.</td></tr>'; return; }
       body.innerHTML = '<tr><td colspan="3" class="text-center text-secondary py-3">Menghitung…</td></tr>';
-      const params = new URLSearchParams({ category, marketplace });
+      const params = new URLSearchParams({ category });
+      if (marketplace) params.set('marketplace', marketplace);
       if (value) params.set('value', value);
       if (year) params.set('year', year);
       try {
@@ -166,7 +146,7 @@
     }
 
     $('csRun')?.addEventListener('click', runCustomer);
-    for (const id of ['csColumn', 'csValueColumn', 'csYear']) $('cs' + id.slice(2))?.addEventListener('keydown', e => { if (e.key === 'Enter') runCustomer(); });
+    for (const id of ['csColumn', 'csValueColumn', 'csYear']) $(id)?.addEventListener('keydown', e => { if (e.key === 'Enter') runCustomer(); });
     fillColumns();
   }
 
