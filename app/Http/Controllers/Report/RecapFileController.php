@@ -1,0 +1,265 @@
+<?php
+
+namespace App\Http\Controllers\Report;
+
+use App\Http\Controllers\Controller;
+use App\Models\ImportFile;
+use App\Services\Reporting\ExcelExporter;
+use App\Services\Reporting\FileRecapService;
+use App\Services\Reporting\ReportFilter;
+use App\Services\Reporting\SalesReportService;
+use App\Support\ActivityLogger;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/**
+ * Halaman Rekap per File (Periodik Bulanan) + export Excel.
+ */
+class RecapFileController extends Controller
+{
+    public function __construct(
+        private readonly FileRecapService $recap,
+        private readonly SalesReportService $sales,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $shops = $this->recap->shopOptions();
+        $shopCode = $this->cleanShop((string) $request->query('shop', ''), $shops);
+        $shopId = null;
+        foreach ($shops as $s) {
+            if ($s['code'] === $shopCode) {
+                $shopId = $s['id'];
+                break;
+            }
+        }
+
+        $databaseError = null;
+        $year = $this->cleanYear($request->query('year'));
+        $month = $this->cleanMonth($request->query('month'));
+        $years = [];
+        $overview = ['months' => [], 'totals' => [], 'years' => []];
+        $files = collect();
+        $monthRecap = null;
+
+        try {
+            $years = $this->recap->availableYears($shopId);
+            $latestYear = $this->latestYearWithData($years, $shopId);
+            if ($year === null) {
+                $year = $latestYear ?? (int) now()->format('Y');
+            }
+            if (! in_array($year, $years, true)) {
+                $years[] = $year;
+                sort($years);
+            }
+            if ($month === null) {
+                $month = $this->recap->latestMonthWithData($year, $shopId);
+                if ($month === null) {
+                    $month = ($year === (int) now()->format('Y')) ? (int) now()->format('n') : 12;
+                }
+            }
+            $overview = $this->recap->yearOverview($year, $shopId);
+            $files = $this->recap->monthFiles($year, $month, $shopId);
+            $monthRecap = $this->sales->monthRecap($year, $month, $shopId);
+        } catch (Throwable $e) {
+            report($e);
+            $databaseError = 'Database belum siap atau tidak bisa dihubungi: '.$e->getMessage();
+            $year ??= (int) now()->format('Y');
+            $month ??= (int) now()->format('n');
+        }
+
+        [$periodStart, $periodEnd] = $this->recap->periodRange($year, $month);
+        $prev = CarbonImmutable::create($year, $month, 1)->subMonthNoOverflow();
+        $next = CarbonImmutable::create($year, $month, 1)->addMonthNoOverflow();
+
+        return view('reports.recap-file', [
+            'shops' => $shops,
+            'shopCode' => $shopCode,
+            'year' => $year,
+            'month' => $month,
+            'years' => $years,
+            'months' => $overview['months'],
+            'totals' => $overview['totals'],
+            'totalsReady' => $overview['totals'] !== [],
+            'files' => $files,
+            'monthRecap' => $monthRecap,
+            'periodStart' => $periodStart,
+            'periodEnd' => $periodEnd,
+            'monthLabel' => period_label_id($year, $month),
+            'rangeLabel' => CarbonImmutable::parse($periodStart)->format('d M Y').' – '.CarbonImmutable::parse($periodEnd)->format('d M Y'),
+            'prevMonth' => ['year' => (int) $prev->format('Y'), 'month' => (int) $prev->format('n')],
+            'nextMonth' => ['year' => (int) $next->format('Y'), 'month' => (int) $next->format('n')],
+            'prevYear' => $year - 1,
+            'nextYear' => $year + 1,
+            'isCurrentMonth' => $this->recap->isCurrentMonth($year, $month),
+            'fileTypes' => config('marketplace.file_types', []),
+            'databaseError' => $databaseError,
+        ]);
+    }
+
+    /** Unduh rekap periode terpilih sebagai .xlsx (ringkasan + daftar file + rincian transaksi). */
+    public function export(Request $request, ExcelExporter $exporter): Response
+    {
+        $shops = $this->recap->shopOptions();
+        $shopCode = $this->cleanShop((string) $request->query('shop', ''), $shops);
+        $shopId = null;
+        $shopName = 'Semua Toko';
+        foreach ($shops as $s) {
+            if ($s['code'] === $shopCode) {
+                $shopId = $s['id'];
+                $shopName = $s['name'];
+            }
+        }
+        $year = $this->cleanYear($request->query('year'));
+        $month = $this->cleanMonth($request->query('month'));
+        if ($year === null || $month === null) {
+            abort(400, 'Parameter year dan month wajib valid.');
+        }
+        if ($year < 2000 || $year > 2100) {
+            abort(400, 'Tahun di luar rentang yang didukung.');
+        }
+
+        [$periodStart, $periodEnd] = $this->recap->periodRange($year, $month);
+        $monthLabel = period_label_id($year, $month);
+        $recap = $this->sales->monthRecap($year, $month, $shopId);
+        $files = $this->recap->monthFiles($year, $month, $shopId);
+
+        $summarySheet = [
+            'title' => 'Rekap '.period_label_short($year, $month),
+            'heading' => ['Rekap per File — '.$monthLabel, 'Toko: '.$shopName.' | Periode: '.$periodStart.' s.d. '.$periodEnd],
+            'headers' => ['Komponen', 'Nilai'],
+            'rows' => [
+                ['Total Transaksi (pesanan)', $recap['orders']],
+                ['Completed', $recap['completed']],
+                ['Cancelled', $recap['cancelled']],
+                ['Failed Delivery', $recap['failed_delivery']],
+                ['Processing', $recap['processing']],
+                ['Unknown', $recap['unknown']],
+                ['Return', $recap['returns']],
+                ['Total Refund (Rp)', $recap['refund']],
+                ['Total Subtotal Pesanan (Rp)', $recap['subtotal']],
+                ['Total File Diupload', $files->count()],
+            ],
+            'widths' => [38, 24],
+        ];
+
+        $fileSheet = [
+            'title' => 'Daftar File',
+            'heading' => ['Daftar File Periode '.$monthLabel],
+            'headers' => ['Waktu Upload', 'Toko', 'Jenis File', 'Nama File Standar', 'Nama Asli', 'Status', 'Total Baris', 'Berhasil', 'Gagal', 'Baru', 'Diperbarui', 'Pengunggah'],
+            'rows' => $files->map(fn (ImportFile $f) => [
+                optional($f->created_at)->format('Y-m-d H:i'),
+                $f->shop?->name,
+                $f->fileTypeLabel(),
+                $f->standard_name,
+                $f->original_name,
+                $f->statusLabel(),
+                (int) $f->total_rows,
+                (int) $f->success_rows,
+                (int) $f->failed_rows,
+                (int) $f->new_rows,
+                (int) $f->updated_rows,
+                $f->uploaded_by_name ?? '-',
+            ])->all(),
+            'widths' => [18, 14, 16, 34, 34, 24, 12, 10, 8, 8, 12, 18],
+        ];
+
+        // Rincian transaksi bulan ini (dibatasi aman; periode bulanan normalnya < 10.000 baris).
+        $orders = \App\Models\SalesOrder::query()
+            ->with(['items', 'shop:id,name'])
+            ->where('order_created_at', '>=', $periodStart.' 00:00:00')
+            ->where('order_created_at', '<', CarbonImmutable::parse($periodEnd)->addDay()->format('Y-m-d').' 00:00:00')
+            ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->orderBy('order_created_at')
+            ->limit(20000)
+            ->get();
+
+        $orderRows = [];
+        foreach ($orders as $o) {
+            $first = true;
+            foreach ($o->items as $item) {
+                $orderRows[] = [
+                    $first ? $o->marketplace_order_no : '',
+                    $first ? $o->shop?->name : '',
+                    $first ? optional($o->order_created_at)->format('Y-m-d H:i') : '',
+                    $first ? $o->buyer_username : '',
+                    $first ? $o->statusLabel() : '',
+                    $item->product_name,
+                    $item->sku,
+                    $item->variation,
+                    (float) $item->quantity,
+                    (float) $item->price_after_discount,
+                    (float) $item->subtotal,
+                    $first ? (float) $o->subtotal : '',
+                ];
+                $first = false;
+            }
+            if ($o->items->isEmpty()) {
+                $orderRows[] = [$o->marketplace_order_no, $o->shop?->name, optional($o->order_created_at)->format('Y-m-d H:i'), $o->buyer_username, $o->statusLabel(), '', '', '', 0, 0, 0, (float) $o->subtotal];
+            }
+        }
+        $orderSheet = [
+            'title' => 'Transaksi',
+            'heading' => ['Rincian Transaksi '.$monthLabel.' ('.count($orders).' pesanan)'],
+            'headers' => ['No. Pesanan', 'Toko', 'Waktu Pesanan Dibuat', 'Pembeli', 'Status', 'Nama Produk', 'SKU', 'Variasi', 'Jumlah', 'Harga Setelah Diskon', 'Subtotal Item', 'Subtotal Pesanan'],
+            'rows' => $orderRows,
+            'widths' => [20, 14, 18, 18, 16, 36, 18, 18, 8, 16, 14, 16],
+        ];
+
+        ActivityLogger::log('export_report', 'Unduh rekap file '.$monthLabel.' ('.$shopName.'): '.$recap['orders'].' transaksi, '.$files->count().' file', ImportFile::class, null, ['year' => $year, 'month' => $month, 'shop' => $shopCode]);
+
+        $filename = 'rekap_file_'.($shopCode ?: 'semua').'_'.sprintf('%04d%02d', $year, $month).'_'.date('Ymd_His').'.xlsx';
+
+        return $exporter->download([$summarySheet, $fileSheet, $orderSheet], $filename);
+    }
+
+    private function latestYearWithData(array $years, ?int $shopId): ?int
+    {
+        $sorted = $years;
+        rsort($sorted);
+        foreach ($sorted as $y) {
+            if ($this->recap->latestMonthWithData((int) $y, $shopId) !== null) {
+                return (int) $y;
+            }
+        }
+
+        return null;
+    }
+
+    private function cleanShop(string $value, array $shops): ?string
+    {
+        $value = strtolower(trim($value));
+        foreach ($shops as $s) {
+            if ($s['code'] === $value) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    private function cleanYear(mixed $value): ?int
+    {
+        if (is_string($value) && preg_match('/^\d{4}$/', $value) === 1) {
+            $y = (int) $value;
+
+            return ($y >= 2000 && $y <= 2100) ? $y : null;
+        }
+
+        return null;
+    }
+
+    private function cleanMonth(mixed $value): ?int
+    {
+        if (is_string($value) && preg_match('/^\d{1,2}$/', $value) === 1) {
+            $m = (int) $value;
+
+            return ($m >= 1 && $m <= 12) ? $m : null;
+        }
+
+        return null;
+    }
+}

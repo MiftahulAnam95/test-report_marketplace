@@ -1,0 +1,231 @@
+@extends('layouts.app')
+@section('title', 'Rekap per File')
+@section('section', 'recap-file')
+
+@php
+    $monthMap = [1=>'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    $routeParams = array_filter(['shop' => $shopCode, 'year' => $year], fn ($v) => $v !== null && $v !== '');
+    $monthUrl = fn (int $m, int $y) => route('recap.file', array_filter(['shop' => $shopCode, 'year' => $y, 'month' => $m], fn ($v) => $v !== null && $v !== ''));
+@endphp
+
+@section('content')
+<div class="page-head">
+    <span class="page-head-icon"><x-icon name="layers" /></span>
+    <div>
+        <h1 class="page-title">Rekap per File (Periodik Bulanan)</h1>
+        <p class="page-sub">Rekapitulasi transaksi berdasarkan file upload pada setiap periode bulan.</p>
+    </div>
+    <div class="page-head-actions">
+        <form method="get" action="{{ route('recap.file') }}" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="year" value="{{ $year }}">
+            <input type="hidden" name="month" value="{{ $month }}">
+            <select class="form-select form-select-sm" name="shop" data-auto-submit aria-label="Filter toko" style="width:auto">
+                <option value="">Semua Toko</option>
+                @foreach ($shops as $s)
+                    <option value="{{ $s['code'] }}" @selected($shopCode === $s['code'])>{{ $s['name'] }}</option>
+                @endforeach
+            </select>
+        </form>
+    </div>
+</div>
+
+@if ($databaseError)
+    <div class="alert-mkt warn mb-3" role="alert">{{ $databaseError }}</div>
+@endif
+
+{{-- Kartu statistik periode terpilih (data nyata dari database) --}}
+@php
+    $r = $monthRecap ?? ['orders' => 0, 'completed' => 0, 'cancelled' => 0, 'failed_delivery' => 0, 'processing' => 0, 'unknown' => 0, 'returns' => 0, 'refund' => 0, 'subtotal' => 0];
+    $orders = $r['orders'];
+    $pct = fn ($n) => $orders > 0 ? round($n / $orders * 100, 1) : 0.0;
+@endphp
+<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="stat-card total">
+        <span class="stat-ico"><x-icon name="layers" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Total Transaksi</div>
+            <div class="stat-value">{{ format_angka($orders) }}</div>
+            <div class="stat-note">{{ $monthLabel }} · {{ $files->count() }} file</div>
+        </div>
+    </div>
+    <div class="stat-card ok">
+        <span class="stat-ico"><x-icon name="check" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Success</div>
+            <div class="stat-value">{{ format_angka($r['completed']) }} <small>({{ format_persen($pct($r['completed'])) }})</small></div>
+            <div class="stat-note">Pesanan selesai</div>
+        </div>
+    </div>
+    <div class="stat-card cancel">
+        <span class="stat-ico"><x-icon name="x" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Cancel</div>
+            <div class="stat-value">{{ format_angka($r['cancelled']) }} <small>({{ format_persen($pct($r['cancelled'])) }})</small></div>
+            <div class="stat-note">Pesanan dibatalkan</div>
+        </div>
+    </div>
+    <div class="stat-card return">
+        <span class="stat-ico"><x-icon name="undo" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Return</div>
+            <div class="stat-value">{{ format_angka($r['returns']) }} <small>({{ format_persen($pct($r['returns'])) }})</small></div>
+            <div class="stat-note">Refund {{ format_rupiah($r['refund']) }}</div>
+        </div>
+    </div>
+    <div class="stat-card bad">
+        <span class="stat-ico"><x-icon name="alert" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value">{{ format_angka($r['failed_delivery']) }} <small>({{ format_persen($pct($r['failed_delivery'])) }})</small></div>
+            <div class="stat-note">Gagal kirim</div>
+        </div>
+    </div>
+</div>
+
+{{-- Daftar Periode Upload --}}
+<div class="panel mb-4">
+    <div class="panel-head">
+        <span class="panel-ico"><x-icon name="calendar" /></span>
+        <div>
+            <h2 class="panel-title">Daftar Periode Upload</h2>
+            <p class="panel-sub">Periode laporan mengikuti tanggal pesanan dibuat (Waktu Pesanan Dibuat) · klik bulan untuk melihat rinciannya</p>
+        </div>
+        <div class="panel-actions">
+            @if (auth()->user()->canManage())
+                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', ['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode]) }}"><x-icon name="plus" /> Upload File Periode Baru</a>
+            @endif
+        </div>
+    </div>
+    <div class="panel-body">
+        <div class="months-wrap">
+            <div class="months-track" id="monthsTrack">
+                @foreach ($months as $m => $d)
+                    @php $active = $m === $month; @endphp
+                    <a class="month-card {{ $d['has_data'] ? '' : 'is-empty' }} {{ $active ? 'is-active' : '' }}"
+                       href="{{ $monthUrl($m, $year) }}"
+                       data-month="{{ $m }}" aria-current="{{ $active ? 'true' : 'false' }}">
+                        <span class="month-name">{{ $monthMap[$m] }} {{ $year }}</span>
+                        @if ($d['has_data'])
+                            @if ($d['has_orders'])
+                                <span class="month-line">
+                                    <span class="month-dot ok"><x-icon name="check" /></span>
+                                    <span class="month-num">{{ format_angka($d['orders']) }}</span>
+                                </span>
+                                <span class="month-files">({{ $d['files'] }} file)</span>
+                                <span class="month-grid-2">
+                                    <span class="month-pct ok">✓ {{ format_persen($d['success_pct']) }}</span>
+                                    <span class="month-pct bad">✕ {{ format_persen($d['orders'] > 0 ? ($d['cancelled'] + $d['failed_delivery']) / $d['orders'] * 100 : 0) }}</span>
+                                </span>
+                            @else
+                                <span class="month-line">
+                                    <span class="month-dot ok"><x-icon name="check" /></span>
+                                    <span class="month-empty-text">{{ $d['files'] }} file</span>
+                                </span>
+                                <span class="month-files">belum ada transaksi</span>
+                            @endif
+                        @else
+                            <span class="month-line">
+                                <span class="month-dot empty"><x-icon name="clock" /></span>
+                                <span class="month-empty-text">Belum Upload</span>
+                            </span>
+                            <span class="month-files">(0 file)</span>
+                        @endif
+                    </a>
+                @endforeach
+            </div>
+            <div class="months-nav">
+                <a class="nav-btn" href="{{ $monthUrl($prevMonth['month'], $prevMonth['year']) }}">‹ {{ $monthMap[$prevMonth['month']] }} {{ $prevMonth['year'] }}</a>
+                <div class="year-pills">
+                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'year' => $prevYear, 'month' => $month])) }}" aria-label="Tahun sebelumnya">‹ {{ $prevYear }}</a>
+                    @foreach ($years as $y)
+                        <a class="year-pill {{ $y === $year ? 'is-active' : '' }}" href="{{ $monthUrl($month, (int) $y) }}">{{ $y }}</a>
+                    @endforeach
+                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'year' => $nextYear, 'month' => $month])) }}" aria-label="Tahun berikutnya">{{ $nextYear }} ›</a>
+                </div>
+                <a class="nav-btn" href="{{ $monthUrl($nextMonth['month'], $nextMonth['year']) }}">{{ $monthMap[$nextMonth['month']] }} {{ $nextMonth['year'] }} ›</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Rekap File Periode terpilih --}}
+<div class="panel">
+    <div class="panel-head">
+        <span class="panel-ico"><x-icon name="file" /></span>
+        <div>
+            <h2 class="panel-title">Rekap File Periode: {{ $monthLabel }}</h2>
+            <p class="panel-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ $files->count() }} file &nbsp;|&nbsp; Total {{ format_angka($orders) }} transaksi &nbsp;|&nbsp; Subtotal {{ format_rupiah($r['subtotal']) }}</p>
+        </div>
+        <div class="panel-actions">
+            @if ($files->isNotEmpty())
+                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.export', array_filter(['shop' => $shopCode, 'year' => $year, 'month' => $month])) }}">
+                    <x-icon name="download" /> Unduh Rekap (Excel)
+                </a>
+            @else
+                <button class="btn btn-mkt-outline btn-sm" type="button" disabled title="Belum ada file pada periode ini"><x-icon name="download" /> Unduh Rekap (Excel)</button>
+            @endif
+        </div>
+    </div>
+    <div class="panel-body">
+        @if ($files->isEmpty())
+            <div class="empty-state">
+                <img class="empty-art" alt="" src="data:image/svg+xml;utf8,{{ rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 118"><rect x="30" y="14" width="78" height="92" rx="10" fill="#EAF3FF" stroke="#9CC6FF" stroke-width="2"/><rect x="44" y="34" width="50" height="6" rx="3" fill="#BBD7FF"/><rect x="44" y="48" width="38" height="6" rx="3" fill="#BBD7FF"/><rect x="44" y="62" width="44" height="6" rx="3" fill="#BBD7FF"/><circle cx="104" cy="80" r="22" fill="#0D83FD"/><path d="M104 70v20M95 81l9-11 9 11" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>') }}">
+                <h2 class="empty-title">Belum ada file yang diupload</h2>
+                <p class="empty-text">Belum ditemukan file transaksi untuk periode {{ $monthLabel }}. Upload file Order.all (dan file pendukung Cancel / Failed Delivery / Return bila ada) untuk mengisi rekap bulan ini.</p>
+                <div class="empty-actions">
+                    @if (auth()->user()->canManage())
+                        <a class="btn btn-mkt-primary" href="{{ route('imports.create', ['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode]) }}"><x-icon name="upload" /> Upload File Sekarang</a>
+                    @else
+                        <span class="badge-mkt neutral">Hubungi Admin Operasional untuk upload file</span>
+                    @endif
+                    <a class="btn btn-mkt-outline" href="{{ route('imports.create', ['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode]) }}#panduan">Lihat Panduan Upload</a>
+                </div>
+            </div>
+        @else
+            @foreach (['order_all' => 'File Utama (Order.all)', 'cancel' => 'Cancel Order', 'failed_delivery' => 'Failed Delivery', 'return' => 'Return / Refund'] as $typeKey => $typeLabel)
+                @php $typed = $files->where('file_type', $typeKey); @endphp
+                @if ($typed->isNotEmpty())
+                    <h3 class="h6 fw-800 mt-{{ $loop->first ? '0' : '4' }} mb-2">{{ $typeLabel }} <span class="text-muted-mkt fw-normal small">({{ $typed->count() }} file)</span></h3>
+                    <div class="table-wrap mb-2">
+                        <table class="table-mkt">
+                            <thead>
+                                <tr>
+                                    <th>Waktu Upload</th><th>Nama File (standar / asli)</th><th>Toko</th><th>Periode</th>
+                                    <th class="num">Baris</th><th class="num">Berhasil</th><th class="num">Gagal</th>
+                                    <th class="num">Baru</th><th class="num">Diperbarui</th><th>Status</th><th>Pengunggah</th><th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($typed as $f)
+                                    <tr>
+                                        <td>{{ $f->created_at?->format('d M Y H:i') }}</td>
+                                        <td>
+                                            <div class="mono">{{ $f->standard_name }}</div>
+                                            <div class="small-mkt text-muted-mkt">{{ $f->original_name }} · {{ format_bytes((int) $f->size_bytes) }}</div>
+                                        </td>
+                                        <td>{{ $f->shop?->name }}</td>
+                                        <td>{{ $f->period?->label }}</td>
+                                        <td class="num">{{ format_angka($f->total_rows) }}</td>
+                                        <td class="num">{{ format_angka($f->success_rows) }}</td>
+                                        <td class="num">{{ format_angka($f->failed_rows) }}</td>
+                                        <td class="num">{{ format_angka($f->new_rows) }}</td>
+                                        <td class="num">{{ format_angka($f->updated_rows) }}</td>
+                                        <td>@include('imports.partials.status-badge', ['status' => $f->status]) @if ($f->is_reupload)<span class="badge-mkt info">Upload ulang</span>@endif</td>
+                                        <td>{{ $f->uploaded_by_name ?? '-' }}</td>
+                                        <td class="text-nowrap">
+                                            <a class="btn btn-mkt-soft btn-sm" href="{{ route('imports.show', $f) }}">Hasil Parsing</a>
+                                            @if ($f->failed_rows > 0)
+                                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.errors', $f) }}">Error</a>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            @endforeach
+        @endif
+    </div>
+</div>
+@endsection

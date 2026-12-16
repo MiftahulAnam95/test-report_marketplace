@@ -101,6 +101,22 @@ if (is_resource($probe)) {
     exit(1);
 }
 
+// Worker antrean import (QUEUE_CONNECTION=database): jalankan di jendela terpisah
+// bila belum ada. Bila queue=sync, worker tidak diperlukan.
+require_once $root.'/tools/lib/env.php';
+$queue = (string) (env_read((string) file_get_contents($root.'/.env'), 'QUEUE_CONNECTION') ?? 'sync');
+if ($queue !== 'sync' && $queue !== '') {
+    $workerCmd = '"'.$php.'" '.escapeshellarg($root.'/artisan').' import:work';
+    if (PHP_OS_FAMILY === 'Windows') {
+        // start /B menjalankan worker di latar belakang jendela yang sama.
+        @pclose(@popen('start /B "" '.$workerCmd, 'r'));
+    } else {
+        @exec($workerCmd.' > /dev/null 2>&1 &');
+    }
+    say('Worker antrean import dijalankan (php artisan import:work).');
+    say();
+}
+
 say('Menjalankan server di http://127.0.0.1:'.$port.'  (Ctrl+C untuk berhenti)');
 say();
 

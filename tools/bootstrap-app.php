@@ -80,8 +80,7 @@ if ($envChanges !== []) {
 
 // 4. Folder yang wajib ada --------------------------------------------------
 $directories = [
-    'storage/app/uploads',
-    'storage/app/results',
+    'storage/app/private/imports',
     'storage/framework/cache/data',
     'storage/framework/sessions',
     'storage/framework/views',

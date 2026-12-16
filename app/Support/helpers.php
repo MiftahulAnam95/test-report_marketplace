@@ -4,32 +4,52 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Helper global Upload Center
+| Helper global Marketplace Sales Management System
 |--------------------------------------------------------------------------
-|
-| Beberapa helper kecil dipakai oleh view dan service. Semua fungsi
-| memeriksa keberadaannya agar tidak bentrok dengan helper Laravel.
-|
 */
 
-if (! function_exists('uc_config')) {
-    /** Nilai konfigurasi Upload Center dengan tipe yang sudah dinormalisasi. */
-    function uc_config(string $key, mixed $default = null): mixed
-    {
-        return config('upload_center.'.$key, $default);
-    }
-}
-
 if (! function_exists('h')) {
-    /** Escape teks untuk konteks HTML (atribut maupun isi elemen). */
+    /** Escape teks untuk HTML. */
     function h(mixed $value): string
     {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }
 
+if (! function_exists('format_angka')) {
+    /** Angka bulat dengan pemisah ribuan Indonesia: 1.562 */
+    function format_angka(int|float|null $number): string
+    {
+        return number_format((float) ($number ?? 0), 0, ',', '.');
+    }
+}
+
+if (! function_exists('format_desimal')) {
+    /** Angka desimal Indonesia: 1.562,50 */
+    function format_desimal(int|float|null $number, int $decimals = 2): string
+    {
+        return number_format((float) ($number ?? 0), $decimals, ',', '.');
+    }
+}
+
+if (! function_exists('format_rupiah')) {
+    /** Rupiah tanpa desimal: Rp 1.562.000 */
+    function format_rupiah(int|float|null $number): string
+    {
+        return 'Rp '.number_format(round((float) ($number ?? 0)), 0, ',', '.');
+    }
+}
+
+if (! function_exists('format_persen')) {
+    /** Persentase gaya Indonesia: 88,8% */
+    function format_persen(int|float|null $value, int $decimals = 1): string
+    {
+        return number_format((float) ($value ?? 0), $decimals, ',', '.').'%';
+    }
+}
+
 if (! function_exists('format_bytes')) {
-    /** Ukuran file dalam format manusiawi, misalnya "1,25 MB". */
+    /** Ukuran file: 1,25 MB */
     function format_bytes(int $bytes): string
     {
         if ($bytes < 1024) {
@@ -43,16 +63,8 @@ if (! function_exists('format_bytes')) {
     }
 }
 
-if (! function_exists('format_angka')) {
-    /** Angka dengan pemisah ribuan gaya Indonesia. */
-    function format_angka(int|float|null $number): string
-    {
-        return number_format((float) ($number ?? 0), 0, ',', '.');
-    }
-}
-
 if (! function_exists('asset_version')) {
-    /** Versi cache-busting berbasis isi file aset publik. */
+    /** Cache-busting berbasis isi file aset publik. */
     function asset_version(string $relative): string
     {
         $path = public_path($relative);
@@ -61,20 +73,29 @@ if (! function_exists('asset_version')) {
     }
 }
 
-if (! function_exists('upload_center_path')) {
-    /**
-     * Path absolut folder kerja Upload Center.
-     *
-     * Detail hasil parsing kini di MySQL; 'results' hanya dipakai untuk
-     * kompatibilitas berkas lama dan toolbox diagnostik.
-     */
-    function upload_center_path(string $key): string
+if (! function_exists('mkt_config')) {
+    function mkt_config(string $key, mixed $default = null): mixed
     {
-        return match ($key) {
-            'uploads' => storage_path('app/'.uc_config('paths.uploads', 'uploads')),
-            'results' => storage_path('app/'.uc_config('paths.results', 'results')),
-            'log' => storage_path('logs/upload_log.txt'),
-            default => storage_path('app/'.$key),
-        };
+        return config('marketplace.'.$key, $default);
+    }
+}
+
+if (! function_exists('period_label_id')) {
+    /** November 2026 */
+    function period_label_id(int $year, int $month): string
+    {
+        static $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        return ($months[$month] ?? $month).' '.$year;
+    }
+}
+
+if (! function_exists('period_label_short')) {
+    /** Nov 2026 */
+    function period_label_short(int $year, int $month): string
+    {
+        static $months = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        return ($months[$month] ?? $month).' '.$year;
     }
 }

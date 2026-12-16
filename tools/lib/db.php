@@ -111,9 +111,9 @@ function db_ensure(array $config): array
 
 /**
  * Keadaan skema database:
- *   - 'empty'   : database ada tetapi belum ada tabel uploads
- *   - 'legacy'  : skema versi testing lama (uploads ada, upload_row_values belum)
- *   - 'current' : skema produksi (semua tabel utama ada)
+ *   - 'empty'   : database ada tetapi tabel aplikasi belum dimigrasi
+ *   - 'legacy'  : sisa versi lama (tabel "uploads" ada, tabel baru belum)
+ *   - 'current' : skema Marketplace Sales Management (13 tabel domain + pendukung)
  *   - 'unknown' : database belum ada / tidak bisa dihubungi
  */
 function db_schema_state(array $config): string
@@ -131,13 +131,13 @@ function db_schema_state(array $config): string
             return $found !== [];
         };
 
-        if (! $check('uploads')) {
-            return 'empty';
+        if (! $check('import_files')) {
+            return $check('uploads') ? 'legacy' : 'empty';
         }
 
-        foreach (['report_periods', 'upload_columns', 'upload_row_values', 'upload_events'] as $table) {
+        foreach (['sales_orders', 'sales_order_items', 'sales_returns', 'product_marketplace_mappings', 'jobs'] as $table) {
             if (! $check($table)) {
-                return 'legacy';
+                return 'empty';
             }
         }
 
@@ -148,13 +148,13 @@ function db_schema_state(array $config): string
 }
 
 /**
- * Sudah terhubung ke database dan skema produksi tersedia.
+ * Sudah terhubung ke database dan skema Marketplace Sales Management tersedia.
  */
 function db_ready(array $config): bool
 {
     try {
         $pdo = db_connect($config, $config['database']);
-        $pdo->query('SELECT 1 FROM upload_row_values LIMIT 1');
+        $pdo->query('SELECT 1 FROM sales_orders LIMIT 1');
 
         return true;
     } catch (Throwable) {

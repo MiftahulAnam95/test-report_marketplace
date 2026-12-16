@@ -7,8 +7,9 @@ return [
     | Default Queue Connection Name
     |--------------------------------------------------------------------------
     |
-    | Parsing berjalan sinkron di dalam request upload (NDJSON streaming),
-    | jadi queue default "sync" tidak memerlukan worker.
+    | Import berjalan sebagai job antrean (ProcessImportFile → ProcessImportChunk
+    | → FinalizeImport). Produksi memakai QUEUE_CONNECTION=database + worker
+    | `php artisan import:work`; driver "sync" hanya untuk kemudahan/cadangan.
     |
     */
 
@@ -25,7 +26,7 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 1900), // > timeout job (1800 dtk) agar job panjang tidak diambil worker lain.
             'after_commit' => false,
         ],
 

@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\ImportFile;
+use App\Models\ImportJob;
+use App\Models\ImportStagingRow;
+use App\Services\Import\RowInvalidException;
+use App\Services\Transaction\RowApplier;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Tahap 2: terapkan baris staging milik satu chunk ke tabel transaksi utama
+ * (upsert idempoten). Setiap chunk berdiri sendiri sehingga bisa diproses
+ * paralel oleh beberapa worker; progress dihitung dari processed_rows nyata.
+ */
+class ProcessImportChunk implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 2;
+
+    public int $timeout = 900;
+
+    public function __construct(public int $importFileId, public int $chunkIndex) {}
+
+    public function handle(RowApplier $applier): void
+    {
+        $file = ImportFile::find($this->importFileId);
+        if ($file === null || in_array($file->status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_FAILED], true)) {
+            return;
+        }
+        $job = ImportJob::firstOrCreate(
+            ['import_file_id' => $file->id, 'job_type' => 'chunk', 'chunk_index' => $this->chunkIndex],
+            ['status' => 'pending'],
+        );
+        if ($job->status === 'completed') {
+            return;
+        }
+        $job->update(['status' => 'running', 'attempts' => $job->attempts + 1, 'started_at' => now()]);
+
+        $processed = 0;
+        $success = 0;
+        $failed = 0;
+        $newRows = 0;
+        $updatedRows = 0;
+        $unchangedRows = 0;
+
+        try {
+            $rows = ImportStagingRow::query()
+                ->where('import_file_id', $file->id)
+                ->where('chunk_index', $this->chunkIndex)
+                ->where('status', 'pending')
+                ->orderBy('row_number')
+                ->get();
+
+            foreach ($rows as $staging) {
+                $processed++;
+                try {
+                    $normalized = is_array($staging->normalized_json) ? $staging->normalized_json : json_decode((string) $staging->normalized_json, true);
+                    if (! is_array($normalized)) {
+                        throw new RowInvalidException('DATA_STAGING_RUSAK', 'Data staging tidak bisa dibaca.');
+                    }
+                    $outcome = DB::transaction(function () use ($file, $applier, $normalized, $staging): string {
+                        $res = $applier->apply($file, $file->file_type, $normalized, (string) $staging->line_key, (int) $staging->row_number);
+
+                        return $res['outcome'];
+                    });
+                    $success++;
+                    $staging->update(['status' => 'applied']);
+                    match ($outcome) {
+                        'new' => $newRows++,
+                        'updated' => $updatedRows++,
+                        default => $unchangedRows++,
+                    };
+                } catch (RowInvalidException $e) {
+                    $failed++;
+                    $staging->update(['status' => 'invalid', 'error_text' => $e->getMessage()]);
+                    DB::table('import_errors')->insert([
+                        'import_file_id' => $file->id,
+                        'row_number' => $staging->row_number,
+                        'column_name' => $e->columnName !== null ? mb_substr($e->columnName, 0, 150) : null,
+                        'severity' => 'error',
+                        'error_code' => mb_substr($e->errorCode, 0, 50),
+                        'message' => $e->getMessage(),
+                        'raw_value' => $e->rawValue !== null ? mb_substr($e->rawValue, 0, 2000) : null,
+                        'created_at' => now()->format('Y-m-d H:i:s'),
+                    ]);
+                } catch (Throwable $e) {
+                    $failed++;
+                    $staging->update(['status' => 'invalid', 'error_text' => mb_substr($e->getMessage(), 0, 60000)]);
+                    DB::table('import_errors')->insert([
+                        'import_file_id' => $file->id,
+                        'row_number' => $staging->row_number,
+                        'column_name' => null,
+                        'severity' => 'error',
+                        'error_code' => 'KESALAHAN_BARIS',
+                        'message' => 'Kesalahan saat memproses baris: '.$e->getMessage(),
+                        'raw_value' => null,
+                        'created_at' => now()->format('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+        } catch (Throwable $e) {
+            $job->update(['status' => 'failed', 'finished_at' => now(), 'error_message' => mb_substr($e->getMessage(), 0, 60000)]);
+            throw $e;
+        }
+
+        $job->update([
+            'status' => 'completed',
+            'finished_at' => now(),
+            'processed_rows' => $processed,
+            'success_rows' => $success,
+            'failed_rows' => $failed,
+            'new_rows' => $newRows,
+            'updated_rows' => $updatedRows,
+            'unchanged_rows' => $unchangedRows,
+        ]);
+
+        // Progress nyata: jumlah baris yang sudah diproses di semua chunk.
+        $this->refreshFileProgress($file);
+
+        FinalizeImport::dispatch($file->id)->delay(now()->addSeconds(1));
+    }
+
+    public static function refreshFileProgress(ImportFile $file): void
+    {
+        $agg = ImportJob::query()
+            ->where('import_file_id', $file->id)
+            ->where('job_type', 'chunk')
+            ->selectRaw('coalesce(sum(processed_rows),0) p, coalesce(sum(success_rows),0) s, coalesce(sum(failed_rows),0) f')
+            ->first();
+
+        $file->update([
+            'processed_rows' => (int) ($agg->p ?? 0),
+            'success_rows' => (int) ($agg->s ?? 0),
+            'failed_rows' => max((int) $file->failed_rows, (int) ($agg->f ?? 0)),
+        ]);
+    }
+}

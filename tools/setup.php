@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Setup Upload Center di Windows / Linux / macOS.
+ * Setup Marketplace Sales Management System di Windows / Linux / macOS.
  *
  *   php tools/setup.php
  *
@@ -227,7 +227,7 @@ if (defined('SETUP_NO_RUN')) {
     return;
 }
 
-say('=== Setup Upload Center (Laravel 12) ===');
+say('=== Setup Marketplace Sales Management System (Laravel 12) ===');
 say('    Folder: '.$root);
 say();
 
@@ -340,26 +340,25 @@ if (! db_uses_mysql($dbConfig)) {
     if (! $ensure['ok']) {
         say();
         say('Setup selesai tanpa database. Aplikasi tetap bisa dibuka, tetapi riwayat');
-        say('upload tidak tersimpan. Setelah MySQL hidup, jalankan ulang:');
+        say('import tidak tersimpan. Setelah MySQL hidup, jalankan ulang:');
         say('  '.$php.' tools/setup.php');
         $dbFailed = true;
     }
 }
 
 if (! isset($dbFailed)) {
-    // Skema versi testing lama (sebelum model produksi) tidak bisa di-upgrade
-    // lewat migrasi biasa karena file migrasinya bernama sama. Karena itu
-    // database dibangun ulang; isinya hanya data uji dari versi lama.
+    // Skema versi lama (tabel "uploads"/"upload_*") tidak kompatibel dengan
+    // skema baru (13 tabel domain + pendukung). Database versi lama hanya
+    // berisi data uji, jadi dibangun ulang; database baru cukup `migrate`.
     $state = db_schema_state($dbConfig);
     if ($state === 'legacy') {
-        say('  Skema versi testing lama terdeteksi (tabel tanpa kolom periode/nilai sel).');
-        say('  Database dibangun ulang ke skema produksi ...');
+        say('  Skema versi lama terdeteksi (tabel uploads/upload_*).');
+        say('  Database dibangun ulang ke skema Marketplace Sales Management ...');
         $migrateStatus = run($php.' artisan migrate:fresh --force --ansi');
-        $schemaNote = 'Skema produksi (report_periods, uploads, upload_attempts, upload_columns, upload_rows, upload_row_values, upload_events) siap.';
     } else {
         $migrateStatus = run($php.' artisan migrate --force --ansi');
-        $schemaNote = 'Tabel report_periods, uploads, upload_attempts, upload_columns, upload_rows, upload_row_values, upload_events siap.';
     }
+    $schemaNote = 'Tabel import_files, import_jobs, import_staging_rows, import_errors, sales_orders, sales_order_items, sales_order_events, sales_returns, sales_return_items, product_marketplace_mappings, shops, marketplace_accounts, import_periods + pendukung siap.';
 
     if ($migrateStatus !== 0) {
         say('  GAGAL: migrate tidak selesai. Coba manual: '.$php.' artisan migrate');
@@ -369,8 +368,14 @@ if (! isset($dbFailed)) {
 }
 
 say();
-say('Selesai. Jalankan:  '.$php.' artisan serve');
+say('Langkah terakhir: isi akun awal (seeder, sekali saja):');
+say('  '.$php.' artisan db:seed --force');
+say('Selesai. Jalankan:  '.$php.' serve.php   (atau '.$php.' artisan serve)');
 say('lalu buka http://127.0.0.1:8000');
+say();
+say('Import berjalan lewat antrean. QUEUE_CONNECTION=database butuh worker:');
+say('  '.$php.' artisan import:work        (3 worker paralel, Ctrl+C untuk berhenti)');
+say('serve.php menjalankan worker ini otomatis di jendela terpisah.');
 say();
 say('Untuk mengizinkan upload 100 MB, sesuaikan php.ini lalu restart web server:');
 say('  upload_max_filesize = 100M');

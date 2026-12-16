@@ -9,9 +9,9 @@ return [
     | Default Database Connection Name
     |--------------------------------------------------------------------------
     |
-    | Aplikasi ini tidak memakai database untuk menyimpan data. Konfigurasi
-    | tetap disediakan agar perintah Laravel yang membutuhkan koneksi
-    | (misalnya session/cache berbasis database) tetap dapat dikonfigurasi.
+    | Aplikasi menyimpan seluruh data (import, transaksi, laporan) di MySQL
+    | database test_report_marketplace. Default sqlite hanya dipakai test suite
+    | (phpunit.xml memakai SQLite in-memory).
     |
     */
 
