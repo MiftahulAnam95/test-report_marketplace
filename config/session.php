@@ -9,8 +9,8 @@ return [
     | Default Session Driver
     |--------------------------------------------------------------------------
     |
-    | Sesi file dipakai untuk autentikasi login, perlindungan CSRF token, dan
-    | pesan status. Driver default adalah file, jadi tidak ada ketergantungan
+    | Sesi file dipakai untuk perlindungan CSRF token, pesan status, dan
+    | (nanti) sesi SSO. Driver default adalah file, jadi tidak ada ketergantungan
     | database.
     |
     | Supported: "file", "cookie", "database", "array"

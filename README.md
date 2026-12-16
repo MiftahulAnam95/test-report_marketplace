@@ -45,9 +45,14 @@ php artisan db:seed --force
 php artisan serve & php artisan import:work
 ```
 
-Akun awal (dapat diubah lewat variabel `SEED_*` di `.env`, **ganti sebelum produksi**):
-`admin@example.com / admin123` (Super Admin), `operator@example.com / operator123`
-(Admin Operasional), `staff@example.com / staff123` (Staff).
+**Login dinonaktifkan sementara (menunggu SSO).** Tidak ada halaman `/login` maupun
+`/logout`; semua halaman langsung terbuka memakai pengguna lokal sementara
+**"Tanpa Login"** (role Super Admin, tidak disimpan ke database) lewat middleware
+`UseLocalUser`. Role, tabel `users`, `UserSeeder` (`admin@example.com`, `operator@example.com`,
+`staff@example.com` — dapat diubah lewat variabel `SEED_*` di `.env`), middleware `role`,
+dan audit log tetap ada dan siap dipakai SSO nanti. Mode diatur di `.env`
+(`AUTH_MODE=none`; nilai `sso` menolak akses tanpa pengguna terautentikasi — implementasi
+SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO aktif.
 
 ## Modul
 
@@ -62,7 +67,7 @@ Akun awal (dapat diubah lewat variabel `SEED_*` di `.env`, **ganti sebelum produ
 | Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; filter toko/marketplace; cari, sort, paginasi, detail. |
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
 | Laporan Pajak | Fondasi 10 komponen: nilai penjualan, diskon, pembatalan, pengembalian dana, biaya marketplace, biaya administrasi, kompensasi, nilai bersih, DPP, pajak terutang. Tarif **tidak di-hard-code**; diatur di Pengaturan. |
-| Log Aktivitas | Audit: login/logout, upload/re-upload, import selesai/gagal, mapping, perubahan data, ekspor. |
+| Log Aktivitas | Audit: upload/re-upload, import selesai/gagal, mapping, perubahan data, ekspor (aksi login/logout otomatis tercatat lagi setelah SSO aktif). |
 | Pengaturan | Toko & akun marketplace, parameter import (chunk, worker, catatan), pengguna & role, konfigurasi pajak, status integrasi. |
 
 ## Peran & hak akses
@@ -70,6 +75,14 @@ Akun awal (dapat diubah lewat variabel `SEED_*` di `.env`, **ganti sebelum produ
 - **Super Admin** — semua termasuk kelola pengguna.
 - **Admin Operasional** — upload, hapus record import, mapping produk, kelola pajak & parameter import.
 - **Staff** — lihat dashboard, hasil parsing, transaksi, rekap, laporan; tidak dapat upload/mengubah data.
+
+**Saat ini login dinonaktifkan sementara (menunggu SSO):** tanpa langkah login, setiap
+request mendapat pengguna lokal sementara **"Tanpa Login"** ber-role Super Admin
+(`config/marketplace.php` → `auth.mode = 'none'`, middleware `UseLocalUser`, tidak
+disimpan ke database sehingga `activity_logs.user_id`/`import_files.uploaded_by` bernilai
+NULL dengan nama "Tanpa Login"). Pembatasan `role` per rute tetap aktif dan teruji; bila
+`AUTH_MODE=sso` diaktifkan sebelum SSO terpasang, halaman internal menolak akses
+(403 halaman / 401 JSON).
 
 ## Mesin Import
 
@@ -116,7 +129,7 @@ php artisan test            # atau: vendor/phpunit/phpunit/phpunit --configurati
 Test memakai SQLite in-memory (`phpunit.xml`) sehingga tidak menyentuh MySQL.
 Cakupan: normalisasi nilai & header, fingerprint & prioritas status, pipeline
 Order.all + upload ulang, Cancel/Failed Delivery/Return, reporting (ringkasan,
-customer, rekap file), auth & role, mapping produk & pajak, antrean database,
+customer, rekap file), akses tanpa login & role, mapping produk & pajak, antrean database,
 halaman & ekspor, parameter import, filter marketplace & rentang tanggal,
 perbandingan periode, ETA progress.
 
@@ -137,7 +150,7 @@ perbandingan periode, ETA progress.
 | `tests/Feature/ImportSupportingFilesTest.php` | Cancel hanya melengkapi pesanan (tidak membuat transaksi), prioritas cancel, Failed Delivery + kompensasi, Return terpisah & multi-return per pesanan, urutan file salah, upload ulang pendukung |
 | `tests/Feature/ReportingTest.php` | ringkasan status internal, filter toko & rentang tanggal, tren 12 bulan, status, produk, customer, rekap per customer (paginasi/sort/cari/detail), rekap per file, ekspor Excel/CSV |
 | `tests/Feature/ReportingFiltersAndComparisonTest.php` | **baru**: filter marketplace di semua laporan (order, item, return, file, customer), sanitasi parameter marketplace, rentang tanggal `from`/`to`, ringkasan & tren pembanding (bulan/tahun/rentang), halaman dengan filter baru, ETA progress |
-| `tests/Feature/AuthAndPagesTest.php` | guest → login, pesan login seragam, user nonaktif, throttle login, logout, matriks hak akses 3 role, header keamanan & tidak ada data sensitif di HTML, halaman Pengaturan |
+| `tests/Feature/AuthAndPagesTest.php` | tanpa login semua halaman terbuka (pengguna lokal tidak disimpan), rute `/login` & `/logout` sudah 404, topbar tanpa tombol Keluar, upload/pengaturan tercatat atas nama "Tanpa Login", mode `sso` menolak akses, user nonaktif ditolak, matriks hak akses 3 role, hash password tidak bocor ke HTML, header keamanan, halaman Pengaturan |
 | `tests/Feature/ProductMappingAndTaxTest.php` | mapping pending → matched → rejected, upload ulang tidak menimpa mapping, filter/cari mapping, adapter default nonaktif, fondasi pajak tanpa tarif hard-code, validasi konfigurasi pajak, halaman laporan pajak & log aktivitas |
 | `tests/Feature/AsyncImportAndPagesTest.php` | antrean database menunda proses sampai worker jalan, progress JSON nyata, chunk kecil → banyak job, job gagal tercatat, halaman detail/error/export, daftar & detail transaksi JSON + export, hapus record import tidak menghapus transaksi, semua halaman utama render |
 | `tests/Feature/SettingsParamsTest.php` | parameter import (chunk/worker/catatan) tersimpan & tervalidasi, setting chunk dipakai saat import, tombol hapus dengan konfirmasi tanpa inline JS, modal mapping |
@@ -207,23 +220,27 @@ diperlukan, tambahkan indeks komposit `(shop_id, order_created_at, status)`.
 
 ### Keamanan yang diverifikasi
 
-- Semua rute internal di balik `auth`; hak kelola (upload, hapus, mapping,
-  pengaturan) dibatasi middleware `role` (diuji per role di `AuthAndPagesTest`).
+- Login lokal dihapus sementara (menunggu SSO): tidak ada rute `/login`/`/logout`;
+  middleware `UseLocalUser` memasang pengguna lokal sementara "Tanpa Login"
+  (Super Admin) hanya saat `auth.mode = 'none'`. Rute internal tetap memakai
+  middleware `role`; hak kelola (upload, hapus, mapping, pengaturan) dibatasi
+  per role (diuji di `AuthAndPagesTest`).
 - CSRF aktif untuk seluruh form; AJAX memakai header `X-CSRF-TOKEN`
   (`window.mktFetch`) dan `Accept: application/json`.
 - Validasi server-side untuk upload (ekstensi, ukuran, header, jenis file, toko,
   periode, duplikat SHA-256, kecocokan prefix jenis file) dan semua input filter.
 - File disimpan di disk `local` (`storage/app/private`), nama file acak +
   nama standar; nama asli hanya metadata.
-- Password di-hash (`Hash::make`), tidak ada password plaintext di HTML/log;
-  pesan login gagal seragam; login di-throttle (`throttle:20,1`).
+- Data pengguna tetap siap untuk SSO: password di-hash (`Hash::make`), hash tidak
+  pernah ditampilkan di HTML/log; form pengguna di Pengaturan tetap tersedia
+  untuk pemetaan role.
 - Header keamanan (CSP `script-src 'self'` tanpa inline script, X-Frame-Options,
   X-Content-Type-Options, Referrer-Policy) dipasang middleware `SecurityHeaders`.
 - Semua query memakai query builder/Eloquent dengan binding parameter; input
   pencarian di-escape (`addcslashes`), parameter filter divalidasi whitelist.
 - Import memakai transaksi DB per baris + per flush; error baris tidak
-  menggagalkan baris valid; audit log mencatat login/logout, upload, hasil
-  import, mapping, perubahan data, ekspor.
+  menggagalkan baris valid; audit log mencatat upload, hasil import, mapping,
+  perubahan data, ekspor (dan login/logout setelah SSO aktif).
 
 ## Asumsi & dependensi yang perlu dikonfirmasi
 
@@ -256,5 +273,25 @@ app/Services/Reporting/   ReportFilter, SalesReportService, CustomerReportServic
 app/Services/ProductMapping/ ProductMappingService, WebsiteProductAdapter, NullWebsiteProductAdapter
 app/Jobs/                 ProcessImportFile, ProcessImportChunk, FinalizeImport
 app/Console/Commands/     WorkImportQueue (import:work)
-config/marketplace.php    brand, toko, jenis file, header, status, pajak, import
+app/Http/Middleware/      SecurityHeaders, EnsureRole (role), UseLocalUser (pengguna lokal sementara, mode auth 'none')
+config/marketplace.php    brand, auth (mode none/sso), toko, jenis file, header, status, pajak, import
 ```
+
+## Status login / SSO
+
+- **Sekarang:** login lokal sudah dihapus. `LoginController`, view `auth/login`,
+  rute `GET/POST /login`, `POST /logout`, dan redirect guest (`redirectGuestsTo`)
+  tidak ada lagi. Semua halaman bisa langsung dibuka; topbar menampilkan
+  "Tanpa Login — Super Admin" dengan keterangan "Login dinonaktifkan sementara —
+  menunggu SSO" (tanpa tombol Keluar).
+- **Yang dipertahankan untuk SSO:** tabel `users` + `UserSeeder`, model `User`
+  (role `super_admin` / `admin_operational` / `staff`), middleware `EnsureRole`
+  (`role:...` per rute), `ActivityLogger` (mencatat `user_name` "Tanpa Login"
+  saat tanpa pengguna), kolom `uploaded_by`/`mapped_by`, dan halaman Pengguna &
+  Role di Pengaturan.
+- **Cara mengaktifkan SSO nanti:** set `AUTH_MODE=sso` (atau ubah
+  `config/marketplace.php` → `auth.mode`), pasang guard/middleware SSO yang
+  memanggil `Auth::login($user)` untuk pengguna hasil pemetaan SSO, lalu
+  `UseLocalUser` otomatis berhenti memasang pengguna lokal. Tidak ada kode lain
+  yang perlu diubah karena view, controller, dan audit log sudah membaca
+  `auth()->user()`.
