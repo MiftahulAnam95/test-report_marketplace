@@ -28,7 +28,7 @@ final class ParseService
 
     /**
      * @param  callable(array):void|null  $onProgress  dipanggil setiap ada progres
-     * @param  array{period?:string|null,uploader?:string|null,storage_path?:string|null}  $meta
+     * @param  array{period?:string|null,uploader?:string|null,storage_path?:string|null,marketplace?:string|null}  $meta
      * @return array{status:string,total:int,expected:int|null,success:int,failed:int,complete:bool,reason:string,attempt:string|null}
      */
     public function parse(

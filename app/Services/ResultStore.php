@@ -49,7 +49,7 @@ final class ResultStore
     /**
      * Pastikan baris `uploads` untuk ID ini ada.
      *
-     * @param  array{period?:string|null, uploader?:string|null, storage_path?:string|null}  $meta
+     * @param  array{period?:string|null, uploader?:string|null, storage_path?:string|null, marketplace?:string|null}  $meta
      * @return int primary key baris uploads
      */
     public function registerUpload(
@@ -80,10 +80,15 @@ final class ResultStore
             }
 
             $update = [];
+            $marketplace = self::normalizeMarketplace($meta['marketplace'] ?? null);
+            if ($marketplace !== null) {
+                $update['marketplace'] = $marketplace;
+            }
+
             $periodId = $this->ensurePeriod($meta['period'] ?? null);
             if ($periodId !== null) {
                 $update['period_id'] = $periodId;
-                $duplicate = $this->otherUploadInPeriod($uploadId, $periodId, $name);
+                $duplicate = $this->otherUploadInPeriod($uploadId, $periodId, $name, $marketplace);
                 if ($duplicate !== null && ! $this->hasEvent($uploadId, 'PERIOD_DUPLICATE')) {
                     $this->recordEvent(
                         $uploadId,
@@ -106,6 +111,7 @@ final class ResultStore
                 $update['storage_path'] = mb_substr($storagePath, 0, 255);
             }
 
+
             if ($update !== []) {
                 $update['updated_at'] = $now;
                 DB::table('uploads')->where('upload_id', $uploadId)->update($update);
@@ -118,21 +124,46 @@ final class ResultStore
     }
 
     /**
-     * Upload lain (dengan isi hasil) yang sudah memakai periode yang sama.
+     * Kunci marketplace yang dikenal (config upload_center.marketplaces);
+     * null bila kosong/tidak dikenal.
+     */
+    public static function normalizeMarketplace(mixed $value): ?string
+    {
+        $key = strtolower(trim((string) $value));
+        if ($key === '') {
+            return null;
+        }
+
+        $known = array_change_key_case((array) uc_config('marketplaces', []), CASE_LOWER);
+
+        return array_key_exists($key, $known) ? $key : null;
+    }
+
+    /**
+     * Upload lain yang sudah memakai periode (dan marketplace) yang sama.
      *
-     * Peringatan saja: file boleh diganti/diupload ulang, tetapi kejadiannya
-     * dicatat agar laporan bulan yang sama tidak dobel tanpa disadari.
+     * Peringatan untuk periode yang sama hanya berlaku per marketplace:
+     * Bertamed & Saimed boleh punya laporan untuk bulan yang sama.
+     * File boleh diganti/diupload ulang, tetapi kejadiannya dicatat agar
+     * laporan bulan yang sama tidak dobel tanpa disadari.
      *
      * @return array{upload_id:string,name:string}|null
      */
-    private function otherUploadInPeriod(string $uploadId, int $periodId, string $name): ?array
+    private function otherUploadInPeriod(string $uploadId, int $periodId, string $name, ?string $marketplace = null): ?array
     {
-        $other = DB::table('uploads')
+        $query = DB::table('uploads')
             ->where('period_id', $periodId)
             ->where('upload_id', '!=', $uploadId)
-            ->where('id', '!=', 0)
-            ->orderByDesc('id')
-            ->first(['upload_id', 'original_name']);
+            ->orderByDesc('id');
+
+        // Marketplace berbeda bukan duplikat; marketplace kosong dianggap sama.
+        if ($marketplace !== null) {
+            $query->where(function ($inner) use ($marketplace): void {
+                $inner->where('marketplace', $marketplace)->orWhereNull('marketplace');
+            });
+        }
+
+        $other = $query->first(['upload_id', 'original_name']);
 
         if ($other === null) {
             return null;
@@ -390,14 +421,16 @@ final class ResultStore
     }
 
     /**
-     * Riwayat upload tersimpan (terbaru dulu) — sumber panel "Riwayat upload".
+     * Riwayat upload tersimpan (terbaru dulu) — sumber panel "Riwayat upload"
+     * dan halaman "Rekap Data Per File".
      *
-     * @return list<array{id:string,name:string,status:string,total:int,success:int,failed:int,uploader:?string,attempt:?string,period:?array{year:int,month:int,label:string},created_at:string}>
+     * @return list<array{id:string,name:string,status:string,total:int,success:int,failed:int,uploader:?string,marketplace:?string,attempt:?string,period:?array{year:int,month:int,label:string},created_at:string}>
      */
-    public function recentUploads(?string $period = null, int $limit = 20): array
+    public function recentUploads(?string $period = null, int $limit = 20, ?string $marketplace = null): array
     {
         $limit = min(max($limit, 1), 100);
         $filter = $this->parsePeriod($period);
+        $market = self::normalizeMarketplace($marketplace);
 
         try {
             $query = DB::table('uploads as u')
@@ -410,6 +443,7 @@ final class ResultStore
                     'u.success_rows',
                     'u.failed_rows',
                     'u.uploaded_by',
+                    'u.marketplace',
                     'u.latest_attempt',
                     'u.created_at',
                     'p.year',
@@ -425,6 +459,10 @@ final class ResultStore
                 $query->where('p.year', $filter[0])->where('p.month', $filter[1]);
             }
 
+            if ($market !== null) {
+                $query->where('u.marketplace', $market);
+            }
+
             $rows = $query->get();
         } catch (QueryException $exception) {
             throw $this->unavailable($exception);
@@ -438,6 +476,7 @@ final class ResultStore
             'success' => (int) $row->success_rows,
             'failed' => (int) $row->failed_rows,
             'uploader' => $row->uploaded_by === null ? null : (string) $row->uploaded_by,
+            'marketplace' => $row->marketplace === null ? null : (string) $row->marketplace,
             'attempt' => $row->result_attempt !== null
                 ? (string) $row->result_attempt
                 : ($row->latest_attempt === null ? null : (string) $row->latest_attempt),
@@ -485,6 +524,35 @@ final class ResultStore
         } catch (QueryException) {
             // Sengaja diabaikan; lihat docblock.
         }
+    }
+
+    /**
+     * Kejadian terakhir dari audit trail `upload_events` (terbaru dulu).
+     *
+     * @return list<array{id:int,upload_id:?string,attempt:?string,level:string,event:string,message:string,created_at:string}>
+     */
+    public function recentEvents(int $limit = 50): array
+    {
+        $limit = min(max($limit, 1), 200);
+
+        try {
+            $rows = DB::table('upload_events')
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get(['id', 'upload_id', 'attempt', 'level', 'event', 'message', 'created_at']);
+        } catch (QueryException $exception) {
+            throw $this->unavailable($exception);
+        }
+
+        return $rows->map(static fn ($row): array => [
+            'id' => (int) $row->id,
+            'upload_id' => $row->upload_id === null ? null : (string) $row->upload_id,
+            'attempt' => $row->attempt === null ? null : (string) $row->attempt,
+            'level' => (string) $row->level,
+            'event' => (string) $row->event,
+            'message' => (string) $row->message,
+            'created_at' => $row->created_at === null ? '' : (string) $row->created_at,
+        ])->all();
     }
 
     public function exists(string $uploadId, string $attempt): bool
