@@ -57,7 +57,7 @@
   var lastState = { pct: 0, text: 'Menyiapkan file...', ind: false };
 
   /**
-   * Perbarui progress di modal SweetAlert2 dan kotak progress halaman sekaligus.
+   * Perbarui progress di modal SweetAlert2.
    * pct 0-100; indeterminate = fase menunggu server (validasi header / antrean).
    */
   function setProgress(pct, text, indeterminate) {
@@ -71,23 +71,12 @@
     if (swBar) swBar.style.width = pct + '%';
     if (swTxt && text) swTxt.textContent = text;
     if (swPct) swPct.textContent = indeterminate ? 'Memproses...' : pct + '%';
-
-    var bar = document.getElementById('uploadProgressBar');
-    var txt = document.getElementById('uploadProgressText');
-    var pctEl = document.getElementById('uploadProgressPct');
-    if (bar) {
-      bar.style.width = pct + '%';
-      if (bar.parentElement) bar.parentElement.classList.toggle('is-indeterminate', !!indeterminate);
-    }
-    if (txt && text) txt.textContent = text;
-    if (pctEl) pctEl.textContent = indeterminate ? '' : pct + '%';
   }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     lastState = { pct: 0, text: 'Menyiapkan file...', ind: false };
     var btn = document.getElementById('uploadSubmit');
-    var box = document.getElementById('uploadProgress');
     if (window.Swal && Swal.fire) {
       Swal.fire({
         title: 'Mengunggah...',
@@ -98,7 +87,6 @@
         didOpen: function () { setProgress(lastState.pct, lastState.text, lastState.ind); }
       });
     }
-    if (box) box.classList.remove('d-none');
     if (btn) btn.disabled = true;
 
     var xhr = new XMLHttpRequest();
@@ -125,7 +113,6 @@
         form.submit(); return;
       }
       if (btn) btn.disabled = false;
-      if (box) box.classList.add('d-none');
       var msg = 'Upload gagal.';
       if (res && res.message) msg = res.message;
       if (res && res.errors) {
@@ -145,7 +132,6 @@
     xhr.onerror = function () {
       if (window.Swal) Swal.close();
       if (btn) btn.disabled = false;
-      if (box) box.classList.add('d-none');
       if (window.Swal) Swal.fire({ icon: 'error', title: 'Koneksi gagal', text: 'Tidak bisa menghubungi server.' });
     };
     xhr.send(new FormData(form));
