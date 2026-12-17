@@ -371,7 +371,7 @@ if (! isset($dbFailed)) {
     // tanpa langkah manual, termasuk saat setup dijalankan ulang.
     if ($migrateStatus === 0) {
         if (run($php.' artisan db:seed --class=ShopMarketplaceSeeder --force --ansi') === 0) {
-            say('  Toko & akun marketplace (Bertamed, Siamed) dibuat dari config.');
+            say('  Toko & akun marketplace (Bertamed, Saimed) dibuat dari config.');
         } else {
             say('  Catatan: seeder toko gagal; jalankan manual: '.$php.' artisan db:seed --class=ShopMarketplaceSeeder --force');
         }

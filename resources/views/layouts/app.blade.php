@@ -27,18 +27,43 @@
     if (! isset($topbarHasJobs)) {
         try { $topbarHasJobs = \App\Models\ImportFile::query()->whereIn('status', ['queued', 'processing'])->exists(); } catch (\Throwable) { $topbarHasJobs = false; }
     }
+    // Grup Rekap dipisah per toko (label dari config marketplace.shops).
+    $recapFileChildren = [];
+    $recapCustomerChildren = [];
+    foreach ((array) config('marketplace.shops', []) as $shopMeta) {
+        $shopName = (string) ($shopMeta['name'] ?? ($shopMeta['code'] ?? ''));
+        $shopCode = (string) ($shopMeta['code'] ?? '');
+        if ($shopCode === '') {
+            continue;
+        }
+        $recapFileChildren[] = ['code' => $shopCode, 'label' => 'Rekap data file '.$shopName, 'url' => route('recap.file', ['shop' => $shopCode])];
+        $recapCustomerChildren[] = ['code' => $shopCode, 'label' => 'Rekap data CS '.$shopName, 'url' => route('recap.customer', ['shop' => $shopCode])];
+    }
     $navItems = [
         ['key' => 'dashboard', 'label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'home'],
         ['key' => 'imports-create', 'label' => 'Upload File', 'url' => route('imports.create'), 'icon' => 'upload'],
         ['key' => 'imports', 'label' => 'Hasil Parsing', 'url' => route('imports.index'), 'icon' => 'database'],
         ['key' => 'transactions-dashboard', 'label' => 'Dashboard Transaksi', 'url' => route('transactions.dashboard'), 'icon' => 'chart'],
-        ['key' => 'recap-file', 'label' => 'Rekap per File', 'url' => route('recap.file'), 'icon' => 'layers'],
-        ['key' => 'recap-customer', 'label' => 'Rekap per Customer', 'url' => route('recap.customer'), 'icon' => 'users'],
+        ['key' => 'recap-file', 'label' => 'Rekap data per file', 'url' => route('recap.file'), 'icon' => 'layers', 'children' => $recapFileChildren],
+        ['key' => 'recap-customer', 'label' => 'Rekap data per Customer', 'url' => route('recap.customer'), 'icon' => 'users', 'children' => $recapCustomerChildren],
         ['key' => 'mapping', 'label' => 'Mapping Produk', 'url' => route('mapping.index'), 'icon' => 'tag'],
         ['key' => 'tax', 'label' => 'Laporan Pajak', 'url' => route('tax.index'), 'icon' => 'receipt'],
         ['key' => 'activity', 'label' => 'Log Aktivitas', 'url' => route('activity.index'), 'icon' => 'clock'],
         ['key' => 'settings', 'label' => 'Pengaturan', 'url' => route('settings.index'), 'icon' => 'gear'],
     ];
+    // Status aktif: induk aktif saat tanpa filter toko (atau toko di luar daftar);
+    // anak aktif saat filter toko cocok.
+    $activeShop = request('shop') ?: null;
+    foreach ($navItems as $i => $item) {
+        if (empty($item['children'])) {
+            continue;
+        }
+        $codes = array_column($item['children'], 'code');
+        $navItems[$i]['parent_active'] = $section === $item['key'] && ($activeShop === null || ! in_array($activeShop, $codes, true));
+        foreach ($item['children'] as $j => $child) {
+            $navItems[$i]['children'][$j]['active'] = $section === $item['key'] && $activeShop === $child['code'];
+        }
+    }
 @endphp
 <div class="app-shell">
     <aside class="app-sidebar" id="appSidebar">
@@ -47,10 +72,24 @@
         </a>
         <nav class="app-nav" aria-label="Navigasi utama">
             @foreach ($navItems as $item)
-                <a class="app-nav-link {{ $section === $item['key'] ? 'is-active' : '' }}" href="{{ $item['url'] }}">
-                    <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
-                    <span>{{ $item['label'] }}</span>
-                </a>
+                @if (! empty($item['children']))
+                    <div class="app-nav-group">
+                        <a class="app-nav-link {{ ! empty($item['parent_active']) ? 'is-active' : '' }}" href="{{ $item['url'] }}">
+                            <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
+                            <span>{{ $item['label'] }}</span>
+                        </a>
+                        <div class="app-nav-sub">
+                            @foreach ($item['children'] as $child)
+                                <a class="app-nav-sub-link {{ ! empty($child['active']) ? 'is-active' : '' }}" href="{{ $child['url'] }}">{{ $child['label'] }}</a>
+                            @endforeach
+                        </div>
+                    </div>
+                @else
+                    <a class="app-nav-link {{ $section === $item['key'] ? 'is-active' : '' }}" href="{{ $item['url'] }}">
+                        <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
+                        <span>{{ $item['label'] }}</span>
+                    </a>
+                @endif
             @endforeach
         </nav>
         <div class="app-sidebar-spacer"></div>
