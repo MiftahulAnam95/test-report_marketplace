@@ -59,6 +59,23 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertMatchesRegularExpression('/\.months-track \.month-card \{[^}]*calc\(\(100% - 48px\) \/ 5\)/', $css);
         $this->assertStringContainsString('.months-track::-webkit-scrollbar', $css);
         $this->assertDoesNotMatchRegularExpression('/\.months-track \{[^}]*grid-template-columns/', $css);
+        // flex-basis 0 agar track selalu muat di baris yang sama dengan tombol‹ ›
+        // (bukan wrap: tombol jadi baris sendiri di atas/bawah kartu).
+        $this->assertMatchesRegularExpression('/\.months-track \{[^}]*flex: 1 1 0/', $css);
+
+        // Dropdown "Pilih Tahun Periode" di bawah teks panel: tahun sekarang ±3.
+        $this->assertStringContainsString('Pilih Tahun Periode', $html);
+        $this->assertStringContainsString('id="yearPeriod"', $html);
+        $this->assertMatchesRegularExpression('/id="yearPeriod"[^>]*data-auto-submit/', $html);
+        $yNow = (int) now()->year;
+        $this->assertStringContainsString('value="' . ($yNow - 3) . '"', $html);
+        $this->assertStringContainsString('value="' . ($yNow + 3) . '"', $html);
+        $this->assertStringContainsString('value="' . $yNow . '" selected', $html);
+        // Pilihan tahun (pill) lama dihapus dari bawah kartu.
+        $this->assertStringNotContainsString('year-pill', $html);
+        $this->assertStringNotContainsString('year-pills', $html);
+        // Navigasi bulan tetap ada (prev/next month).
+        $this->assertStringContainsString('months-nav', $html);
 
         // Logika geser ada di app.js (tanpa inline script — CSP).
         $js = (string) file_get_contents(public_path('assets/js/app.js'));
@@ -66,6 +83,8 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString("getElementById('monthsNext')", $js);
         $this->assertStringContainsString('mTrack.scrollBy({ left: -mTrack.clientWidth', $js);
         $this->assertStringContainsString('mTrack.scrollBy({ left: mTrack.clientWidth', $js);
+        // Auto-scroll ke kartu bulan terpilih saat halaman dibuka.
+        $this->assertStringContainsString("querySelector('.month-card.is-active')", $js);
     }
 
     public function test_favicon_memakai_logo_sistem(): void
