@@ -41,7 +41,7 @@ class UseLocalUser
     {
         $user = new User();
         $user->forceFill([
-            'name' => (string) config('marketplace.auth.local_user_name', 'Tanpa Login'),
+            'name' => (string) config('marketplace.auth.local_user_name', 'Miftahul Anam'),
             'email' => (string) config('marketplace.auth.local_user_email', 'tanpa-login@localhost'),
             'role' => User::ROLE_SUPER_ADMIN,
             'is_active' => true,

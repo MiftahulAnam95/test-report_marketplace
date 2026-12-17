@@ -34,7 +34,7 @@ return [
     */
     'auth' => [
         'mode' => (string) env('AUTH_MODE', 'none'),
-        'local_user_name' => 'Tanpa Login',
+        'local_user_name' => 'Miftahul Anam',
         'local_user_email' => 'tanpa-login@localhost',
     ],
 
