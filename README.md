@@ -50,6 +50,11 @@ php artisan db:seed --class=ShopMarketplaceSeeder --force
 php artisan serve & php artisan import:work
 ```
 
+> **Database lama (sebelum fitur pajak)?** Jalankan ulang `php artisan migrate` —
+> migrasi `000007` melengkapi tabel `tax_configurations` & kolom
+> `transaction_financials` yang belum ada. Tanpa ini upload file gagal massal
+> dengan `Base table ... tax_configurations doesn't exist`.
+
 **Login dinonaktifkan sementara (menunggu SSO).** Tidak ada halaman `/login` maupun
 `/logout`; semua halaman langsung terbuka memakai pengguna lokal sementara
 **"Miftahul Anam"** (role Super Admin, tidak disimpan ke database) lewat middleware
@@ -142,7 +147,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **100 tes, 842 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **103 tes, 863 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -151,7 +156,8 @@ perbandingan periode, ETA progress.
 | `tests/Unit/ValueNormalizerTest.php` | angka Indonesia/US, tanggal Indonesia, serial Excel, kosong/rusak |
 | `tests/Unit/HeaderMatcherTest.php` | pencocokan header longgar + alias + header di baris judul |
 | `tests/Unit/FingerprintStatusTest.php` | fingerprint identitas baris + prioritas status |
-| `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON |
+| `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON, + skenario DB lama tanpa `tax_configurations` (gagal rapi tanpa FK kaskade → migrasi upgrade → upload ulang pulih) |
+| `tests/Feature/TaxConfigUpgradeTest.php` | migrasi `000007` idempoten: membuat `tax_configurations`/`transaction_financials` bila hilang, menambah kolom `tax_configuration_id`/`source` pada `transaction_financials` versi lama, aman dijalankan berulang |
 | `tests/Feature/ImportSupportingFilesTest.php` | Cancel hanya melengkapi pesanan (tidak membuat transaksi), prioritas cancel, Failed Delivery + kompensasi, Return terpisah & multi-return per pesanan, urutan file salah, upload ulang pendukung |
 | `tests/Feature/ReportingTest.php` | ringkasan status internal, filter toko & rentang tanggal, tren 12 bulan, status, produk, customer, rekap per customer (paginasi/sort/cari/detail), rekap per file, ekspor Excel/CSV |
 | `tests/Feature/ReportingFiltersAndComparisonTest.php` | **baru**: filter marketplace di semua laporan (order, item, return, file, customer), sanitasi parameter marketplace, rentang tanggal `from`/`to`, ringkasan & tren pembanding (bulan/tahun/rentang), halaman dengan filter baru, ETA progress |

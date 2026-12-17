@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Import\ImportService;
 use App\Services\Import\ImportValidationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ImportOrderAllTest extends TestCase
@@ -129,6 +130,40 @@ class ImportOrderAllTest extends TestCase
         $this->assertSame(ImportFile::STATUS_COMPLETED, $file2->status);
         $this->assertSame(2, SalesOrder::count());
         $this->assertDatabaseHas('sales_orders', ['marketplace_order_no' => 'A2']);
+    }
+
+    public function test_database_lama_tanpa_tabel_pajak_gagal_rapi_lalu_pulih_setelah_migrasi(): void
+    {
+        // Simulasi database lama: 000006 terekam sebelum tabel pajak dibuat.
+        Schema::drop('tax_configurations');
+
+        $rows = [
+            $this->orderRow('2512010001'),
+            $this->orderRow('2512010001', [5 => 'Produk B', 6 => 'SKU-B', 7 => 'Biru M', 8 => '30.000', 9 => '2', 10 => '60.000']),
+        ];
+        $file1 = $this->upload($rows);
+
+        // Semua baris gagal KARENA tabel pajak hilang — bukan FK 1452. Tanpa
+        // invalidasi cache, baris kedua pesanan sama memakai model basi hasil
+        // rollback dan memicu "foreign key constraint fails" yang menyesatkan.
+        $errors = ImportError::where('import_file_id', $file1->id)->get();
+        $this->assertCount(2, $errors);
+        foreach ($errors as $error) {
+            $this->assertStringContainsString('tax_configurations', $error->message);
+            $this->assertStringNotContainsString('foreign key', strtolower($error->message));
+        }
+        $this->assertSame(0, SalesOrder::count());
+        $this->assertNotSame(ImportFile::STATUS_COMPLETED, $file1->fresh()->status);
+
+        // Migrasi upgrade (000007) melengkapi skema → upload ulang sukses penuh.
+        (require base_path('database/migrations/2026_01_01_000007_upgrade_support_tables_pajak.php'))->up();
+
+        $file2 = $this->upload($rows, name: 'Order.all.pulih.xlsx');
+        $this->assertSame(ImportFile::STATUS_COMPLETED, $file2->status);
+        $this->assertSame(0, ImportError::where('import_file_id', $file2->id)->count());
+        $this->assertSame(1, SalesOrder::count());
+        $this->assertSame(2, SalesOrderItem::count());
+        $this->assertSame(1, TransactionFinancial::count());
     }
 
     public function test_baris_identik_dalam_satu_file_tidak_saling_menimpa(): void

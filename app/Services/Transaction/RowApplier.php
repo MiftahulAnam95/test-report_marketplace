@@ -81,6 +81,18 @@ class RowApplier
         $this->finance->beginBatch();
     }
 
+    /**
+     * Buang cache pesanan setelah satu baris gagal dan transaksinya di-rollback.
+     * Tanpa ini, baris berikutnya dengan pesanan sama memakai model dengan id
+     * hasil rollback (0 baris ter-update) lalu INSERT item memicu FK 1452
+     * yang menyesatkan — akar masalahnya bukan data, tapi cache basi.
+     */
+    public function invalidateOrderCache(): void
+    {
+        $this->orderCache = [];
+        $this->orderMissing = [];
+    }
+
     /** Akhiri chunk: tulis produk baru hasil discover secara massal + buang cache. */
     public function endChunk(): void
     {
