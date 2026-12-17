@@ -40,55 +40,6 @@
     <div class="alert-mkt warn mb-3" role="alert">{{ $databaseError }}</div>
 @endif
 
-{{-- Kartu statistik periode terpilih (data nyata dari database) --}}
-@php
-    $r = $monthRecap ?? ['orders' => 0, 'completed' => 0, 'cancelled' => 0, 'failed_delivery' => 0, 'processing' => 0, 'unknown' => 0, 'returns' => 0, 'refund' => 0, 'subtotal' => 0];
-    $orders = $r['orders'];
-    $pct = fn ($n) => $orders > 0 ? round($n / $orders * 100, 1) : 0.0;
-@endphp
-<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
-    <div class="stat-card total">
-        <span class="stat-ico"><x-icon name="layers" /></span>
-        <div class="min-w-0">
-            <div class="stat-label">Total Transaksi</div>
-            <div class="stat-value">{{ format_angka($orders) }}</div>
-            <div class="stat-note">{{ $monthLabel }} · {{ $files->count() }} file</div>
-        </div>
-    </div>
-    <div class="stat-card ok">
-        <span class="stat-ico"><x-icon name="check" /></span>
-        <div class="min-w-0">
-            <div class="stat-label">Success</div>
-            <div class="stat-value">{{ format_angka($r['completed']) }} <small>({{ format_persen($pct($r['completed'])) }})</small></div>
-            <div class="stat-note">Pesanan selesai</div>
-        </div>
-    </div>
-    <div class="stat-card cancel">
-        <span class="stat-ico"><x-icon name="x" /></span>
-        <div class="min-w-0">
-            <div class="stat-label">Cancel</div>
-            <div class="stat-value">{{ format_angka($r['cancelled']) }} <small>({{ format_persen($pct($r['cancelled'])) }})</small></div>
-            <div class="stat-note">Pesanan dibatalkan</div>
-        </div>
-    </div>
-    <div class="stat-card return">
-        <span class="stat-ico"><x-icon name="undo" /></span>
-        <div class="min-w-0">
-            <div class="stat-label">Return</div>
-            <div class="stat-value">{{ format_angka($r['returns']) }} <small>({{ format_persen($pct($r['returns'])) }})</small></div>
-            <div class="stat-note">Refund {{ format_rupiah($r['refund']) }}</div>
-        </div>
-    </div>
-    <div class="stat-card bad">
-        <span class="stat-ico"><x-icon name="alert" /></span>
-        <div class="min-w-0">
-            <div class="stat-label">Failed</div>
-            <div class="stat-value">{{ format_angka($r['failed_delivery']) }} <small>({{ format_persen($pct($r['failed_delivery'])) }})</small></div>
-            <div class="stat-note">Gagal kirim</div>
-        </div>
-    </div>
-</div>
-
 {{-- Daftar Periode Upload --}}
 <div class="panel mb-4">
     <div class="panel-head">
@@ -151,6 +102,55 @@
                 </div>
                 <a class="nav-btn" href="{{ $monthUrl($nextMonth['month'], $nextMonth['year']) }}">{{ $monthMap[$nextMonth['month']] }} {{ $nextMonth['year'] }} ›</a>
             </div>
+        </div>
+    </div>
+</div>
+
+{{-- Kartu statistik periode terpilih (data nyata dari database) --}}
+@php
+    $r = $monthRecap ?? ['orders' => 0, 'completed' => 0, 'cancelled' => 0, 'failed_delivery' => 0, 'processing' => 0, 'unknown' => 0, 'returns' => 0, 'refund' => 0, 'subtotal' => 0];
+    $orders = $r['orders'];
+    $pct = fn ($n) => $orders > 0 ? round($n / $orders * 100, 1) : 0.0;
+@endphp
+<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="stat-card total">
+        <span class="stat-ico"><x-icon name="layers" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Total Transaksi</div>
+            <div class="stat-value">{{ format_angka($orders) }}</div>
+            <div class="stat-note">{{ $monthLabel }} · {{ $files->count() }} file</div>
+        </div>
+    </div>
+    <div class="stat-card ok">
+        <span class="stat-ico"><x-icon name="check" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Success</div>
+            <div class="stat-value">{{ format_angka($r['completed']) }} <small>({{ format_persen($pct($r['completed'])) }})</small></div>
+            <div class="stat-note">Pesanan selesai</div>
+        </div>
+    </div>
+    <div class="stat-card cancel">
+        <span class="stat-ico"><x-icon name="x" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Cancel</div>
+            <div class="stat-value">{{ format_angka($r['cancelled']) }} <small>({{ format_persen($pct($r['cancelled'])) }})</small></div>
+            <div class="stat-note">Pesanan dibatalkan</div>
+        </div>
+    </div>
+    <div class="stat-card return">
+        <span class="stat-ico"><x-icon name="undo" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Return</div>
+            <div class="stat-value">{{ format_angka($r['returns']) }} <small>({{ format_persen($pct($r['returns'])) }})</small></div>
+            <div class="stat-note">Refund {{ format_rupiah($r['refund']) }}</div>
+        </div>
+    </div>
+    <div class="stat-card bad">
+        <span class="stat-ico"><x-icon name="alert" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value">{{ format_angka($r['failed_delivery']) }} <small>({{ format_persen($pct($r['failed_delivery'])) }})</small></div>
+            <div class="stat-note">Gagal kirim</div>
         </div>
     </div>
 </div>
