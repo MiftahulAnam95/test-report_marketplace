@@ -81,6 +81,14 @@
     });
     mTrack.addEventListener('scroll', mUpdateBtns, { passive: true });
     window.addEventListener('resize', mUpdateBtns);
+    // Pastikan kartu bulan terpilih terlihat saat halaman dibuka.
+    var mActive = mTrack.querySelector('.month-card.is-active');
+    if (mActive) {
+      var mRel = mActive.offsetLeft - mTrack.offsetLeft;
+      if (mRel < mTrack.scrollLeft || mRel + mActive.offsetWidth > mTrack.scrollLeft + mTrack.clientWidth) {
+        mTrack.scrollLeft = Math.max(0, mRel - 6);
+      }
+    }
     mUpdateBtns();
   }
 })();

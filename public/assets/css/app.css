@@ -215,7 +215,7 @@ a:hover { color: var(--mkt-primary-dark); }
 .months-wrap { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 /* Carousel Daftar Periode Upload: tampil 5 kartu per layar, geser via tombol ‹ › */
 .months-track {
-  display: flex; gap: 12px; flex: 1 1 auto; min-width: 0;
+  display: flex; gap: 12px; flex: 1 1 0; min-width: 0;
   overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory;
   scrollbar-width: none; padding: 4px; margin: -4px;
 }

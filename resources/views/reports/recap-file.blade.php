@@ -7,6 +7,12 @@
     $routeParams = array_filter(['shop' => $shopCode, 'year' => $year], fn ($v) => $v !== null && $v !== '');
     $mp = $marketplace ?? null;
     $monthUrl = fn (int $m, int $y) => route('recap.file', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $y, 'month' => $m], fn ($v) => $v !== null && $v !== ''));
+    // Dropdown "Pilih Tahun Periode": tahun sekarang, 3 tahun ke depan, 3 tahun ke belakang.
+    $yearOpts = range(now()->year - 3, now()->year + 3);
+    if (! in_array((int) $year, $yearOpts, true)) {
+        $yearOpts[] = (int) $year;
+        sort($yearOpts);
+    }
 @endphp
 
 @section('content')
@@ -55,6 +61,17 @@
         </div>
     </div>
     <div class="panel-body">
+        <form method="get" action="{{ route('recap.file') }}" class="d-flex align-items-center gap-2 flex-wrap mb-3" id="yearPeriodForm">
+            <input type="hidden" name="month" value="{{ $month }}">
+            <input type="hidden" name="shop" value="{{ $shopCode }}">
+            <input type="hidden" name="marketplace" value="{{ $mp }}">
+            <label class="small-mkt fw-800" for="yearPeriod">Pilih Tahun Periode</label>
+            <select class="form-select form-select-sm" name="year" id="yearPeriod" data-auto-submit aria-label="Pilih tahun periode" style="width:auto">
+                @foreach ($yearOpts as $y)
+                    <option value="{{ $y }}" @selected((int) $year === $y)>{{ $y }}</option>
+                @endforeach
+            </select>
+        </form>
         <div class="months-wrap">
             <button class="months-btn" type="button" id="monthsPrev" aria-label="Geser daftar bulan ke kiri" disabled>‹</button>
             <div class="months-track" id="monthsTrack">
@@ -95,13 +112,6 @@
             <button class="months-btn" type="button" id="monthsNext" aria-label="Geser daftar bulan ke kanan">›</button>
             <div class="months-nav">
                 <a class="nav-btn" href="{{ $monthUrl($prevMonth['month'], $prevMonth['year']) }}">‹ {{ $monthMap[$prevMonth['month']] }} {{ $prevMonth['year'] }}</a>
-                <div class="year-pills">
-                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $prevYear, 'month' => $month])) }}" aria-label="Tahun sebelumnya">‹ {{ $prevYear }}</a>
-                    @foreach ($years as $y)
-                        <a class="year-pill {{ $y === $year ? 'is-active' : '' }}" href="{{ $monthUrl($month, (int) $y) }}">{{ $y }}</a>
-                    @endforeach
-                    <a class="nav-btn" href="{{ route('recap.file', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $nextYear, 'month' => $month])) }}" aria-label="Tahun berikutnya">{{ $nextYear }} ›</a>
-                </div>
                 <a class="nav-btn" href="{{ $monthUrl($nextMonth['month'], $nextMonth['year']) }}">{{ $monthMap[$nextMonth['month']] }} {{ $nextMonth['year'] }} ›</a>
             </div>
         </div>
