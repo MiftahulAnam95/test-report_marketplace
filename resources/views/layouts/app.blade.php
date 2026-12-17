@@ -36,8 +36,8 @@
         if ($shopCode === '') {
             continue;
         }
-        $recapFileChildren[] = ['code' => $shopCode, 'label' => 'Rekap data file '.$shopName, 'url' => route('recap.file', ['shop' => $shopCode])];
-        $recapCustomerChildren[] = ['code' => $shopCode, 'label' => 'Rekap data CS '.$shopName, 'url' => route('recap.customer', ['shop' => $shopCode])];
+        $recapFileChildren[] = ['code' => $shopCode, 'label' => 'Rekap Data '.$shopName, 'url' => route('recap.file', ['shop' => $shopCode])];
+        $recapCustomerChildren[] = ['code' => $shopCode, 'label' => 'Rekap CS '.$shopName, 'url' => route('recap.customer', ['shop' => $shopCode])];
     }
     $navItems = [
         ['key' => 'dashboard', 'label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'home'],
@@ -45,7 +45,7 @@
         ['key' => 'imports', 'label' => 'Hasil Parsing', 'url' => route('imports.index'), 'icon' => 'database'],
         ['key' => 'transactions-dashboard', 'label' => 'Dashboard Transaksi', 'url' => route('transactions.dashboard'), 'icon' => 'chart'],
         ['key' => 'recap-file', 'label' => 'Rekap Data Per File', 'url' => route('recap.file'), 'icon' => 'layers', 'child_icon' => 'file', 'children' => $recapFileChildren],
-        ['key' => 'recap-customer', 'label' => 'Rekap Data Per Customer', 'url' => route('recap.customer'), 'icon' => 'users', 'child_icon' => 'users', 'children' => $recapCustomerChildren],
+        ['key' => 'recap-customer', 'label' => 'Rekap Data Per CS', 'url' => route('recap.customer'), 'icon' => 'users', 'child_icon' => 'users', 'children' => $recapCustomerChildren],
         ['key' => 'mapping', 'label' => 'Mapping Produk', 'url' => route('mapping.index'), 'icon' => 'tag'],
         ['key' => 'tax', 'label' => 'Laporan Pajak', 'url' => route('tax.index'), 'icon' => 'receipt'],
         ['key' => 'activity', 'label' => 'Log Aktivitas', 'url' => route('activity.index'), 'icon' => 'clock'],
