@@ -147,7 +147,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **103 tes, 863 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **104 tes, 888 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -167,7 +167,7 @@ perbandingan periode, ETA progress.
 | `tests/Feature/SettingsParamsTest.php` | parameter import (chunk/worker/catatan) tersimpan & tervalidasi, setting chunk dipakai saat import, tombol hapus dengan konfirmasi tanpa inline JS, modal mapping |
 | `tests/Feature/ButtonIconsAndShopBootstrapTest.php` | ikon `<svg>` berukuran default 1em + CSS `.btn svg` (16px) / `.btn-sm svg` (14px) / `.month-dot svg` (13px) sehingga tombol tidak membesar, toko dari config terisi otomatis saat tabel `shops` kosong (form Upload, filter laporan, Pengaturan), toko yang sudah ada tidak ditimpa, seeder toko idempoten, sidebar grup "Rekap Data Per File" / "Rekap Data Per CS" dipisah per toko (anak berikon file/users: Rekap Data Bertamed/Saimed & Rekap CS Bertamed/Saimed) dengan tombol buka/tutup submenu (`data-nav-toggle` + `aria-expanded` + chevron, `.app-nav-sub`/`.is-open`, label induk anti-turun-baris via `.nav-txt` nowrap), nama toko "Saimed" |
 | `tests/Feature/UploadProgressModalTest.php` | halaman Upload memuat `import.js` + SweetAlert2 **tanpa box progress di halaman**, modal `Mengunggah...` berisi progress bar (teks status, `progress-mkt`, persentase), progress nyata dari `xhr.upload.onprogress` / `xhr.upload.onload` (indeterminate saat validasi & antrean), `setProgress` hanya menyentuh elemen modal, + gaya CSS `.swal2-popup .progress-mkt` |
-| `tests/Feature/RecapFileLayoutAndFaviconTest.php` | urutan section `/rekap-file` (Daftar Periode Upload → kartu statistik 5 status → Rekap File Periode), carousel Daftar Periode Upload (track scroll horizontal tampil 5 kartu + tombol ‹ › `monthsPrev`/`monthsNext` di app.js sejajar kartu via `flex: 1 1 0`, auto-scroll ke bulan aktif, dropdown "Pilih Tahun Periode" tahun sekarang ±3, pill tahun dihapus), favicon `assets/img/favicon.png` berupa logo PNG valid, + sidebar tanpa tab "Upload File" & tombol "Upload File Sekarang" membawa `period_start`/`period_end`/`shop` sehingga halaman upload otomatis memilih toko + periode (Bertamed – Oktober 2026) |
+| `tests/Feature/RecapFileLayoutAndFaviconTest.php` | urutan section `/rekap-file` (Daftar Periode Upload → kartu statistik 5 status → Rekap File Periode), carousel Daftar Periode Upload (track scroll horizontal tampil 5 kartu + tombol ‹ › `monthsPrev`/`monthsNext` di app.js sejajar kartu via `flex: 1 1 0`, auto-scroll ke bulan aktif, dropdown "Pilih Tahun Periode" tahun sekarang ±3, pill tahun dihapus), favicon `assets/img/favicon.png` berupa logo PNG valid, + sidebar tanpa tab "Upload File" & tombol "Upload File Sekarang" membawa `period_start`/`period_end`/`shop` sehingga halaman upload otomatis memilih toko + periode (Bertamed – Oktober 2026), + tabel **Rekap File Periode** sesuai desain (No./Nama File/Jenis File/Tanggal Upload/Total Data/Total Pesanan/Total Item/Total Nilai/Status Parsing/Aksi dengan baris footer Total, statistik per file dari baris staging applied, tombol unduh file asli via route `imports.download`) |
 
 - Pemeriksaan manual yang tercakup tes: **upload ulang** (tidak duplikat, update,
   tambah baru, tidak hapus yang hilang), **duplikat file** (hash SHA-256 sama

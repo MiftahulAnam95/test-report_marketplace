@@ -199,49 +199,97 @@
                 </div>
             </div>
         @else
-            @foreach (['order_all' => 'File Utama (Order.all)', 'cancel' => 'Cancel Order', 'failed_delivery' => 'Failed Delivery', 'return' => 'Return / Refund'] as $typeKey => $typeLabel)
-                @php $typed = $files->where('file_type', $typeKey); @endphp
-                @if ($typed->isNotEmpty())
-                    <h3 class="h6 fw-800 mt-{{ $loop->first ? '0' : '4' }} mb-2">{{ $typeLabel }} <span class="text-muted-mkt fw-normal small">({{ $typed->count() }} file)</span></h3>
-                    <div class="table-wrap mb-2">
-                        <table class="table-mkt">
-                            <thead>
-                                <tr>
-                                    <th>Waktu Upload</th><th>Nama File (standar / asli)</th><th>Toko</th><th>Periode</th>
-                                    <th class="num">Baris</th><th class="num">Berhasil</th><th class="num">Gagal</th>
-                                    <th class="num">Baru</th><th class="num">Diperbarui</th><th>Status</th><th>Pengunggah</th><th></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($typed as $f)
-                                    <tr>
-                                        <td>{{ $f->created_at?->format('d M Y H:i') }}</td>
-                                        <td>
-                                            <div class="mono">{{ $f->standard_name }}</div>
-                                            <div class="small-mkt text-muted-mkt">{{ $f->original_name }} · {{ format_bytes((int) $f->size_bytes) }}</div>
-                                        </td>
-                                        <td>{{ $f->shop?->name }}</td>
-                                        <td>{{ $f->period?->label }}</td>
-                                        <td class="num">{{ format_angka($f->total_rows) }}</td>
-                                        <td class="num">{{ format_angka($f->success_rows) }}</td>
-                                        <td class="num">{{ format_angka($f->failed_rows) }}</td>
-                                        <td class="num">{{ format_angka($f->new_rows) }}</td>
-                                        <td class="num">{{ format_angka($f->updated_rows) }}</td>
-                                        <td>@include('imports.partials.status-badge', ['status' => $f->status]) @if ($f->is_reupload)<span class="badge-mkt info">Upload ulang</span>@endif</td>
-                                        <td>{{ $f->uploaded_by_name ?? '-' }}</td>
-                                        <td class="text-nowrap">
-                                            <a class="btn btn-mkt-soft btn-sm" href="{{ route('imports.show', $f) }}">Hasil Parsing</a>
-                                            @if ($f->failed_rows > 0)
-                                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.errors', $f) }}">Error</a>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            @endforeach
+            @php
+                // Urut sesuai desain: Order All → Cancel → Return → Failed, lalu waktu upload.
+                $typeRank = ['order_all' => 0, 'cancel' => 1, 'return' => 2, 'failed_delivery' => 3];
+                $typeMeta = [
+                    'order_all' => ['Order All', 'ok'],
+                    'cancel' => ['Cancel', 'warn'],
+                    'return' => ['Return', 'purple'],
+                    'failed_delivery' => ['Failed', 'bad'],
+                ];
+                $tableFiles = $files->sortBy([
+                    fn ($a, $b) => ($typeRank[$a->file_type] ?? 9) <=> ($typeRank[$b->file_type] ?? 9),
+                    fn ($a, $b) => ($a->created_at?->getTimestamp() ?? 0) <=> ($b->created_at?->getTimestamp() ?? 0),
+                ])->values();
+                $totalData = 0;
+                $totalPesanan = 0;
+                $totalItem = 0;
+                $totalNilai = 0.0;
+            @endphp
+            <div class="table-wrap">
+                <table class="table-mkt">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Nama File</th>
+                            <th>Jenis File</th>
+                            <th>Tanggal Upload</th>
+                            <th class="num">Total Data</th>
+                            <th class="num">Total Pesanan</th>
+                            <th class="num">Total Item</th>
+                            <th class="num">Total Nilai</th>
+                            <th>Status Parsing</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($tableFiles as $i => $f)
+                            @php
+                                $st = $fileStats[$f->id] ?? ['orders' => 0, 'items' => 0, 'amount' => 0.0];
+                                $meta = $typeMeta[$f->file_type] ?? ['—', 'neutral'];
+                                $totalData += (int) $f->total_rows;
+                                $totalPesanan += (int) $st['orders'];
+                                $totalItem += (int) $st['items'];
+                                $totalNilai += (float) $st['amount'];
+                            @endphp
+                            <tr>
+                                <td>{{ $i + 1 }}</td>
+                                <td>
+                                    <div>{{ $f->original_name }}</div>
+                                    <div class="small-mkt text-muted-mkt"><span class="mono">{{ $f->standard_name }}</span></div>
+                                    @if ($shopCode === '')
+                                        <div class="small-mkt text-muted-mkt">{{ $f->shop?->name }}</div>
+                                    @endif
+                                </td>
+                                <td><span class="badge-mkt {{ $meta[1] }}">{{ $meta[0] }}</span></td>
+                                <td class="text-nowrap">{{ $f->created_at?->format('d M Y H:i') }}</td>
+                                <td class="num">{{ format_angka($f->total_rows) }}</td>
+                                <td class="num">{{ format_angka((int) $st['orders']) }}</td>
+                                <td class="num">{{ format_angka((int) $st['items']) }}</td>
+                                <td class="num">{{ format_rupiah($st['amount']) }}</td>
+                                <td>
+                                    @if ($f->status === 'completed')
+                                        <span class="badge-mkt ok">✓ Berhasil</span>
+                                    @elseif ($f->status === 'partial')
+                                        <span class="badge-mkt warn">⚠ Sebagian</span>
+                                    @elseif ($f->status === 'failed')
+                                        <span class="badge-mkt bad">✕ Gagal</span>
+                                    @elseif ($f->status === 'processing')
+                                        <span class="badge-mkt info">Diproses</span>
+                                    @else
+                                        <span class="badge-mkt neutral">Menunggu</span>
+                                    @endif
+                                </td>
+                                <td class="text-nowrap">
+                                    <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}"><x-icon name="eye" /> Detail</a>
+                                    <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli"><x-icon name="download" /></a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4"><strong>Total</strong></td>
+                            <td class="num"><strong>{{ format_angka($totalData) }}</strong></td>
+                            <td class="num"><strong>{{ format_angka($totalPesanan) }}</strong></td>
+                            <td class="num"><strong>{{ format_angka($totalItem) }}</strong></td>
+                            <td class="num"><strong>{{ format_rupiah($totalNilai) }}</strong></td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         @endif
     </div>
 </div>

@@ -311,6 +311,7 @@ a:hover { color: var(--mkt-primary-dark); }
 .table-mkt th.num { text-align: right; }
 .table-mkt .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
 .table-mkt .empty-row td { text-align: center; padding: 34px 12px; color: var(--mkt-muted); }
+.table-mkt tfoot td { padding: 12px; background: #EAF3FF; border-top: 1px solid #C9DEFF; font-weight: 700; }
 
 .badge-mkt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .badge-mkt.ok { background: var(--mkt-ok-bg); color: #0a7a47; }
