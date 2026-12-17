@@ -77,9 +77,14 @@ a:hover { color: var(--mkt-primary-dark); }
 .app-nav-link.is-active .nav-ico svg { stroke: #fff; }
 .nav-ico { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 20px; }
 .nav-ico svg { width: 19px; height: 19px; fill: none; stroke: #4a5b73; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* Grup Rekap (induk + sub per toko) */
+/* Grup Rekap (induk + sub per toko) — induk tombol buka/tutup */
 .app-nav-group { display: flex; flex-direction: column; gap: 2px; }
-.app-nav-sub { display: flex; flex-direction: column; gap: 2px; margin-top: 1px; }
+.app-nav-group-btn { border: 0; background: none; width: 100%; font-family: inherit; text-align: left; cursor: pointer; }
+.nav-chev { width: 14px; height: 14px; flex: 0 0 14px; margin-left: auto; color: #8193ac; transition: transform .18s ease; }
+.app-nav-group-btn[aria-expanded="true"] .nav-chev { transform: rotate(180deg); }
+.app-nav-group-btn.is-active .nav-chev { color: #fff; }
+.app-nav-sub { display: none; flex-direction: column; gap: 2px; margin-top: 1px; }
+.app-nav-sub.is-open { display: flex; }
 .app-nav-sub-link {
   display: flex; align-items: center;
   padding: 8px 12px 8px 43px; /* sejajar label induk (12 + 11 gap + 20 ikon) */

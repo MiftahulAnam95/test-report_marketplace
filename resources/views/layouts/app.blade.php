@@ -60,6 +60,8 @@
         }
         $codes = array_column($item['children'], 'code');
         $navItems[$i]['parent_active'] = $section === $item['key'] && ($activeShop === null || ! in_array($activeShop, $codes, true));
+        // Grup terbuka saat berada di section-nya (agar anak aktif terlihat); selain itu tertutup.
+        $navItems[$i]['expanded'] = $section === $item['key'];
         foreach ($item['children'] as $j => $child) {
             $navItems[$i]['children'][$j]['active'] = $section === $item['key'] && $activeShop === $child['code'];
         }
@@ -74,11 +76,13 @@
             @foreach ($navItems as $item)
                 @if (! empty($item['children']))
                     <div class="app-nav-group">
-                        <a class="app-nav-link {{ ! empty($item['parent_active']) ? 'is-active' : '' }}" href="{{ $item['url'] }}">
+                        <button type="button" class="app-nav-link app-nav-group-btn{{ ! empty($item['parent_active']) ? ' is-active' : '' }}"
+                                data-nav-toggle aria-expanded="{{ ! empty($item['expanded']) ? 'true' : 'false' }}" aria-controls="nav-sub-{{ $item['key'] }}">
                             <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
                             <span>{{ $item['label'] }}</span>
-                        </a>
-                        <div class="app-nav-sub">
+                            <svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <div class="app-nav-sub{{ ! empty($item['expanded']) ? ' is-open' : '' }}" id="nav-sub-{{ $item['key'] }}">
                             @foreach ($item['children'] as $child)
                                 <a class="app-nav-sub-link {{ ! empty($child['active']) ? 'is-active' : '' }}" href="{{ $child['url'] }}">{{ $child['label'] }}</a>
                             @endforeach

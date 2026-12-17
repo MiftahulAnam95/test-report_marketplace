@@ -108,10 +108,28 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('>Saimed<', $html);
 
         // Aktif: tanpa filter toko → induk menyala; dengan ?shop=siamed → anak menyala.
-        $this->assertMatchesRegularExpression('/<a class="app-nav-link is-active" href="[^"]*rekap-file[^"]*">.*?<span>Rekap data per file<\/span>/s', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*app-nav-group-btn is-active[^>]*aria-expanded="true"/', $html);
+        $this->assertStringContainsString('<span>Rekap data per file</span>', $html);
         $filtered = $this->get('/rekap-file?shop=siamed')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link is-active" href="[^"]*shop=siamed[^"]*">Rekap data file Saimed<\/a>/', $filtered);
-        $this->assertDoesNotMatchRegularExpression('/<a class="app-nav-link is-active" href="[^"]*rekap-file[^"]*">.*?<span>Rekap data per file<\/span>/s', $filtered);
+        $this->assertStringNotContainsString('app-nav-group-btn is-active', $filtered);
+
+        // Fitur buka/tutup dropdown submenu: tombol toggle + aria + sub tersembunyi saat tertutup.
+        $this->assertStringContainsString('data-nav-toggle', $html);
+        $this->assertStringContainsString('id="nav-sub-recap-file"', $html);
+        $this->assertStringContainsString('app-nav-sub is-open', $html); // terbuka di halaman rekap
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertMatchesRegularExpression('/\.app-nav-sub \{[^}]*display: none/', $css);
+        $this->assertStringContainsString('.app-nav-sub.is-open {', $css);
+        $js = (string) file_get_contents(public_path('assets/js/app.js'));
+        $this->assertStringContainsString("querySelectorAll('[data-nav-toggle]')", $js);
+        $jsHasToggle = "setAttribute('aria-expanded', open ? 'false' : 'true')";
+        $this->assertStringContainsString($jsHasToggle, $js);
+
+        // Di luar halaman rekap (Dashboard) grup tertutup.
+        $home = $this->get('/')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/app-nav-group-btn"\s+data-nav-toggle aria-expanded="false"/', $home);
+        $this->assertStringNotContainsString('app-nav-sub is-open', $home);
     }
 
     public function test_env_example_dan_seeder_toko_idempoten(): void
