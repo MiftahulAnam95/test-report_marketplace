@@ -335,6 +335,9 @@ a:hover { color: var(--mkt-primary-dark); }
 .dropdown-item:active { background: var(--mkt-primary); }
 .swal2-popup { font-family: 'Roboto', sans-serif !important; border-radius: 16px !important; }
 .swal2-confirm, .swal2-cancel { border-radius: 10px !important; font-weight: 600 !important; }
+/* Progress upload di modal SweetAlert2 "Mengunggah..." (halaman Upload File) */
+.swal2-popup .progress-mkt { height: 12px; margin-top: 6px; }
+.swal-upload-pct { font-size: .85rem; font-weight: 800; color: var(--mkt-primary-dark); text-align: right; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .modal-content { border-radius: 16px; border: 1px solid var(--mkt-border); }
 .modal-header { border-bottom-color: var(--mkt-border); }
 .modal-footer { border-top-color: var(--mkt-border); }

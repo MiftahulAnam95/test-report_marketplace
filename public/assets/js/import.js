@@ -40,14 +40,64 @@
     }
   });
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var btn = document.getElementById('uploadSubmit');
-    var box = document.getElementById('uploadProgress');
+  function fileSize(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(2).replace('.', ',') + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
+  // Isi modal SweetAlert2 "Mengunggah...": teks status + progress bar + persentase.
+  var MODAL_HTML =
+    '<div class="text-start">' +
+      '<div class="small-mkt text-muted-mkt mb-1" id="swalUploadText" style="min-height:1.2em">Menyiapkan file...</div>' +
+      '<div class="progress-mkt" id="swalUploadWrap"><span id="swalUploadBar" style="width:0%"></span></div>' +
+      '<div class="swal-upload-pct" id="swalUploadPct">0%</div>' +
+    '</div>';
+
+  // Status terakhir agar didOpen tidak menimpa progress yang sudah berjalan.
+  var lastState = { pct: 0, text: 'Menyiapkan file...', ind: false };
+
+  /**
+   * Perbarui progress di modal SweetAlert2 dan kotak progress halaman sekaligus.
+   * pct 0-100; indeterminate = fase menunggu server (validasi header / antrean).
+   */
+  function setProgress(pct, text, indeterminate) {
+    pct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    lastState = { pct: pct, text: text || lastState.text, ind: !!indeterminate };
+    var swWrap = document.getElementById('swalUploadWrap');
+    var swBar = document.getElementById('swalUploadBar');
+    var swTxt = document.getElementById('swalUploadText');
+    var swPct = document.getElementById('swalUploadPct');
+    if (swWrap) swWrap.classList.toggle('is-indeterminate', !!indeterminate);
+    if (swBar) swBar.style.width = pct + '%';
+    if (swTxt && text) swTxt.textContent = text;
+    if (swPct) swPct.textContent = indeterminate ? 'Memproses...' : pct + '%';
+
     var bar = document.getElementById('uploadProgressBar');
     var txt = document.getElementById('uploadProgressText');
     var pctEl = document.getElementById('uploadProgressPct');
-    if (window.Swal && Swal.fire) Swal.fire({ title: 'Mengunggah...', allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+    if (bar) {
+      bar.style.width = pct + '%';
+      if (bar.parentElement) bar.parentElement.classList.toggle('is-indeterminate', !!indeterminate);
+    }
+    if (txt && text) txt.textContent = text;
+    if (pctEl) pctEl.textContent = indeterminate ? '' : pct + '%';
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    lastState = { pct: 0, text: 'Menyiapkan file...', ind: false };
+    var btn = document.getElementById('uploadSubmit');
+    var box = document.getElementById('uploadProgress');
+    if (window.Swal && Swal.fire) {
+      Swal.fire({
+        title: 'Mengunggah...',
+        html: MODAL_HTML,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: function () { setProgress(lastState.pct, lastState.text, lastState.ind); }
+      });
+    }
     if (box) box.classList.remove('d-none');
     if (btn) btn.disabled = true;
 
@@ -56,12 +106,15 @@
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.upload.onprogress = function (ev) {
-      if (ev.lengthComputable) {
-        var p = Math.round(ev.loaded / ev.total * 100);
-        if (bar) bar.style.width = p + '%';
-        if (pctEl) pctEl.textContent = p + '%';
-        if (txt) txt.textContent = p < 100 ? 'Mengunggah file...' : 'File terkirim, memvalidasi & membuat antrean...';
-      }
+      if (!ev.lengthComputable) return;
+      var p = ev.total > 0 ? ev.loaded / ev.total * 100 : 0;
+      if (p >= 100) return; // tahap berikutnya diatur xhr.upload.onload
+      setProgress(p, 'Mengunggah file... ' + fileSize(ev.loaded) + ' / ' + fileSize(ev.total), false);
+    };
+    xhr.upload.onload = function () {
+      // File sudah terkirim; server memvalidasi header & membuat antrean.
+      // Indeterminate karena durasinya tergantung isi file / mode antrean.
+      setProgress(100, 'File terkirim, memvalidasi & membuat antrean...', true);
     };
     xhr.onload = function () {
       var res = null;
@@ -79,17 +132,20 @@
         var flat = [];
         Object.keys(res.errors).forEach(function (k) {
           var v = res.errors[k];
-          if (Array.isArray(v)) { if (v.length && v[0] && typeof v[0] === 'object') { flat = flat.concat(v); } else { flat = flat.concat(v); } }
+          if (Array.isArray(v)) flat = flat.concat(v);
           else if (typeof v === 'string') flat.push(v);
         });
         if (flat.length) msg = flat.join('\n');
       }
+      if (xhr.status === 413) msg = 'Ukuran file melebihi batas server (upload_max_filesize / post_max_size). Naikkan di php.ini lalu restart web server.';
+      else if (xhr.status === 419) msg = 'Sesi formulir kedaluwarsa. Muat ulang halaman lalu unggah lagi.';
       if (window.Swal) Swal.fire({ icon: 'error', title: 'Upload gagal', text: msg });
       else alert(msg);
     };
     xhr.onerror = function () {
       if (window.Swal) Swal.close();
       if (btn) btn.disabled = false;
+      if (box) box.classList.add('d-none');
       if (window.Swal) Swal.fire({ icon: 'error', title: 'Koneksi gagal', text: 'Tidak bisa menghubungi server.' });
     };
     xhr.send(new FormData(form));
