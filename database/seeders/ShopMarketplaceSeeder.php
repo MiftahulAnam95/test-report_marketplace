@@ -7,7 +7,7 @@ use App\Models\Shop;
 use Illuminate\Database\Seeder;
 
 /**
- * Membuat toko (Bertamed, Siamed) dan akun marketplace Shopee dari config marketplace.shop.
+ * Membuat toko (Bertamed, Saimed) dan akun marketplace Shopee dari config marketplace.shop.
  * Idempoten: aman dijalankan berulang.
  */
 class ShopMarketplaceSeeder extends Seeder

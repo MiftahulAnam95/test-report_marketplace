@@ -45,11 +45,11 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
 
         $response = $this->get('/upload');
         $response->assertOk();
-        // Seeder config: Bertamed & Siamed muncul sebagai pilihan, bukan hanya "— Pilih toko —".
+        // Seeder config: Bertamed & Saimed muncul sebagai pilihan, bukan hanya "— Pilih toko —".
         $response->assertSee('<option value="bertamed"', false);
         $response->assertSee('<option value="siamed"', false);
         $response->assertSee('Bertamed');
-        $response->assertSee('Siamed');
+        $response->assertSee('Saimed');
         $response->assertDontSee('Daftar toko belum tersedia');
 
         $this->assertSame(2, Shop::count());
@@ -74,15 +74,44 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
     public function test_filter_toko_di_halaman_laporan_ikut_terisi_walau_seeder_belum_jalan(): void
     {
         foreach (['/', '/rekap-file', '/rekap-customer', '/transaksi', '/laporan-pajak'] as $url) {
-            $this->get($url)->assertOk()->assertSee('<option value="bertamed"', false)->assertSee('Siamed');
+            $this->get($url)->assertOk()->assertSee('<option value="bertamed"', false)->assertSee('Saimed');
         }
         $this->assertSame(2, Shop::count());
     }
 
     public function test_halaman_pengaturan_menampilkan_toko_dari_bootstrap(): void
     {
-        $this->get('/pengaturan')->assertOk()->assertSee('Bertamed')->assertSee('Siamed')->assertSee('Siamed — Shopee');
+        $this->get('/pengaturan')->assertOk()->assertSee('Bertamed')->assertSee('Saimed')->assertSee('Saimed — Shopee');
         $this->assertSame(2, Shop::count());
+    }
+
+    public function test_sidebar_rekap_dipisah_per_toko_dan_nama_toko_saimed(): void
+    {
+        $html = $this->get('/rekap-file')->assertOk()->getContent();
+
+        // Grup induk + anak per toko (label dari config marketplace.shops).
+        $this->assertStringContainsString('Rekap data per file', $html);
+        $this->assertStringContainsString('Rekap data per Customer', $html);
+        $this->assertStringContainsString('Rekap data file Bertamed', $html);
+        $this->assertStringContainsString('Rekap data file Saimed', $html);
+        $this->assertStringContainsString('Rekap data CS Bertamed', $html);
+        $this->assertStringContainsString('Rekap data CS Saimed', $html);
+
+        // Anak memakai kode toko di URL (slug 'siamed' tetap untuk kompatibilitas data lama).
+        $this->assertStringContainsString('href="'.route('recap.file', ['shop' => 'bertamed']).'"', $html);
+        $this->assertStringContainsString('href="'.route('recap.file', ['shop' => 'siamed']).'"', $html);
+        $this->assertStringContainsString('href="'.route('recap.customer', ['shop' => 'bertamed']).'"', $html);
+        $this->assertStringContainsString('href="'.route('recap.customer', ['shop' => 'siamed']).'"', $html);
+
+        // Nama tampilan toko: Saimed (bukan Siamed) — dari config lewat bootstrap.
+        $this->assertStringNotContainsString('Siamed', $html);
+        $this->assertStringContainsString('>Saimed<', $html);
+
+        // Aktif: tanpa filter toko → induk menyala; dengan ?shop=siamed → anak menyala.
+        $this->assertMatchesRegularExpression('/<a class="app-nav-link is-active" href="[^"]*rekap-file[^"]*">.*?<span>Rekap data per file<\/span>/s', $html);
+        $filtered = $this->get('/rekap-file?shop=siamed')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link is-active" href="[^"]*shop=siamed[^"]*">Rekap data file Saimed<\/a>/', $filtered);
+        $this->assertDoesNotMatchRegularExpression('/<a class="app-nav-link is-active" href="[^"]*rekap-file[^"]*">.*?<span>Rekap data per file<\/span>/s', $filtered);
     }
 
     public function test_env_example_dan_seeder_toko_idempoten(): void

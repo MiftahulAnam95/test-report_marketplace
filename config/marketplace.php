@@ -43,7 +43,8 @@ return [
     */
     'shops' => [
         'bertamed' => ['code' => 'bertamed', 'name' => 'Bertamed'],
-        'siamed' => ['code' => 'siamed', 'name' => 'Siamed'],
+        // Kode tetap 'siamed' (slug lama di URL & data lama); nama tampilan: Saimed.
+        'siamed' => ['code' => 'siamed', 'name' => 'Saimed'],
     ],
 
     /*
@@ -52,7 +53,7 @@ return [
     */
     'accounts' => [
         'bertamed' => ['shopee' => ['label' => 'Bertamed — Shopee', 'account_key' => 'bertamed-shopee']],
-        'siamed' => ['shopee' => ['label' => 'Siamed — Shopee', 'account_key' => 'siamed-shopee']],
+        'siamed' => ['shopee' => ['label' => 'Saimed — Shopee', 'account_key' => 'siamed-shopee']],
     ],
 
     /*

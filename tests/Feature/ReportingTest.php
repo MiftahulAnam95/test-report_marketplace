@@ -87,7 +87,7 @@ class ReportingTest extends TestCase
         $this->assertSame(2, $custom['orders']);
 
         // Filter toko yang tidak punya data → nol.
-        $other = \App\Models\Shop::create(['code' => 'siamed', 'name' => 'Siamed', 'is_active' => true]);
+        $other = \App\Models\Shop::create(['code' => 'siamed', 'name' => 'Saimed', 'is_active' => true]);
         $none = $svc->summary(new ReportFilter($other->id, 'siamed', 2026, 10, null, null));
         $this->assertSame(0, $none['orders']);
         $this->assertSame(0.0, $none['omzet']);
