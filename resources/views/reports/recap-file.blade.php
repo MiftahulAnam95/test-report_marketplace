@@ -56,6 +56,7 @@
     </div>
     <div class="panel-body">
         <div class="months-wrap">
+            <button class="months-btn" type="button" id="monthsPrev" aria-label="Geser daftar bulan ke kiri" disabled>‹</button>
             <div class="months-track" id="monthsTrack">
                 @foreach ($months as $m => $d)
                     @php $active = $m === $month; @endphp
@@ -91,6 +92,7 @@
                     </a>
                 @endforeach
             </div>
+            <button class="months-btn" type="button" id="monthsNext" aria-label="Geser daftar bulan ke kanan">›</button>
             <div class="months-nav">
                 <a class="nav-btn" href="{{ $monthUrl($prevMonth['month'], $prevMonth['year']) }}">‹ {{ $monthMap[$prevMonth['month']] }} {{ $prevMonth['year'] }}</a>
                 <div class="year-pills">

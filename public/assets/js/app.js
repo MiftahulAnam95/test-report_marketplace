@@ -61,4 +61,26 @@
       Swal.fire({ toast: true, position: 'top-end', icon: icon || 'success', title: message, showConfirmButton: false, timer: 2600, timerProgressBar: true });
     }
   };
+
+  // Carousel "Daftar Periode Upload" (Rekap per File): tampil 5 kartu,
+  // geser per halaman dengan tombol ‹ › di kiri/kanan track.
+  var mTrack = document.getElementById('monthsTrack');
+  var mPrev = document.getElementById('monthsPrev');
+  var mNext = document.getElementById('monthsNext');
+  if (mTrack && mPrev && mNext) {
+    var mUpdateBtns = function () {
+      var max = mTrack.scrollWidth - mTrack.clientWidth - 1;
+      mPrev.disabled = mTrack.scrollLeft <= 0;
+      mNext.disabled = mTrack.scrollLeft >= max;
+    };
+    mPrev.addEventListener('click', function () {
+      mTrack.scrollBy({ left: -mTrack.clientWidth, behavior: 'smooth' });
+    });
+    mNext.addEventListener('click', function () {
+      mTrack.scrollBy({ left: mTrack.clientWidth, behavior: 'smooth' });
+    });
+    mTrack.addEventListener('scroll', mUpdateBtns, { passive: true });
+    window.addEventListener('resize', mUpdateBtns);
+    mUpdateBtns();
+  }
 })();
