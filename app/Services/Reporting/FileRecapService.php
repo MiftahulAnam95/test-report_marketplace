@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Data halaman Rekap per File (Periodik Bulanan): ringkasan per bulan dalam
+ * Data halaman Rekap Per File (Periodik Bulanan): ringkasan per bulan dalam
  * satu tahun + daftar file yang diupload pada bulan terpilih.
  */
 class FileRecapService

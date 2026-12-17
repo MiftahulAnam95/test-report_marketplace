@@ -68,7 +68,7 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 | Hasil Parsing | Daftar semua file (filter toko/marketplace/jenis/status) + progress nyata (polling + estimasi sisa waktu/ETA), detail per baris, daftar error yang dapat diunduh (CSV), hapus record (transaksi tidak ikut terhapus). |
 | Dashboard Transaksi | Visualisasi transaksi dari agregasi SQL (status, tren, toko). |
 | Transaksi | Daftar transaksi server-side (cari, filter toko/marketplace/status/tanggal, sort, paginasi), detail JSON modal, ekspor Excel. |
-| Rekap per File | Kartu 12 bulan (jumlah transaksi, jumlah file, status upload), daftar file bulan terpilih, tombol unduh rekap Excel, filter toko & marketplace. |
+| Rekap Per File | Kartu 12 bulan (jumlah transaksi, jumlah file, status upload), daftar file bulan terpilih, tombol unduh rekap Excel, filter toko & marketplace. |
 | Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; filter toko/marketplace; cari, sort, paginasi, detail. |
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
 | Laporan Pajak | Fondasi 10 komponen: nilai penjualan, diskon, pembatalan, pengembalian dana, biaya marketplace, biaya administrasi, kompensasi, nilai bersih, DPP, pajak terutang. Tarif **tidak di-hard-code**; diatur di Pengaturan. |

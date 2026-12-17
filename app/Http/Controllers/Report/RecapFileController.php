@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Halaman Rekap per File (Periodik Bulanan) + export Excel.
+ * Halaman Rekap Per File (Periodik Bulanan) + export Excel.
  */
 class RecapFileController extends Controller
 {
@@ -134,7 +134,7 @@ class RecapFileController extends Controller
 
         $summarySheet = [
             'title' => 'Rekap '.period_label_short($year, $month),
-            'heading' => ['Rekap per File — '.$monthLabel, 'Toko: '.$shopName.' | Marketplace: '.$marketplaceName.' | Periode: '.$periodStart.' s.d. '.$periodEnd],
+            'heading' => ['Rekap Per File — '.$monthLabel, 'Toko: '.$shopName.' | Marketplace: '.$marketplaceName.' | Periode: '.$periodStart.' s.d. '.$periodEnd],
             'headers' => ['Komponen', 'Nilai'],
             'rows' => [
                 ['Total Transaksi (pesanan)', $recap['orders']],

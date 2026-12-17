@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Rekap per File')
+@section('title', 'Rekap Per File')
 @section('section', 'recap-file')
 
 @php
@@ -19,7 +19,7 @@
 <div class="page-head">
     <span class="page-head-icon"><x-icon name="layers" /></span>
     <div>
-        <h1 class="page-title">Rekap per File (Periodik Bulanan)</h1>
+        <h1 class="page-title">Rekap Per File (Periodik Bulanan)</h1>
         <p class="page-sub">Rekapitulasi transaksi berdasarkan file upload pada setiap periode bulan.</p>
     </div>
     <div class="page-head-actions">
@@ -53,11 +53,6 @@
         <div>
             <h2 class="panel-title">Daftar Periode Upload</h2>
             <p class="panel-sub">Periode laporan mengikuti tanggal pesanan dibuat (Waktu Pesanan Dibuat) · klik bulan untuk melihat rinciannya</p>
-        </div>
-        <div class="panel-actions">
-            @if (auth()->user()->canManage())
-                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="plus" /> Upload File Periode Baru</a>
-            @endif
         </div>
     </div>
     <div class="panel-body">
