@@ -43,6 +43,24 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         }
     }
 
+    public function test_sidebar_tanpa_tab_upload_dan_tombol_upload_prefill(): void
+    {
+        $html = $this->actingAs($this->admin)->get('/rekap-file?shop=bertamed&year=2026&month=10')->assertOk()->getContent();
+
+        // Tab "Upload File" tidak ada di sidebar — akses lewat tombol kontekstual.
+        $this->assertStringNotContainsString('Upload File</span>', $html);
+
+        // Tombol "Upload File Sekarang" membawa toko + periode bulan terpilih (Bertamed – Oktober 2026).
+        $this->assertStringContainsString('Upload File Sekarang', $html);
+        $this->assertMatchesRegularExpression('/href="[^"]*\/upload\?[^"]*period_start=2026-10-01[^"]*period_end=2026-10-31[^"]*shop=bertamed/', $html);
+
+        // Halaman upload: toko + periode mulai/akhir otomatis terpilih dari query.
+        $upload = $this->actingAs($this->admin)->get('/upload?shop=bertamed&period_start=2026-10-01&period_end=2026-10-31')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<option value="bertamed"[^>]*selected/', $upload);
+        $this->assertStringContainsString('id="period_start" name="period_start" value="2026-10-01"', $upload);
+        $this->assertStringContainsString('id="period_end" name="period_end" value="2026-10-31"', $upload);
+    }
+
     public function test_daftar_periode_upload_carousel_5_kartu_dengan_tombol(): void
     {
         $html = $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')->assertOk()->getContent();

@@ -171,6 +171,9 @@
             <p class="panel-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ $files->count() }} file &nbsp;|&nbsp; Total {{ format_angka($orders) }} transaksi &nbsp;|&nbsp; Subtotal {{ format_rupiah($r['subtotal']) }}</p>
         </div>
         <div class="panel-actions">
+            @if (auth()->user()->canManage() && $files->isNotEmpty())
+                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File Sekarang</a>
+            @endif
             @if ($files->isNotEmpty())
                 <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.export', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $year, 'month' => $month])) }}">
                     <x-icon name="download" /> Unduh Rekap (Excel)

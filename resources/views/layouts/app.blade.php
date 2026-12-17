@@ -41,7 +41,6 @@
     }
     $navItems = [
         ['key' => 'dashboard', 'label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'home'],
-        ['key' => 'imports-create', 'label' => 'Upload File', 'url' => route('imports.create'), 'icon' => 'upload'],
         ['key' => 'imports', 'label' => 'Hasil Parsing', 'url' => route('imports.index'), 'icon' => 'database'],
         ['key' => 'transactions-dashboard', 'label' => 'Dashboard Transaksi', 'url' => route('transactions.dashboard'), 'icon' => 'chart'],
         ['key' => 'recap-file', 'label' => 'Rekap Data Per File', 'url' => route('recap.file'), 'icon' => 'layers', 'child_icon' => 'file', 'children' => $recapFileChildren],
