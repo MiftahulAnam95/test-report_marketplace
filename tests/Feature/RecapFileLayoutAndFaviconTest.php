@@ -2,7 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\ImportFile;
+use App\Models\ImportPeriod;
+use App\Models\ImportStagingRow;
+use App\Models\MarketplaceAccount;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
+use App\Models\Shop;
 use App\Models\User;
+use App\Services\Reporting\FileRecapService;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -41,6 +50,63 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         foreach (['Total Transaksi', 'Success', 'Cancel', 'Return', 'Failed'] as $label) {
             $this->assertStringContainsString('stat-label">' . $label . '<', $html);
         }
+    }
+
+    public function test_tabel_rekap_file_periode_sesuai_desain_dengan_statistik_dan_unduh(): void
+    {
+        $period = ImportPeriod::create([
+            'shop_id' => Shop::first()->id,
+            'period_start' => '2026-10-01', 'period_end' => '2026-10-31',
+            'label' => 'Oktober 2026', 'year' => 2026, 'month' => 10,
+        ]);
+        $file = ImportFile::create([
+            'import_period_id' => $period->id,
+            'shop_id' => Shop::first()->id,
+            'marketplace_account_id' => MarketplaceAccount::first()->id,
+            'file_type' => 'order_all', 'original_name' => 'Order.asli.xlsx',
+            'standard_name' => 'order_all_20261001_20261031.xlsx',
+            'stored_path' => 'imports/order_all.xlsx', 'extension' => 'xlsx',
+            'size_bytes' => 10, 'status' => 'completed', 'total_rows' => 10,
+        ]);
+
+        // Dua baris staging (pesanan sama) + pesanan + 2 item → statistik file.
+        ImportStagingRow::create(['import_file_id' => $file->id, 'row_number' => 1, 'status' => 'applied', 'line_key' => 'k1', 'normalized_json' => ['order_no' => 'ORD-1']]);
+        ImportStagingRow::create(['import_file_id' => $file->id, 'row_number' => 2, 'status' => 'applied', 'line_key' => 'k2', 'normalized_json' => ['order_no' => 'ORD-1']]);
+        $order = SalesOrder::create([
+            'shop_id' => Shop::first()->id,
+            'marketplace_account_id' => MarketplaceAccount::first()->id,
+            'marketplace_order_no' => 'ORD-1',
+        ]);
+        SalesOrderItem::create(['sales_order_id' => $order->id, 'product_name' => 'P1', 'price_after_discount' => '10000.00', 'quantity' => '1.00', 'subtotal' => '10000.00', 'source_line_key' => 'k1', 'last_import_file_id' => $file->id]);
+        SalesOrderItem::create(['sales_order_id' => $order->id, 'product_name' => 'P2', 'price_after_discount' => '5000.00', 'quantity' => '1.00', 'subtotal' => '5000.00', 'source_line_key' => 'k2', 'last_import_file_id' => $file->id]);
+
+        // Statistik per file: 1 pesanan, 2 item, Rp 15.000.
+        $stats = app(FileRecapService::class)->fileStats(collect([$file]));
+        $this->assertSame(1, $stats[$file->id]['orders']);
+        $this->assertSame(2, $stats[$file->id]['items']);
+        $this->assertSame(15000.0, $stats[$file->id]['amount']);
+
+        $html = $this->actingAs($this->admin)->get('/rekap-file?shop=bertamed&year=2026&month=10')->assertOk()->getContent();
+
+        // Kolom sesuai desain.
+        foreach (['No.', 'Nama File', 'Jenis File', 'Tanggal Upload', 'Total Data', 'Total Pesanan', 'Total Item', 'Total Nilai', 'Status Parsing', 'Aksi'] as $th) {
+            $this->assertStringContainsString('>'.$th.'</', $html);
+        }
+        $this->assertStringContainsString('order_all_20261001_20261031.xlsx', $html);
+        $this->assertStringContainsString('>Order All<', $html);           // badge jenis file
+        $this->assertStringContainsString('✓ Berhasil', $html);             // badge status parsing
+        $this->assertStringContainsString('href="'.route('imports.show', $file).'"', $html);
+        $this->assertStringContainsString('href="'.route('imports.download', $file).'"', $html);
+        $this->assertStringContainsString('>Total</', $html);               // baris footer Total
+        $this->assertStringContainsString('Rp 15.000', $html);              // Total Nilai footer
+
+        // Tabel lama (dikelompokkan per jenis file) tidak dipakai lagi.
+        $this->assertStringNotContainsString('File Utama (Order.all)', $html);
+        $this->assertStringNotContainsString('>Waktu Upload<', $html);
+
+        // Unduh file asli berfungsi (Storage difake di TestCase).
+        Storage::disk('local')->put('imports/order_all.xlsx', 'ISI-FILE');
+        $this->get('/hasil-parsing/'.$file->id.'/download')->assertOk()->assertDownload('Order.asli.xlsx');
     }
 
     public function test_sidebar_tanpa_tab_upload_dan_tombol_upload_prefill(): void

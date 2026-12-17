@@ -88,6 +88,7 @@ class RecapFileController extends Controller
             'totals' => $overview['totals'],
             'totalsReady' => $overview['totals'] !== [],
             'files' => $files,
+            'fileStats' => $this->recap->fileStats($files),
             'monthRecap' => $monthRecap,
             'periodStart' => $periodStart,
             'periodEnd' => $periodEnd,

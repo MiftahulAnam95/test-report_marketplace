@@ -33,6 +33,7 @@ Route::middleware(['role'])->group(function (): void {
     Route::get('/hasil-parsing/{importFile}/progress', [ImportController::class, 'progress'])->name('imports.progress');
     Route::get('/hasil-parsing/{importFile}/errors', [ImportController::class, 'errors'])->name('imports.errors');
     Route::get('/hasil-parsing/{importFile}/errors/export', [ImportController::class, 'exportErrors'])->name('imports.errors.export');
+Route::get('/hasil-parsing/{importFile}/download', [ImportController::class, 'download'])->name('imports.download');
     Route::delete('/hasil-parsing/{importFile}', [ImportController::class, 'destroy'])->middleware('role:super_admin,admin_operational')->name('imports.destroy');
 
     // Dashboard Transaksi & daftar transaksi

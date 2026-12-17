@@ -4,7 +4,10 @@ namespace App\Services\Reporting;
 
 use App\Models\ImportFile;
 use App\Models\ImportPeriod;
+use App\Models\ImportStagingRow;
 use App\Models\MarketplaceAccount;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\Shop;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -162,6 +165,68 @@ class FileRecapService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
+    }
+
+    /**
+     * Statistik per file untuk tabel Rekap File Periode (desain):
+     * pesanan yang disentuh file (dari baris staging yang diterapkan),
+     * jumlah item pesanan-pesanan itu, dan total nilainya.
+     *
+     * @param  iterable<ImportFile>  $files
+     * @return array<int, array{orders: int, items: int, amount: float}>
+     */
+    public function fileStats(iterable $files): array
+    {
+        $stats = [];
+        $byId = [];
+        foreach ($files as $file) {
+            $stats[$file->id] = ['orders' => 0, 'items' => 0, 'amount' => 0.0];
+            $byId[$file->id] = $file;
+        }
+        if ($byId === []) {
+            return $stats;
+        }
+
+        // Nomor pesanan per file dari baris staging yang berhasil diterapkan
+        // (berlaku untuk semua jenis file: order_all, cancel, return, failed).
+        $orderNos = [];
+        $staging = ImportStagingRow::query()
+            ->whereIn('import_file_id', array_keys($byId))
+            ->where('status', 'applied')
+            ->get(['import_file_id', 'normalized_json']);
+        foreach ($staging as $row) {
+            $normalized = is_array($row->normalized_json)
+                ? $row->normalized_json
+                : json_decode((string) $row->normalized_json, true);
+            $no = is_array($normalized) ? ($normalized['order_no'] ?? null) : null;
+            if (is_string($no) && $no !== '') {
+                $orderNos[$row->import_file_id][$no] = true;
+            }
+        }
+        unset($staging);
+
+        foreach ($orderNos as $fileId => $nos) {
+            $file = $byId[$fileId] ?? null;
+            if ($file === null) {
+                continue;
+            }
+            $orderIds = SalesOrder::query()
+                ->where('shop_id', $file->shop_id)
+                ->where('marketplace_account_id', $file->marketplace_account_id)
+                ->whereIn('marketplace_order_no', array_keys($nos))
+                ->pluck('id');
+            if ($orderIds->isEmpty()) {
+                continue;
+            }
+            $items = SalesOrderItem::query()->whereIn('sales_order_id', $orderIds);
+            $stats[$fileId] = [
+                'orders' => $orderIds->count(),
+                'items' => (int) (clone $items)->count(),
+                'amount' => (float) (clone $items)->sum('subtotal'),
+            ];
+        }
+
+        return $stats;
     }
 
     /** Apakah bulan ini adalah bulan berjalan? */

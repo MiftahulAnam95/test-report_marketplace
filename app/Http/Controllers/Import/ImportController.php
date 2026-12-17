@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportController extends Controller
 {
@@ -231,6 +232,14 @@ class ImportController extends Controller
     }
 
     /** Daftar error lengkap (halaman). */
+    /** Unduh file asli hasil upload. */
+    public function download(ImportFile $importFile): StreamedResponse
+    {
+        abort_unless(Storage::disk('local')->exists($importFile->stored_path), 404);
+
+        return Storage::disk('local')->download($importFile->stored_path, $importFile->original_name);
+    }
+
     public function errors(Request $request, ImportFile $importFile): View
     {
         $errors = ImportError::query()
