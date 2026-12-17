@@ -90,8 +90,8 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $html = $this->get('/rekap-file')->assertOk()->getContent();
 
         // Grup induk + anak per toko (label dari config marketplace.shops).
-        $this->assertStringContainsString('Rekap data per file', $html);
-        $this->assertStringContainsString('Rekap data per Customer', $html);
+        $this->assertStringContainsString('Rekap Data Per File', $html);
+        $this->assertStringContainsString('Rekap Data Per Customer', $html);
         $this->assertStringContainsString('Rekap data file Bertamed', $html);
         $this->assertStringContainsString('Rekap data file Saimed', $html);
         $this->assertStringContainsString('Rekap data CS Bertamed', $html);
@@ -109,16 +109,23 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
 
         // Aktif: tanpa filter toko → induk menyala; dengan ?shop=siamed → anak menyala.
         $this->assertMatchesRegularExpression('/<button[^>]*app-nav-group-btn is-active[^>]*aria-expanded="true"/', $html);
-        $this->assertStringContainsString('<span>Rekap data per file</span>', $html);
+        $this->assertStringContainsString('<span class="nav-txt">Rekap Data Per File</span>', $html);
         $filtered = $this->get('/rekap-file?shop=siamed')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link is-active" href="[^"]*shop=siamed[^"]*">Rekap data file Saimed<\/a>/', $filtered);
+        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link is-active" href="[^"]*shop=siamed[^"]*">.*?Rekap data file Saimed<\/span>/s', $filtered);
         $this->assertStringNotContainsString('app-nav-group-btn is-active', $filtered);
+
+        // Ikon pada anak grup (file untuk rekap file, users untuk rekap customer).
+        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link[^"]*" href="[^"]*shop=bertamed[^"]*">\s*<span class="nav-ico"/', $html);
+        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link[^"]*" href="[^"]*rekap-customer[^"]*shop=bertamed[^"]*">\s*<span class="nav-ico"/', $html);
+        // Label induk tidak turun baris (nowrap) + ikon anak aktif putih.
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertMatchesRegularExpression('/\.app-nav-group-btn \.nav-txt \{[^}]*white-space: nowrap/', $css);
+        $this->assertStringContainsString('.app-nav-sub-link.is-active .nav-ico svg', $css);
 
         // Fitur buka/tutup dropdown submenu: tombol toggle + aria + sub tersembunyi saat tertutup.
         $this->assertStringContainsString('data-nav-toggle', $html);
         $this->assertStringContainsString('id="nav-sub-recap-file"', $html);
         $this->assertStringContainsString('app-nav-sub is-open', $html); // terbuka di halaman rekap
-        $css = (string) file_get_contents(public_path('assets/css/app.css'));
         $this->assertMatchesRegularExpression('/\.app-nav-sub \{[^}]*display: none/', $css);
         $this->assertStringContainsString('.app-nav-sub.is-open {', $css);
         $js = (string) file_get_contents(public_path('assets/js/app.js'));

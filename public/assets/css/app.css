@@ -79,15 +79,17 @@ a:hover { color: var(--mkt-primary-dark); }
 .nav-ico svg { width: 19px; height: 19px; fill: none; stroke: #4a5b73; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Grup Rekap (induk + sub per toko) — induk tombol buka/tutup */
 .app-nav-group { display: flex; flex-direction: column; gap: 2px; }
-.app-nav-group-btn { border: 0; background: none; width: 100%; font-family: inherit; text-align: left; cursor: pointer; }
+.app-nav-group-btn { border: 0; background: none; width: 100%; font-family: inherit; text-align: left; cursor: pointer; gap: 8px; }
+/* Label induk satu baris (Rekap Data Per Customer tidak turun baris) */
+.app-nav-group-btn .nav-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .nav-chev { width: 14px; height: 14px; flex: 0 0 14px; margin-left: auto; color: #8193ac; transition: transform .18s ease; }
 .app-nav-group-btn[aria-expanded="true"] .nav-chev { transform: rotate(180deg); }
 .app-nav-group-btn.is-active .nav-chev { color: #fff; }
 .app-nav-sub { display: none; flex-direction: column; gap: 2px; margin-top: 1px; }
 .app-nav-sub.is-open { display: flex; }
 .app-nav-sub-link {
-  display: flex; align-items: center;
-  padding: 8px 12px 8px 43px; /* sejajar label induk (12 + 11 gap + 20 ikon) */
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px 8px 43px; /* ikon anak sejajar label induk (12 + 11 gap + 20 ikon) */
   border-radius: var(--mkt-radius-sm);
   color: #55677f;
   font-weight: 500;
@@ -100,6 +102,7 @@ a:hover { color: var(--mkt-primary-dark); }
   color: #fff;
   box-shadow: 0 6px 14px rgba(13, 131, 253, .28);
 }
+.app-nav-sub-link.is-active .nav-ico svg { stroke: #fff; }
 .app-sidebar-spacer { flex: 1; }
 .app-sidebar-foot { font-size: .72rem; color: var(--mkt-muted); padding: 10px 6px 0; border-top: 1px solid var(--mkt-border); }
 

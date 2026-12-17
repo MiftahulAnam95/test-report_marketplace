@@ -44,8 +44,8 @@
         ['key' => 'imports-create', 'label' => 'Upload File', 'url' => route('imports.create'), 'icon' => 'upload'],
         ['key' => 'imports', 'label' => 'Hasil Parsing', 'url' => route('imports.index'), 'icon' => 'database'],
         ['key' => 'transactions-dashboard', 'label' => 'Dashboard Transaksi', 'url' => route('transactions.dashboard'), 'icon' => 'chart'],
-        ['key' => 'recap-file', 'label' => 'Rekap data per file', 'url' => route('recap.file'), 'icon' => 'layers', 'children' => $recapFileChildren],
-        ['key' => 'recap-customer', 'label' => 'Rekap data per Customer', 'url' => route('recap.customer'), 'icon' => 'users', 'children' => $recapCustomerChildren],
+        ['key' => 'recap-file', 'label' => 'Rekap Data Per File', 'url' => route('recap.file'), 'icon' => 'layers', 'child_icon' => 'file', 'children' => $recapFileChildren],
+        ['key' => 'recap-customer', 'label' => 'Rekap Data Per Customer', 'url' => route('recap.customer'), 'icon' => 'users', 'child_icon' => 'users', 'children' => $recapCustomerChildren],
         ['key' => 'mapping', 'label' => 'Mapping Produk', 'url' => route('mapping.index'), 'icon' => 'tag'],
         ['key' => 'tax', 'label' => 'Laporan Pajak', 'url' => route('tax.index'), 'icon' => 'receipt'],
         ['key' => 'activity', 'label' => 'Log Aktivitas', 'url' => route('activity.index'), 'icon' => 'clock'],
@@ -79,12 +79,12 @@
                         <button type="button" class="app-nav-link app-nav-group-btn{{ ! empty($item['parent_active']) ? ' is-active' : '' }}"
                                 data-nav-toggle aria-expanded="{{ ! empty($item['expanded']) ? 'true' : 'false' }}" aria-controls="nav-sub-{{ $item['key'] }}">
                             <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
-                            <span>{{ $item['label'] }}</span>
+                            <span class="nav-txt">{{ $item['label'] }}</span>
                             <svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </button>
                         <div class="app-nav-sub{{ ! empty($item['expanded']) ? ' is-open' : '' }}" id="nav-sub-{{ $item['key'] }}">
                             @foreach ($item['children'] as $child)
-                                <a class="app-nav-sub-link {{ ! empty($child['active']) ? 'is-active' : '' }}" href="{{ $child['url'] }}">{{ $child['label'] }}</a>
+                                <a class="app-nav-sub-link {{ ! empty($child['active']) ? 'is-active' : '' }}" href="{{ $child['url'] }}"><span class="nav-ico" aria-hidden="true"><x-icon :name="$item['child_icon']" /></span><span>{{ $child['label'] }}</span></a>
                             @endforeach
                         </div>
                     </div>
