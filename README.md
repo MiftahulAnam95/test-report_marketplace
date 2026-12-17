@@ -147,7 +147,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **106 tes, 892 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **109 tes, 898 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -159,7 +159,7 @@ perbandingan periode, ETA progress.
 | `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON, + skenario DB lama tanpa `tax_configurations` (gagal rapi tanpa FK kaskade → migrasi upgrade → upload ulang pulih) |
 | `tests/Feature/ImportWorkerAutostartTest.php` | self-healing worker antrean: `import:work` singleton (flock `storage/framework/import-worker.lock` — keluar bila sudah ada yang hidup) + endpoint progress menyalakan ulang worker otomatis, agar komputer yang servernya dimulai tanpa `serve.bat` tidak macet di "Menunggu antrean worker..." |
 | `tests/Feature/TaxConfigUpgradeTest.php` | migrasi `000007` idempoten: membuat `tax_configurations`/`transaction_financials` bila hilang, menambah kolom `tax_configuration_id`/`source` pada `transaction_financials` versi lama, aman dijalankan berulang |
-| `tests/Feature/ImportSupportingFilesTest.php` | Cancel hanya melengkapi pesanan (tidak membuat transaksi), prioritas cancel, Failed Delivery + kompensasi, Return terpisah & multi-return per pesanan, urutan file salah, upload ulang pendukung |
+| `tests/Feature/ImportSupportingFilesTest.php` | Cancel hanya melengkapi pesanan (tidak membuat transaksi), prioritas cancel, Failed Delivery + kompensasi, Return terpisah & multi-return per pesanan, urutan file salah, upload ulang pendukung  + sniff isi file (magic bytes) sehingga file return ekstensi `.xls` berisi XLSX/CSV/HTML tetap terbaca — bukan gagal "not recognised as an OLE file" |
 | `tests/Feature/ReportingTest.php` | ringkasan status internal, filter toko & rentang tanggal, tren 12 bulan, status, produk, customer, rekap per customer (paginasi/sort/cari/detail), rekap per file, ekspor Excel/CSV |
 | `tests/Feature/ReportingFiltersAndComparisonTest.php` | **baru**: filter marketplace di semua laporan (order, item, return, file, customer), sanitasi parameter marketplace, rentang tanggal `from`/`to`, ringkasan & tren pembanding (bulan/tahun/rentang), halaman dengan filter baru, ETA progress |
 | `tests/Feature/AuthAndPagesTest.php` | tanpa login semua halaman terbuka (pengguna lokal tidak disimpan), rute `/login` & `/logout` sudah 404, topbar tanpa tombol Keluar, upload/pengaturan tercatat atas nama "Miftahul Anam", mode `sso` menolak akses, user nonaktif ditolak, matriks hak akses 3 role, hash password tidak bocor ke HTML, header keamanan, halaman Pengaturan |

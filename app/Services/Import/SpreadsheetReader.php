@@ -2,8 +2,10 @@
 
 namespace App\Services\Import;
 
+use PhpOffice\PhpSpreadsheet\Reader\Html as HtmlReader;
 use PhpOffice\PhpSpreadsheet\Reader\Xls as XlsReader;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx as XlsxReader;
+use PhpOffice\PhpSpreadsheet\Reader\Xml as XmlReader;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use RuntimeException;
@@ -28,18 +30,58 @@ class SpreadsheetReader
      */
     public function rows(): \Generator
     {
-        $ext = self::extension($this->absolutePath);
         if (! is_file($this->absolutePath)) {
             throw new RuntimeException('File tidak ditemukan: '.basename($this->absolutePath));
         }
 
-        if ($ext === 'csv' || $ext === 'txt') {
+        // Deteksi format dari ISI file, bukan ekstensi: file ekspor (mis. return)
+        // sering berupa XLSX/CSV/HTML yang namanya .xls — paksa pembaca Xls lalu
+        // gagal dengan pesan "not recognised as an OLE file".
+        $format = $this->detectFormat();
+
+        if ($format === 'csv') {
             yield from $this->csvRows();
 
             return;
         }
 
-        yield from $this->spreadsheetRows($ext);
+        yield from $this->spreadsheetRows($format);
+    }
+
+    /**
+     * Sniff format dari magic bytes / awal isi file.
+     *
+     * @return 'xlsx'|'xls'|'html'|'xml'|'csv'
+     */
+    private function detectFormat(): string
+    {
+        $head = (string) @file_get_contents($this->absolutePath, false, null, 0, 4096);
+        if ($head === '') {
+            return 'csv';
+        }
+
+        // ZIP (xlsx/ods) — PK\x03\x04 normal, PK\x05\x06 kosong, PK\x07\x08 spanned.
+        if (str_starts_with($head, "PK\x03\x04") || str_starts_with($head, "PK\x05\x06") || str_starts_with($head, "PK\x07\x08")) {
+            return 'xlsx';
+        }
+        // OLE2 compound file (xls lawas).
+        if (str_starts_with($head, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")) {
+            return 'xls';
+        }
+
+        $probe = str_replace("\xEF\xBB\xBF", '', $head); // buang BOM UTF-8
+        $low = strtolower(ltrim($probe));
+        $first1k = substr($low, 0, 1024);
+        if (str_starts_with($low, '<!doctype html') || str_starts_with($low, '<html') || str_contains($first1k, '<table')) {
+            return 'html';
+        }
+        if (str_starts_with($low, '<?xml')) {
+            // SpreadsheetML 2003; XML lain (template, dsb.) perlakukan sebagai teks.
+            return str_contains($low, 'spreadsheetml') ? 'xml' : 'csv';
+        }
+
+        // Termasuk CSV/teks yang ekstensinya .xls/.xlsx.
+        return 'csv';
     }
 
     /** @return \Generator<int, array<int, mixed>> */
@@ -102,14 +144,16 @@ class SpreadsheetReader
     }
 
     /** @return \Generator<int, array<int, mixed>> */
-    private function spreadsheetRows(string $ext): \Generator
+    private function spreadsheetRows(string $format): \Generator
     {
         if (! class_exists(IOFactory::class)) {
             throw new RuntimeException('PhpSpreadsheet belum terpasang. Jalankan composer install.');
         }
-        $reader = match ($ext) {
+        $reader = match ($format) {
             'xlsx' => new XlsxReader(),
             'xls' => new XlsReader(),
+            'html' => new HtmlReader(),
+            'xml' => new XmlReader(),
             default => IOFactory::createReaderForFile($this->absolutePath),
         };
         $reader->setReadDataOnly(true);

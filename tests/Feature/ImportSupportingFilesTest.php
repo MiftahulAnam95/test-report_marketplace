@@ -223,4 +223,42 @@ class ImportSupportingFilesTest extends TestCase
         $this->assertSame(ImportFile::STATUS_COMPLETED, $file->status);
         $this->assertSame('Alasan revisi', SalesOrder::where('marketplace_order_no', 'A1')->value('cancel_reason'));
     }
+
+    /**
+     * File return ekspor sering keliru ekstensi (.xls padahal isinya XLSX/CSV/HTML).
+     * Pembaca kini sniff isi file, bukan ekstensi — tidak lagi gagal
+     * "not recognised as an OLE file".
+     */
+    public function test_return_ekstensi_xls_isi_xlsx_tetap_dibaca(): void
+    {
+        $file = $this->store($this->makeXlsx($this->returnHeaders(), [
+            ['RET-1', 'A1', '2026-10-01 10:00:00', 'Produk A', 'M', '1', 'Dikembalikan', 'Return Barang', 'Rusak', '25.000', '2026-10-03 10:00:00', 'Diterima'],
+        ], 'Return.xls'), 'return');
+
+        $this->assertNotSame(ImportFile::STATUS_FAILED, $file->status);
+        $this->assertSame('RET-1', SalesReturn::firstOrFail()->marketplace_return_no);
+    }
+
+    public function test_return_csv_dengan_ekstensi_xls_tetap_dibaca(): void
+    {
+        $file = $this->store($this->makeCsv($this->returnHeaders(), [
+            ['RET-2', 'A9', '2026-10-02 09:00:00', 'Produk B', 'L', '2', 'Dikembalikan', 'Return Barang', 'Tidak sesuai', '50.000', '2026-10-04 09:00:00', 'Diterima'],
+        ], 'Return.xls'), 'return');
+
+        $this->assertNotSame(ImportFile::STATUS_FAILED, $file->status);
+        $this->assertSame('RET-2', SalesReturn::firstOrFail()->marketplace_return_no);
+    }
+
+    public function test_return_html_dengan_ekstensi_xls_tetap_dibaca(): void
+    {
+        $html = '<html><body><table>'
+            .'<tr>'.implode('', array_map(static fn ($h) => '<th>'.$h.'</th>', $this->returnHeaders())).'</tr>'
+            .'<tr><td>RET-3</td><td>A7</td><td>2026-10-03 08:00:00</td><td>Produk C</td><td>S</td><td>1</td><td>Dikembalikan</td><td>Return Barang</td><td>Rusak</td><td>15.000</td><td>2026-10-05 08:00:00</td><td>Diterima</td></tr>'
+            .'</table></body></html>';
+        $upload = UploadedFile::fake()->createWithContent('Return.xls', $html);
+        $file = $this->store($upload, 'return');
+
+        $this->assertNotSame(ImportFile::STATUS_FAILED, $file->status);
+        $this->assertSame('RET-3', SalesReturn::firstOrFail()->marketplace_return_no);
+    }
 }
