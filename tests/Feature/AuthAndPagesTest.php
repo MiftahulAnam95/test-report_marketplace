@@ -47,7 +47,7 @@ class AuthAndPagesTest extends TestCase
     {
         $response = $this->get('/');
         $response->assertOk();
-        $response->assertSee('Tanpa Login');
+        $response->assertSee('Miftahul Anam');
         $response->assertDontSee('Keluar');
         $response->assertDontSee('action="'.url('/logout').'"', false);
         $response->assertSee('Login dinonaktifkan sementara');
@@ -64,7 +64,7 @@ class AuthAndPagesTest extends TestCase
         ])->assertRedirect();
         $created = User::where('email', 'stafbaru@example.test')->firstOrFail();
         $this->assertSame(User::ROLE_STAFF, $created->role);
-        $this->assertDatabaseHas('activity_logs', ['action' => 'data_change', 'subject_id' => $created->id, 'user_id' => null, 'user_name' => 'Tanpa Login']);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'data_change', 'subject_id' => $created->id, 'user_id' => null, 'user_name' => 'Miftahul Anam']);
     }
 
     public function test_upload_lewat_http_tanpa_login_tercatat_atas_nama_pengguna_lokal(): void
@@ -80,8 +80,8 @@ class AuthAndPagesTest extends TestCase
         $response->assertOk()->assertJsonStructure(['id', 'status', 'redirect']);
         $file = ImportFile::findOrFail($response->json('id'));
         $this->assertNull($file->uploaded_by);
-        $this->assertSame('Tanpa Login', $file->uploaded_by_name);
-        $this->assertDatabaseHas('activity_logs', ['action' => 'upload_file', 'subject_id' => $file->id, 'user_id' => null, 'user_name' => 'Tanpa Login']);
+        $this->assertSame('Miftahul Anam', $file->uploaded_by_name);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'upload_file', 'subject_id' => $file->id, 'user_id' => null, 'user_name' => 'Miftahul Anam']);
         $this->assertDatabaseHas('activity_logs', ['action' => 'import_completed', 'subject_id' => $file->id]);
     }
 
