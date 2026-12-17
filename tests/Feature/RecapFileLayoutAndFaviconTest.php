@@ -43,6 +43,31 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         }
     }
 
+    public function test_daftar_periode_upload_carousel_5_kartu_dengan_tombol(): void
+    {
+        $html = $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')->assertOk()->getContent();
+
+        // Tombol geser (‹ ›) di kiri/kanan track, prev mulai dalam keadaan disabled.
+        $this->assertStringContainsString('type="button" id="monthsPrev"', $html);
+        $this->assertStringContainsString('type="button" id="monthsNext"', $html);
+        $this->assertMatchesRegularExpression('/id="monthsPrev"[^>]*disabled/', $html);
+        $this->assertStringNotContainsString('id="monthsNext" disabled', $html);
+
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        // Track horizontal scroll + kartu selebar 5 per layar (bukan grid 6/4/2).
+        $this->assertMatchesRegularExpression('/\.months-track \{[^}]*overflow-x: auto/', $css);
+        $this->assertMatchesRegularExpression('/\.months-track \.month-card \{[^}]*calc\(\(100% - 48px\) \/ 5\)/', $css);
+        $this->assertStringContainsString('.months-track::-webkit-scrollbar', $css);
+        $this->assertDoesNotMatchRegularExpression('/\.months-track \{[^}]*grid-template-columns/', $css);
+
+        // Logika geser ada di app.js (tanpa inline script — CSP).
+        $js = (string) file_get_contents(public_path('assets/js/app.js'));
+        $this->assertStringContainsString("getElementById('monthsPrev')", $js);
+        $this->assertStringContainsString("getElementById('monthsNext')", $js);
+        $this->assertStringContainsString('mTrack.scrollBy({ left: -mTrack.clientWidth', $js);
+        $this->assertStringContainsString('mTrack.scrollBy({ left: mTrack.clientWidth', $js);
+    }
+
     public function test_favicon_memakai_logo_sistem(): void
     {
         $html = $this->actingAs($this->admin)->get('/rekap-file')->assertOk()->getContent();
