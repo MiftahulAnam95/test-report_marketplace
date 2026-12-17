@@ -14,6 +14,16 @@
     });
   }
 
+  // Buka/tutup submenu grup sidebar (Rekap data per file / per Customer)
+  document.querySelectorAll('[data-nav-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      var sub = document.getElementById(btn.getAttribute('aria-controls') || '');
+      if (sub) sub.classList.toggle('is-open', !open);
+    });
+  });
+
   // Form filter yang langsung tersubmit saat pilihan berubah (tanpa atribut onchange inline — CSP)
   document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
     el.addEventListener('change', function () { if (el.form) el.form.submit(); });
