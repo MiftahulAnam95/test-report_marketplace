@@ -110,7 +110,7 @@
                 <input type="search" name="q" value="{{ request()->routeIs('transactions.index') ? request('q') : '' }}" placeholder="Cari pesanan, no. resi, username, atau nama produk..." aria-label="Pencarian global">
             </form>
             <div class="topbar-spacer"></div>
-            <a class="topbar-chip" href="{{ route('recap.file') }}" title="Buka Rekap per File">
+            <a class="topbar-chip" href="{{ route('recap.file') }}" title="Buka Rekap Per File">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
                 <span>{{ $topbarRange ?? now()->startOfMonth()->format('d M Y').' – '.now()->endOfMonth()->format('d M Y') }}</span>
             </a>

@@ -72,7 +72,7 @@
     }
   };
 
-  // Carousel "Daftar Periode Upload" (Rekap per File): tampil 5 kartu,
+  // Carousel "Daftar Periode Upload" (Rekap Per File): tampil 5 kartu,
   // geser per halaman dengan tombol ‹ › di kiri/kanan track.
   var mTrack = document.getElementById('monthsTrack');
   var mPrev = document.getElementById('monthsPrev');

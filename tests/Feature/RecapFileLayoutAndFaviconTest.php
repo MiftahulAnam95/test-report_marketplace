@@ -6,7 +6,7 @@ use App\Models\User;
 use Tests\TestCase;
 
 /**
- * Halaman Rekap per File: urutan section sesuai desain
+ * Halaman Rekap Per File: urutan section sesuai desain
  * (Daftar Periode Upload → kartu statistik → Rekap File Periode)
  * dan favicon memakai logo sistem.
  */
