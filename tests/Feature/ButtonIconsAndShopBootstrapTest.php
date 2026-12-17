@@ -91,11 +91,11 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
 
         // Grup induk + anak per toko (label dari config marketplace.shops).
         $this->assertStringContainsString('Rekap Data Per File', $html);
-        $this->assertStringContainsString('Rekap Data Per Customer', $html);
-        $this->assertStringContainsString('Rekap data file Bertamed', $html);
-        $this->assertStringContainsString('Rekap data file Saimed', $html);
-        $this->assertStringContainsString('Rekap data CS Bertamed', $html);
-        $this->assertStringContainsString('Rekap data CS Saimed', $html);
+        $this->assertStringContainsString('Rekap Data Per CS', $html);
+        $this->assertStringContainsString('Rekap Data Bertamed', $html);
+        $this->assertStringContainsString('Rekap Data Saimed', $html);
+        $this->assertStringContainsString('Rekap CS Bertamed', $html);
+        $this->assertStringContainsString('Rekap CS Saimed', $html);
 
         // Anak memakai kode toko di URL (slug 'siamed' tetap untuk kompatibilitas data lama).
         $this->assertStringContainsString('href="'.route('recap.file', ['shop' => 'bertamed']).'"', $html);
@@ -111,7 +111,7 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertMatchesRegularExpression('/<button[^>]*app-nav-group-btn is-active[^>]*aria-expanded="true"/', $html);
         $this->assertStringContainsString('<span class="nav-txt">Rekap Data Per File</span>', $html);
         $filtered = $this->get('/rekap-file?shop=siamed')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link is-active" href="[^"]*shop=siamed[^"]*">.*?Rekap data file Saimed<\/span>/s', $filtered);
+        $this->assertMatchesRegularExpression('/<a class="app-nav-sub-link is-active" href="[^"]*shop=siamed[^"]*">.*?Rekap Data Saimed<\/span>/s', $filtered);
         $this->assertStringNotContainsString('app-nav-group-btn is-active', $filtered);
 
         // Ikon pada anak grup (file untuk rekap file, users untuk rekap customer).
