@@ -106,6 +106,7 @@ class ProcessImportChunk implements ShouldQueue
                     };
                 } catch (RowInvalidException $e) {
                     $failed++;
+                    $applier->invalidateOrderCache(); // rollback → jangan pakai model basi di baris berikutnya
                     $staging->update(['status' => 'invalid', 'error_text' => $e->getMessage()]);
                     DB::table('import_errors')->insert([
                         'import_file_id' => $file->id,
@@ -119,6 +120,7 @@ class ProcessImportChunk implements ShouldQueue
                     ]);
                 } catch (Throwable $e) {
                     $failed++;
+                    $applier->invalidateOrderCache(); // rollback → jangan pakai model basi di baris berikutnya
                     $staging->update(['status' => 'invalid', 'error_text' => mb_substr($e->getMessage(), 0, 60000)]);
                     DB::table('import_errors')->insert([
                         'import_file_id' => $file->id,
