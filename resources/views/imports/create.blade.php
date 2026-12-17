@@ -93,10 +93,6 @@
                         <button class="btn btn-mkt-primary" type="submit" id="uploadSubmit"><x-icon name="upload" /> Upload &amp; Proses</button>
                         <a class="btn btn-mkt-outline" href="{{ route('imports.index') }}">Batal</a>
                     </div>
-                    <div class="progress-box mt-3 d-none" id="uploadProgress">
-                        <div class="d-flex justify-content-between small-mkt mb-1"><span id="uploadProgressText">Mengunggah file...</span><span id="uploadProgressPct"></span></div>
-                        <div class="progress-mkt"><span id="uploadProgressBar" style="width:0%"></span></div>
-                    </div>
                 </form>
             </div>
         </div>

@@ -20,8 +20,8 @@ class UploadProgressModalTest extends TestCase
         $this->assertStringContainsString('id="uploadSubmit"', $html);
         $this->assertStringContainsString('assets/js/import.js', $html);
         $this->assertStringContainsString('sweetalert2.all.min.js', $html);
-        // Progress bar halaman (tetap ada) + tanpa inline script/onclick.
-        $this->assertStringContainsString('id="uploadProgressBar"', $html);
+        // Progress bar hanya di modal SweetAlert2 — tidak ada box progress di halaman + tanpa inline script/onclick.
+        $this->assertStringNotContainsString('id="uploadProgress"', $html);
         $this->assertStringNotContainsString('onclick=', $html);
     }
 
@@ -46,9 +46,9 @@ class UploadProgressModalTest extends TestCase
         $this->assertStringContainsString("setProgress(100, 'File terkirim", $js);
         $this->assertStringContainsString('classList.toggle(\'is-indeterminate\'', $js);
 
-        // Fungsi setProgress memperbarui modal dan progress bar halaman.
+        // Fungsi setProgress memperbarui elemen modal saja (tidak ada referensi ke progress bar halaman).
         $this->assertStringContainsString("getElementById('swalUploadBar')", $js);
-        $this->assertStringContainsString("getElementById('uploadProgressBar')", $js);
+        $this->assertStringNotContainsString("getElementById('uploadProgress", $js);
         $this->assertStringContainsString("swPct.textContent = indeterminate ? 'Memproses...' : pct + '%'", $js);
 
         // Tidak ada template/perpindahan role yang memblokir; tombol tidak terkunci saat sukses.
