@@ -36,6 +36,21 @@ class WorkImportQueue extends Command
         $isWindows = DIRECTORY_SEPARATOR === '\\';
         $php = PHP_BINARY;
 
+        if (! $once) {
+            // Singleton: hanya satu proses import:work yang hidup. flock otomatis
+            // dilepas OS saat proses mati, jadi worker baru bisa mengambil alih.
+            $lockHandle = @fopen(storage_path('framework/import-worker.lock'), 'c');
+            if ($lockHandle === false || ! @flock($lockHandle, LOCK_EX | LOCK_NB)) {
+                $this->info('Worker antrean import sudah berjalan di proses lain — keluar.');
+                if (is_resource($lockHandle)) {
+                    @fclose($lockHandle);
+                }
+
+                return self::SUCCESS;
+            }
+            // $lockHandle sengaja tidak ditutup: dipegang selama command hidup.
+        }
+
         if ($once) {
             // Proses berurutan sampai antrean kosong (dipakai tes & satu kali jalan).
             $guard = 0;

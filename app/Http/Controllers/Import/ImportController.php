@@ -99,6 +99,8 @@ class ImportController extends Controller
             return back()->withInput()->withErrors(['file' => $e->errors]);
         }
 
+        $this->ensureImportWorker();
+
         if ($request->expectsJson()) {
             return response()->json(['id' => $file->id, 'status' => $file->status, 'redirect' => route('imports.show', $file)]);
         }
@@ -167,7 +169,47 @@ class ImportController extends Controller
     /** JSON progress nyata (dipakai polling di halaman detail & daftar). */
     public function progress(ImportFile $importFile): JsonResponse
     {
+        // Self-healing: bila worker tidak hidup (mis. server dimulai tanpa
+        // serve.bat / worker mati), polling ini menyalakan ulang otomatis.
+        $this->ensureImportWorker();
+
         return response()->json($this->progressPayload($importFile));
+    }
+
+    /**
+     * Nyalakan worker antrean (import:work) bila belum ada yang hidup.
+     * Singleton via lock flock di command-nya, jadi aman dipanggil tiap poll.
+     */
+    private function ensureImportWorker(): void
+    {
+        if (config('queue.default') === 'sync' || app()->environment('testing')) {
+            return;
+        }
+
+        $lockPath = storage_path('framework/import-worker.lock');
+        @mkdir(dirname($lockPath), 0775, true);
+        $fh = @fopen($lockPath, 'c');
+        if ($fh === false) {
+            return;
+        }
+
+        if (@flock($fh, LOCK_EX | LOCK_NB)) {
+            // Tidak ada worker hidup → lepaskan lock lalu spawn.
+            @flock($fh, LOCK_UN);
+            @fclose($fh);
+
+            $cmd = escapeshellarg(PHP_BINARY).' '.escapeshellarg(base_path('artisan')).' import:work';
+            if (DIRECTORY_SEPARATOR === '\\') {
+                @pclose(@popen('start /B "" '.$cmd, 'r'));
+            } else {
+                @exec($cmd.' > /dev/null 2>&1 &');
+            }
+
+            return;
+        }
+
+        // Lock terpegang → worker sedang hidup.
+        @fclose($fh);
     }
 
     private function progressPayload(ImportFile $importFile): array
