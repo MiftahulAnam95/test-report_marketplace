@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Report;
 
 use App\Http\Controllers\Controller;
 use App\Models\ImportFile;
+use App\Models\SalesOrder;
 use App\Services\Reporting\ExcelExporter;
 use App\Services\Reporting\FileRecapService;
 use App\Services\Reporting\ReportFilter;
@@ -101,6 +102,78 @@ class RecapFileController extends Controller
             'isCurrentMonth' => $this->recap->isCurrentMonth($year, $month),
             'fileTypes' => config('marketplace.file_types', []),
             'databaseError' => $databaseError,
+        ]);
+    }
+
+    /** Daftar transaksi (detail) untuk tombol "Details Rekap File": filter periode/toko + cari + kategori + file. */
+    public function transactions(Request $request): View
+    {
+        $shops = $this->recap->shopOptions();
+        $shopCode = $this->cleanShop((string) $request->query('shop', ''), $shops);
+        $shopId = null;
+        $shopName = '';
+        foreach ($shops as $s) {
+            if ($s['code'] === $shopCode) {
+                $shopId = $s['id'];
+                $shopName = (string) $s['name'];
+                break;
+            }
+        }
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
+        $year = $this->cleanYear($request->query('year')) ?? (int) now()->format('Y');
+        $month = $this->cleanMonth($request->query('month')) ?? (int) now()->format('n');
+        [$periodStart, $periodEnd] = $this->recap->periodRange($year, $month);
+
+        $files = collect();
+        try {
+            $files = $this->recap->monthFiles($year, $month, $shopId, $marketplace);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        $allowedStatus = array_keys((array) config('marketplace.status_labels', []));
+        $status = in_array((string) $request->query('status'), $allowedStatus, true) ? (string) $request->query('status') : '';
+        $fileId = (int) $request->query('file', 0);
+        $selectedFile = $fileId > 0 ? $files->firstWhere('id', $fileId) : null;
+        $fileId = $selectedFile !== null ? (int) $selectedFile->id : 0;
+
+        $endExclusive = CarbonImmutable::parse($periodEnd)->addDay()->format('Y-m-d').' 00:00:00';
+        $query = SalesOrder::query()
+            ->with(['items:id,sales_order_id,product_name,sku,variation,quantity,subtotal,price_after_discount,last_import_file_id'])
+            ->where('order_created_at', '>=', $periodStart.' 00:00:00')
+            ->where('order_created_at', '<', $endExclusive)
+            ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)))
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->when($fileId > 0, fn ($q) => $q->whereHas('items', fn ($i) => $i->where('last_import_file_id', $fileId)));
+
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(function ($q) use ($like): void {
+                $q->where('marketplace_order_no', 'like', $like)
+                    ->orWhere('buyer_username', 'like', $like)
+                    ->orWhere('tracking_no', 'like', $like)
+                    ->orWhereHas('items', fn ($i) => $i->where('product_name', 'like', $like)->orWhere('sku', 'like', $like));
+            });
+        }
+
+        $orders = $query->orderByDesc('order_created_at')->orderByDesc('id')->limit(5000)->get();
+
+        return view('reports.recap-file-transactions', [
+            'orders' => $orders,
+            'files' => $files,
+            'selectedFile' => $selectedFile,
+            'q' => $search,
+            'status' => $status,
+            'statuses' => (array) config('marketplace.status_labels', []),
+            'shopCode' => $shopCode,
+            'shopName' => $shopName,
+            'marketplace' => $marketplace,
+            'year' => $year,
+            'month' => $month,
+            'monthLabel' => period_label_id($year, $month),
+            'backParams' => array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'year' => $year, 'month' => $month]),
         ]);
     }
 
