@@ -197,7 +197,8 @@ class ReportingTest extends TestCase
     public function test_halaman_rekap_customer_dan_file_tampil_dengan_data(): void
     {
         $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10&sort=subtotal&dir=desc')
-            ->assertOk()->assertSee('budi')->assertSee('siti')->assertSee('andi');
+            ->assertOk()->assertSee('budi')->assertSee('siti')->assertSee('andi')
+            ->assertSee('<th>No.</th>', false); // kolom nomor urut
 
         $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10&customer=budi')
             ->assertOk()->assertSee('A1');
