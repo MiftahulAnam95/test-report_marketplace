@@ -98,7 +98,6 @@
                 </tbody>
             </table>
         </div>
-        @include('partials.pagination', ['paginator' => $mappings])
     </div>
 </div>
 

@@ -1,0 +1,146 @@
+/**
+ * Inisialisasi DataTables untuk semua tabel data (table-mkt).
+ *
+ * - Deteksi tipe khusus agar sorting benar: tanggal "15 Oct 2026 14:30"/ISO,
+ *   uang "Rp 15.000", dan angka berformat "1.234".
+ * - Paging otomatis hanya bila baris > 10; info & pencarian selalu tampil.
+ * - Urutan awal mengikuti urutan server (order: []), klik header utk sorting.
+ * - Dipanggil ulang oleh transaksi.js untuk tabel di dalam panel detail.
+ */
+(function () {
+  'use strict';
+
+  var MONTHS = {
+    jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7,
+    agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12
+  };
+
+  var RE_IDR = /^Rp\s?[\d.,]+$/i;
+  var RE_DOTTED_INT = /^\d{1,3}(?:\.\d{3})+$/;
+  var RE_PLAIN_INT = /^\d+$/;
+  var RE_DMY = /^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+  var RE_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+
+  function parseDmy(s) {
+    var m = RE_DMY.exec(s);
+    if (!m) return null;
+    var mo = MONTHS[m[2].toLowerCase().slice(0, 3)];
+    if (!mo) return null;
+    return Date.UTC(+m[3], mo - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  }
+
+  function parseIso(s) {
+    var m = RE_ISO.exec(s);
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  }
+
+  function registerTypes(DataTable) {
+    if (window.__mktDtTypes) return;
+    window.__mktDtTypes = true;
+
+    DataTable.type('mkt-date', {
+      detect: function (d) {
+        if (typeof d !== 'string') return false;
+        var s = d.trim();
+        return (RE_DMY.test(s) || RE_ISO.test(s)) ? 'mkt-date' : false;
+      },
+      order: {
+        pre: function (d) {
+          if (typeof d !== 'string') return null;
+          var s = d.trim();
+          var v = parseDmy(s);
+          return v !== null ? v : parseIso(s);
+        }
+      }
+    });
+
+    // Uang "Rp 15.000" → angka.
+    DataTable.type('mkt-idr', {
+      detect: function (d) {
+        return (typeof d === 'string' && RE_IDR.test(d.trim())) ? 'mkt-idr' : false;
+      },
+      order: {
+        pre: function (d) {
+          if (typeof d !== 'string') return null;
+          var n = parseFloat(d.replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+          return isNaN(n) ? null : n;
+        }
+      }
+    });
+
+    // Angka berformat Indonesia: "1.234" (pemisah ribuan titik) & "15".
+    // Dipasang sebelum deteksi numerik bawaan supaya "1.500" tidak dibaca 1.5.
+    DataTable.type('mkt-int', {
+      detect: function (d) {
+        if (typeof d !== 'string') return false;
+        var s = d.trim();
+        return (RE_DOTTED_INT.test(s) || RE_PLAIN_INT.test(s)) ? 'mkt-int' : false;
+      },
+      order: {
+        pre: function (d) {
+          if (typeof d !== 'string') return null;
+          var n = parseFloat(d.replace(/\./g, '').replace(',', '.'));
+          return isNaN(n) ? null : n;
+        }
+      }
+    });
+  }
+
+  var LANGUAGE = {
+    search: 'Cari:',
+    lengthMenu: 'Tampilkan _MENU_ data',
+    info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+    infoEmpty: 'Menampilkan 0 data',
+    infoFiltered: '(disaring dari _MAX_ data)',
+    zeroRecords: 'Tidak ada data yang cocok',
+    paginate: { first: '«', last: '»', next: '›', previous: '‹' }
+  };
+
+  function initTables(scope) {
+    if (!window.DataTable) return;
+    var root = scope && scope.querySelectorAll ? scope : document;
+    var tables = root.querySelectorAll('table.table-mkt');
+    Array.prototype.forEach.call(tables, function (t) {
+      try {
+        if (window.DataTable.isDataTable(t)) return;
+
+        var noSort = [];
+        Array.prototype.forEach.call(t.querySelectorAll('thead th'), function (th, i) {
+          if (!th.textContent.trim()) noSort.push(i); // kolom aksi tanpa judul
+        });
+        var rowCount = t.querySelectorAll('tbody tr').length;
+
+        new window.DataTable(t, {
+          pageLength: 10,
+          lengthMenu: [10, 25, 50, 100],
+          paging: rowCount > 10,
+          info: true,
+          searching: true,
+          ordering: true,
+          order: [], // pertahankan urutan server saat halaman dibuka
+          autoWidth: false,
+          columnDefs: [{ orderable: false, targets: noSort }],
+          language: LANGUAGE
+        });
+      } catch (e) {
+        // Satu tabel gagal tidak boleh merusak halaman lain.
+        if (window.console && console.warn) console.warn('DataTables init gagal:', e);
+      }
+    });
+  }
+
+  window.mktInitDataTables = initTables;
+
+  function boot() {
+    if (!window.DataTable) return;
+    registerTypes(window.DataTable);
+    initTables(document);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();

@@ -106,7 +106,6 @@
                 </tbody>
             </table>
         </div>
-        @include('partials.pagination', ['paginator' => $files])
     </div>
 </div>
 @endsection

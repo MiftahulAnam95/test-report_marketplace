@@ -19,7 +19,7 @@ class ActivityLogController extends Controller
         $logs = ActivityLog::query()
             ->when($action !== '', fn ($q) => $q->where('action', $action))
             ->orderByDesc('created_at')->orderByDesc('id')
-            ->paginate(30)->withQueryString();
+            ->get();
 
         return view('reports.activity', [
             'logs' => $logs,

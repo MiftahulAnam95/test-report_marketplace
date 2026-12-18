@@ -7,7 +7,7 @@
     <span class="page-head-icon"><x-icon name="chart" /></span>
     <div>
         <h1 class="page-title">Daftar Transaksi</h1>
-        <p class="page-sub">{{ $filter->label() }} · {{ $filter->rangeLabel() }} · pencarian, filter, sorting, pagination server-side</p>
+        <p class="page-sub">{{ $filter->label() }} · {{ $filter->rangeLabel() }} · pencarian, filter, sorting (DataTables)</p>
     </div>
     <div class="page-head-actions">
         <a class="btn btn-mkt-outline btn-sm" href="{{ route('transactions.dashboard', request()->except(['q','status','sort','dir','page'])) }}">Dashboard Transaksi</a>
@@ -116,7 +116,6 @@
                 </tbody>
             </table>
         </div>
-        @include('partials.pagination', ['paginator' => $orders])
     </div>
 </div>
 

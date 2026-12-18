@@ -41,7 +41,7 @@ class RecapCustomerController extends Controller
 
         $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
         try {
-            $data = $this->customers->paginate($filter, ['search' => $search, 'sort' => $sort, 'dir' => $dir], $page, 25);
+            $data = $this->customers->paginate($filter, ['search' => $search, 'sort' => $sort, 'dir' => $dir], 1, 100000); // semua baris → DataTables
         } catch (\Throwable $e) {
             $data = ['rows' => [], 'total' => 0, 'page' => 1, 'per_page' => 25, 'last_page' => 1];
         }

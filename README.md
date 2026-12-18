@@ -72,7 +72,8 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 | Upload File | Unggah 4 jenis file Shopee: `order_all`, `order_cancelled`, `order_failed_delivery`, `order_return`. Wajib pilih Toko, Marketplace, Periode, Jenis file. Tombol **Upload & Proses** menampilkan progress bar nyata **hanya di modal SweetAlert2** (persentase byte terkirim dari `xhr.upload.onprogress`, lalu mode indeterminate saat server memvalidasi header & membuat antrean) — tidak ada progress bar tambahan di halaman. |
 | Hasil Parsing | Daftar semua file (filter toko/marketplace/jenis/status) + progress nyata (polling + estimasi sisa waktu/ETA), detail per baris, daftar error yang dapat diunduh (CSV), hapus record (transaksi tidak ikut terhapus). |
 | Dashboard Transaksi | Visualisasi transaksi dari agregasi SQL (status, tren, toko). |
-| Transaksi | Daftar transaksi server-side (cari, filter toko/marketplace/status/tanggal, sort, paginasi), detail JSON modal, ekspor Excel. |
+| Transaksi | Daftar transaksi (filter toko/marketplace/status/tanggal + pencarian server `q`), sorting & paginasi client-side via DataTables, detail JSON modal, ekspor Excel. |
+| Tabel Data | **Semua** tabel data di seluruh halaman (dashboard, transaksi, rekap, upload/hasil parsing, error, log aktivitas, mapping, pengaturan, pajak) memakai **DataTables** — pencarian, sorting, dan pagination client-side dengan label Bahasa Indonesia; urutan awal mengikuti server; tipe khusus agar sort tanggal (`15 Oct 2026 14:30`/ISO), uang (`Rp 15.000`), dan angka (`1.234`) benar; paginasi server (partial `pagination`) dihapus. |
 | Rekap Per File | Kartu 12 bulan (jumlah transaksi, jumlah file, status upload), daftar file bulan terpilih, tombol unduh rekap Excel, filter toko & marketplace. |
 | Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; filter toko/marketplace; cari, sort, paginasi, detail. |
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
@@ -147,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **109 tes, 898 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **111 tes, 907 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -158,6 +159,7 @@ perbandingan periode, ETA progress.
 | `tests/Unit/FingerprintStatusTest.php` | fingerprint identitas baris + prioritas status |
 | `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON, + skenario DB lama tanpa `tax_configurations` (gagal rapi tanpa FK kaskade → migrasi upgrade → upload ulang pulih) |
 | `tests/Feature/ImportWorkerAutostartTest.php` | self-healing worker antrean: `import:work` singleton (flock `storage/framework/import-worker.lock` — keluar bila sudah ada yang hidup) + endpoint progress menyalakan ulang worker otomatis, agar komputer yang servernya dimulai tanpa `serve.bat` tidak macet di "Menunggu antrean worker..." |
+| `tests/Feature/DataTablesUiTest.php` | layout memuat aset DataTables (core + Bootstrap 5 + `datatables.js`) dengan hook `table-mkt`, dan daftar Hasil Parsing tanpa paginasi server (`pagination-mkt`/`partials.pagination` sudah dihapus) |
 | `tests/Feature/TaxConfigUpgradeTest.php` | migrasi `000007` idempoten: membuat `tax_configurations`/`transaction_financials` bila hilang, menambah kolom `tax_configuration_id`/`source` pada `transaction_financials` versi lama, aman dijalankan berulang |
 | `tests/Feature/ImportSupportingFilesTest.php` | Cancel hanya melengkapi pesanan (tidak membuat transaksi), prioritas cancel, Failed Delivery + kompensasi, Return terpisah & multi-return per pesanan, urutan file salah, upload ulang pendukung  + sniff isi file (magic bytes) sehingga file return ekstensi `.xls` berisi XLSX/CSV/HTML tetap terbaca — bukan gagal "not recognised as an OLE file" |
 | `tests/Feature/ReportingTest.php` | ringkasan status internal, filter toko & rentang tanggal, tren 12 bulan, status, produk, customer, rekap per customer (paginasi/sort/cari/detail), rekap per file, ekspor Excel/CSV |
