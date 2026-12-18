@@ -47,15 +47,23 @@ class RecapFileTransactionsTest extends TestCase
         $resp = $this->get('/rekap-file/transaksi?shop=bertamed&year=2026&month=10')->assertOk();
         $html = $resp->getContent();
         foreach ([
+            // Header ala foto: back link + judul + subtitle periode.
+            'Kembali ke Rekap Per File', 'Detail Rekap File',
+            'Periode: 01 Oct 2026 – 31 Oct 2026', 'Total 1 File', 'Total 2 Transaksi',
+            // Kartu statistik (sama dengan halaman Rekap Per File).
+            'stat-grid', 'Total Transaksi', 'Success', 'Cancel', 'Return', 'Failed',
+            'Pesanan selesai', 'Pesanan dibatalkan', 'Gagal kirim', 'Refund Rp',
+            // Tabel daftar transaksi.
             'Daftar Transaksi', 'No. Pesanan', 'No. Resi', 'Opsi Pengiriman', 'Waktu Pesanan Dibuat',
             'Metode Pembayaran', 'Nama Produk', 'Nomor Referensi SKU', 'Nama Variasi',
             'Harga Setelah Diskon', 'Jumlah', 'Subtotal Pesanan', 'Username (Pembeli)',
             'Kota/Kabupaten', 'Provinsi', 'Waktu Pesanan Selesai',
-            'Semua Status', 'Semua File', 'Kembali ke Rekap',
+            'Semua Status', 'Semua File',
         ] as $x) {
             $this->assertStringContainsString($x, $html);
         }
         $resp->assertSee('data-dt-page-length="25"', false); // default 25 baris sesuai desain
+        $resp->assertSee('data-dt-scroll-x="1"', false); // scroll horizontal per halaman ini
         $this->assertStringContainsString('>A1</td>', $html);            // transaksi tampil
         $this->assertStringContainsString('RESI-A1', $html);             // no. resi
         $this->assertStringContainsString('Produk A', $html);            // nama produk

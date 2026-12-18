@@ -110,6 +110,7 @@
           if (!th.textContent.trim()) noSort.push(i); // kolom aksi tanpa judul
         });
         var rowCount = t.querySelectorAll('tbody tr').length;
+        var scrollX = t.hasAttribute('data-dt-scroll-x');
         var pageLen = parseInt(t.getAttribute('data-dt-page-length'), 10);
         if (!pageLen || pageLen < 1) pageLen = 10;
         var menu = [10, 25, 50, 100];
@@ -119,6 +120,7 @@
           pageLength: pageLen,
           lengthMenu: menu,
           paging: rowCount > 10,
+          scrollX: scrollX,
           info: true,
           searching: true,
           ordering: true,
