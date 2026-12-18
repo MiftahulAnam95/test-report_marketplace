@@ -171,7 +171,7 @@
             <p class="panel-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ $files->count() }} file &nbsp;|&nbsp; Total {{ format_angka($orders) }} transaksi &nbsp;|&nbsp; Subtotal {{ format_rupiah($r['subtotal']) }}</p>
         </div>
         <div class="panel-actions">
-            <button class="btn btn-mkt-outline btn-sm" type="button" disabled title="Halaman detail rekap file menyusul"><x-icon name="eye" /> Details Rekap File</button>
+            <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.transactions', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $year, 'month' => $month])) }}"><x-icon name="eye" /> Details Rekap File</a>
             @if (auth()->user()->canManage() && $files->isNotEmpty())
                 <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File</a>
             @endif
