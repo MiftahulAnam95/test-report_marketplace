@@ -68,10 +68,10 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 
 | Menu | Fungsi |
 |---|---|
-| Dashboard | Ringkasan total transaksi, pesanan, produk terjual, omzet, berhasil/cancel/failed/return/refund/% sukses; filter toko/marketplace/tahun/bulan dan rentang tanggal (dari–sampai); grafik tren penjualan, jumlah transaksi, status, produk, customer, dan perbandingan periode (delta vs bulan/tahun/rentang sebelumnya + garis pembanding tahun lalu). |
+| Dashboard | Ringkasan total transaksi, pesanan, produk terjual, omzet, berhasil/cancel/failed/return/refund/% sukses; filter toko/marketplace/tahun/bulan dan rentang tanggal (dari–sampai); grafik tren penjualan, jumlah transaksi, status, produk, customer, dan perbandingan periode (delta vs bulan/tahun/rentang sebelumnya + garis pembanding tahun lalu).  Tabel **Customer Teratas**, **Penjualan per Toko** & **File Terbaru** punya kolom **No.** |
 | Upload File | Unggah 4 jenis file Shopee: `order_all`, `order_cancelled`, `order_failed_delivery`, `order_return`. Wajib pilih Toko, Marketplace, Periode, Jenis file. Tombol **Upload & Proses** menampilkan progress bar nyata **hanya di modal SweetAlert2** (persentase byte terkirim dari `xhr.upload.onprogress`, lalu mode indeterminate saat server memvalidasi header & membuat antrean) — tidak ada progress bar tambahan di halaman. |
 | Hasil Parsing | Daftar semua file (filter toko/marketplace/jenis/status) + progress nyata (polling + estimasi sisa waktu/ETA), detail per baris, daftar error yang dapat diunduh (CSV), hapus record (transaksi tidak ikut terhapus). |
-| Dashboard Transaksi | Visualisasi transaksi dari agregasi SQL (status, tren, toko). |
+| Dashboard Transaksi | Visualisasi transaksi dari agregasi SQL (status, tren, toko).  Tabel **Penjualan per Toko** punya kolom **No.** |
 | Transaksi | Daftar transaksi (filter toko/marketplace/status/tanggal + pencarian server `q`), sorting & paginasi client-side via DataTables, detail JSON modal, ekspor Excel. |
 | Tabel Data | **Semua** tabel data di seluruh halaman (dashboard, transaksi, rekap, upload/hasil parsing, error, log aktivitas, mapping, pengaturan, pajak) memakai **DataTables** — pencarian, sorting, dan pagination client-side dengan label Bahasa Indonesia; urutan awal mengikuti server; tipe khusus agar sort tanggal (`15 Oct 2026 14:30`/ISO), uang (`Rp 15.000`), dan angka (`1.234`) benar; paginasi server (partial `pagination`) dihapus; **tanpa scroll horizontal** — header/sel wrap (`overflow-wrap: anywhere`), `.table-wrap` tidak lagi `overflow-x`, tabel modal transaksi tanpa `table-responsive`. |
 | Rekap Per File | Kartu 12 bulan (jumlah transaksi, jumlah file, status upload), daftar file bulan terpilih, tombol unduh rekap Excel, filter toko & marketplace. |
@@ -148,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **112 tes, 911 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **112 tes, 913 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 

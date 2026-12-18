@@ -73,10 +73,11 @@
                 @else
                     <div class="table-wrap">
                         <table class="table-mkt">
-                            <thead><tr><th>Username</th><th class="num">Pesanan</th><th class="num">Subtotal</th></tr></thead>
+                            <thead><tr><th>No.</th><th>Username</th><th class="num">Pesanan</th><th class="num">Subtotal</th></tr></thead>
                             <tbody>
                                 @foreach ($topCustomers as $c)
                                     <tr>
+                                        <td>{{ $loop->iteration }}</td>
                                         <td><a href="{{ route('recap.customer', array_merge(request()->except(['q', 'customer', 'page']), ['q' => $c['buyer_username'], 'customer' => $c['buyer_username']])) }}">{{ $c['buyer_username'] }}</a></td>
                                         <td class="num">{{ format_angka($c['orders']) }}</td>
                                         <td class="num">{{ format_rupiah($c['subtotal']) }}</td>
@@ -100,10 +101,11 @@
                 @else
                     <div class="table-wrap">
                         <table class="table-mkt">
-                            <thead><tr><th>Toko</th><th class="num">Pesanan</th><th class="num">Completed</th><th class="num">Omzet</th></tr></thead>
+                            <thead><tr><th>No.</th><th>Toko</th><th class="num">Pesanan</th><th class="num">Completed</th><th class="num">Omzet</th></tr></thead>
                             <tbody>
                                 @foreach ($byShop as $s)
                                     <tr>
+                                        <td>{{ $loop->iteration }}</td>
                                         <td class="fw-semibold">{{ $s['shop_name'] }}</td>
                                         <td class="num">{{ format_angka($s['orders']) }}</td>
                                         <td class="num">{{ format_angka($s['completed']) }}</td>
@@ -127,10 +129,11 @@
         <div class="panel-body pt-2">
             <div class="table-wrap">
                 <table class="table-mkt">
-                    <thead><tr><th>Waktu</th><th>Toko</th><th>Jenis</th><th>Nama File</th><th>Periode</th><th>Status</th><th class="num">Baris</th></tr></thead>
+                    <thead><tr><th>No.</th><th>Waktu</th><th>Toko</th><th>Jenis</th><th>Nama File</th><th>Periode</th><th>Status</th><th class="num">Baris</th></tr></thead>
                     <tbody>
                         @foreach ($recentFiles as $f)
                             <tr>
+                                <td>{{ $loop->iteration }}</td>
                                 <td>{{ $f->created_at?->format('d M Y H:i') }}</td>
                                 <td>{{ $f->shop?->name }}</td>
                                 <td>{{ $f->fileTypeLabel() }}</td>
