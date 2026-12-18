@@ -131,56 +131,5 @@
         </div>
     </div>
 
-    @if ($canManageUsers)
-        <div class="col-12">
-            <div class="panel">
-                <div class="panel-head"><span class="panel-ico"><x-icon name="users" /></span><div><h2 class="panel-title">Pengguna &amp; Role</h2><p class="panel-sub">Super Admin · Admin Operasional · Staff — data pengguna siap dipakai SSO; kata sandi disimpan sebagai hash bcrypt</p></div></div>
-                <div class="panel-body pt-2">
-                    <div class="alert-mkt info small-mkt mb-3">Login lokal sedang dinonaktifkan sementara (menunggu SSO). Semua halaman memakai pengguna lokal <strong>Miftahul Anam</strong> (Super Admin). Data pengguna &amp; role di bawah tetap disimpan untuk pemetaan role saat SSO aktif.</div>
-                    <div class="table-wrap mb-3">
-                        <table class="table-mkt">
-                            <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Status</th><th>Login Terakhir</th><th>Ubah</th></tr></thead>
-                            <tbody>
-                                @foreach ($users as $u)
-                                    <tr>
-                                        <td class="fw-semibold">{{ $u->name }}</td>
-                                        <td>{{ $u->email }}</td>
-                                        <td><span class="badge-mkt {{ $u->isSuperAdmin() ? 'purple' : ($u->canManage() ? 'info' : 'neutral') }}">{{ $u->roleLabel() }}</span></td>
-                                        <td><span class="badge-mkt {{ $u->is_active ? 'ok' : 'bad' }}">{{ $u->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
-                                        <td>{{ $u->last_login_at?->format('d M Y H:i') ?? '-' }}</td>
-                                        <td>
-                                            <form method="post" action="{{ route('settings.users.update', $u) }}" class="d-flex gap-1 align-items-center">
-                                                @csrf @method('PUT')
-                                                <select class="form-select form-select-sm" name="role" style="width:auto">
-                                                    @foreach (\App\Models\User::ROLES as $rk => $rl)
-                                                        <option value="{{ $rk }}" @selected($u->role === $rk)>{{ $rl }}</option>
-                                                    @endforeach
-                                                </select>
-                                                <input type="hidden" name="is_active" value="{{ $u->is_active ? 0 : 1 }}">
-                                                <button class="btn btn-mkt-outline btn-sm" type="submit" title="Simpan role / ubah status aktif">{{ $u->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    <form method="post" action="{{ route('settings.users.store') }}" class="row g-2 align-items-end">
-                        @csrf
-                        <div class="col-md-3"><label class="form-label" for="u-name">Nama</label><input class="form-control form-control-sm" id="u-name" name="name" required maxlength="150"></div>
-                        <div class="col-md-3"><label class="form-label" for="u-email">Email</label><input class="form-control form-control-sm" id="u-email" name="email" type="email" required maxlength="191"></div>
-                        <div class="col-md-2"><label class="form-label" for="u-pass">Kata sandi (min. 8)</label><input class="form-control form-control-sm" id="u-pass" name="password" type="password" required minlength="8"></div>
-                        <div class="col-md-2">
-                            <label class="form-label" for="u-role">Role</label>
-                            <select class="form-select form-select-sm" id="u-role" name="role" required>
-                                @foreach (\App\Models\User::ROLES as $rk => $rl)<option value="{{ $rk }}" @selected($rk === 'staff')>{{ $rl }}</option>@endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-2 d-grid"><button class="btn btn-mkt-primary btn-sm" type="submit">Tambah Pengguna</button></div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endif
 </div>
 @endsection
