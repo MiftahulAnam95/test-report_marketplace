@@ -85,7 +85,7 @@
             <table class="table-mkt">
                 <thead>
                     <tr>
-                        <th>Username</th><th class="num">Pesanan</th><th class="num">Produk Dibeli</th><th class="num">Total Subtotal</th>
+                        <th>No.</th><th>Username</th><th class="num">Pesanan</th><th class="num">Produk Dibeli</th><th class="num">Total Subtotal</th>
                         <th class="num">Berhasil</th><th class="num">Cancel</th><th class="num">Return</th><th class="num">Refund</th>
                         <th>Pembelian Terakhir</th><th></th>
                     </tr>
@@ -93,6 +93,7 @@
                 <tbody>
                     @forelse ($data['rows'] as $row)
                         <tr class="{{ $selectedCustomer === $row['buyer_username'] ? 'table-active' : '' }}">
+                            <td>{{ $loop->iteration }}</td>
                             <td class="fw-semibold">{{ $row['buyer_username'] }}</td>
                             <td class="num">{{ format_angka($row['orders']) }}</td>
                             <td class="num">{{ format_angka($row['items']) }}</td>
@@ -107,7 +108,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="10">Belum ada data customer untuk filter ini.</td></tr>
+                        <tr class="empty-row"><td colspan="11">Belum ada data customer untuk filter ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>

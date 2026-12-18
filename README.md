@@ -75,7 +75,7 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 | Transaksi | Daftar transaksi (filter toko/marketplace/status/tanggal + pencarian server `q`), sorting & paginasi client-side via DataTables, detail JSON modal, ekspor Excel. |
 | Tabel Data | **Semua** tabel data di seluruh halaman (dashboard, transaksi, rekap, upload/hasil parsing, error, log aktivitas, mapping, pengaturan, pajak) memakai **DataTables** — pencarian, sorting, dan pagination client-side dengan label Bahasa Indonesia; urutan awal mengikuti server; tipe khusus agar sort tanggal (`15 Oct 2026 14:30`/ISO), uang (`Rp 15.000`), dan angka (`1.234`) benar; paginasi server (partial `pagination`) dihapus. |
 | Rekap Per File | Kartu 12 bulan (jumlah transaksi, jumlah file, status upload), daftar file bulan terpilih, tombol unduh rekap Excel, filter toko & marketplace. |
-| Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; filter toko/marketplace; cari, sort, paginasi, detail. |
+| Rekap per Customer | Per `Username (Pembeli)`: jumlah pesanan, produk, subtotal, berhasil, cancel, return, refund, periode pembelian terakhir; filter toko/marketplace; cari, sort, paginasi (DataTables), detail. Tabel daftar punya kolom **No.** (nomor urut) di depan Username. |
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
 | Laporan Pajak | Fondasi 10 komponen: nilai penjualan, diskon, pembatalan, pengembalian dana, biaya marketplace, biaya administrasi, kompensasi, nilai bersih, DPP, pajak terutang. Tarif **tidak di-hard-code**; diatur di Pengaturan. |
 | Log Aktivitas | Audit: upload/re-upload, import selesai/gagal, mapping, perubahan data, ekspor (aksi login/logout otomatis tercatat lagi setelah SSO aktif). |
@@ -148,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **111 tes, 907 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **111 tes, 908 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
