@@ -97,10 +97,21 @@
                     @endforeach
                 </select>
             </div>
+            {{-- Jumlah baris per halaman: dikendalikan client-side lewat DataTables
+                 (tanpa name — tidak ikut submit form filter). --}}
+            <div class="f-item">
+                <label for="dt-length">Baris</label>
+                <select class="form-select form-select-sm" id="dt-length" data-dt-length="#tbl-detail-rekap">
+                    <option value="10">10 baris</option>
+                    <option value="25" selected>25 baris</option>
+                    <option value="50">50 baris</option>
+                    <option value="100">100 baris</option>
+                </select>
+            </div>
         </form>
 
         <div class="table-wrap mt-3">
-            <table class="table-mkt" data-dt-page-length="25" data-dt-scroll-x="1">
+            <table class="table-mkt" id="tbl-detail-rekap" data-dt-page-length="25" data-dt-scroll-x="1">
                 <thead>
                     <tr>
                         <th>No. Pesanan</th><th>No. Resi</th><th>Opsi Pengiriman</th><th>Waktu Pesanan Dibuat</th>
