@@ -18,12 +18,6 @@
 @php
     $section = trim((string) $__env->yieldContent('section', 'dashboard'));
     $user = auth()->user();
-    if (! isset($topbarRange)) {
-        $sheetStart = request()->query('year') && request()->query('month')
-            ? \Carbon\CarbonImmutable::create((int) request()->query('year'), (int) request()->query('month'), 1)
-            : now();
-        $topbarRange = $sheetStart->startOfMonth()->format('d M Y').' – '.$sheetStart->endOfMonth()->format('d M Y');
-    }
     if (! isset($topbarHasJobs)) {
         try { $topbarHasJobs = \App\Models\ImportFile::query()->whereIn('status', ['queued', 'processing'])->exists(); } catch (\Throwable) { $topbarHasJobs = false; }
     }
@@ -109,10 +103,6 @@
                 <input type="search" name="q" value="{{ request()->routeIs('transactions.index') ? request('q') : '' }}" placeholder="Cari pesanan, no. resi, username, atau nama produk..." aria-label="Pencarian global">
             </form>
             <div class="topbar-spacer"></div>
-            <a class="topbar-chip" href="{{ route('recap.file') }}" title="Buka Rekap Per File">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
-                <span>{{ $topbarRange ?? now()->startOfMonth()->format('d M Y').' – '.now()->endOfMonth()->format('d M Y') }}</span>
-            </a>
             <a class="topbar-icon-btn" href="{{ route('imports.index') }}?status=processing" title="Proses import berjalan" aria-label="Notifikasi">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
                 @if (! empty($topbarHasJobs))
