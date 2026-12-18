@@ -36,14 +36,14 @@
         html += '<dt>Subtotal</dt><dd>' + rp(o.subtotal) + '</dd>';
         html += '<dt>Alasan Batal</dt><dd>' + esc(o.cancel_reason || '-') + '</dd></dl></div></div>';
 
-        html += '<h6 class="fw-800">Item Produk</h6><div class="table-responsive mb-3"><table class="table-mkt"><thead><tr><th>Produk</th><th>SKU</th><th>Variasi</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Subtotal</th></tr></thead><tbody>';
+        html += '<h6 class="fw-800">Item Produk</h6><div class="mb-3"><table class="table-mkt"><thead><tr><th>Produk</th><th>SKU</th><th>Variasi</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Subtotal</th></tr></thead><tbody>';
         (d.items || []).forEach(function (it) {
           html += '<tr><td>' + esc(it.product_name) + '</td><td class="mono small">' + esc(it.sku || '-') + '</td><td>' + esc(it.variation || '-') + '</td><td class="num">' + num(it.quantity) + '</td><td class="num">' + rp(it.price) + '</td><td class="num">' + rp(it.subtotal) + '</td></tr>';
         });
         html += '</tbody></table></div>';
 
         if (d.returns && d.returns.length) {
-          html += '<h6 class="fw-800">Pengembalian</h6><div class="table-responsive mb-3"><table class="table-mkt"><thead><tr><th>No. Pengembalian</th><th>Tipe</th><th>Status</th><th>Alasan</th><th class="num">Refund</th></tr></thead><tbody>';
+          html += '<h6 class="fw-800">Pengembalian</h6><div class="mb-3"><table class="table-mkt"><thead><tr><th>No. Pengembalian</th><th>Tipe</th><th>Status</th><th>Alasan</th><th class="num">Refund</th></tr></thead><tbody>';
           d.returns.forEach(function (r) {
             html += '<tr><td class="mono small">' + esc(r.return_no) + '</td><td>' + esc(r.type || '-') + '</td><td>' + esc(r.status || '-') + '</td><td>' + esc(r.reason || '-') + '</td><td class="num">' + rp(r.refund_total) + '</td></tr>';
           });
@@ -60,7 +60,7 @@
           html += '</dl>';
         }
 
-        html += '<h6 class="fw-800">Riwayat Status</h6><div class="table-responsive"><table class="table-mkt"><thead><tr><th>Waktu</th><th>Kejadian</th><th>Sumber</th><th>Status</th><th>Catatan</th></tr></thead><tbody>';
+        html += '<h6 class="fw-800">Riwayat Status</h6><div><table class="table-mkt"><thead><tr><th>Waktu</th><th>Kejadian</th><th>Sumber</th><th>Status</th><th>Catatan</th></tr></thead><tbody>';
         (d.events || []).forEach(function (ev) {
           html += '<tr><td>' + esc(ev.at || '-') + '</td><td><span class="badge-mkt info">' + esc(ev.type) + '</span></td><td>' + esc(ev.source) + '</td><td>' + esc((ev.old || '-') + ' → ' + (ev.new || '-')) + '</td><td class="small">' + esc(ev.notes || '') + '</td></tr>';
         });

@@ -290,17 +290,22 @@ a:hover { color: var(--mkt-primary-dark); }
 .year-pill.is-active { background: var(--mkt-primary); border-color: var(--mkt-primary); color: #fff; }
 
 /* ---------------------------------------------------------------- tables */
-.table-wrap { overflow-x: auto; }
+/* Tanpa scroll horizontal: tabel dipaksa muat (sel & header boleh wrap). */
+.table-wrap { min-width: 0; }
 .table-mkt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .855rem; }
 .table-mkt thead th {
   background: #F8FAFD; color: #51617a; font-weight: 700; font-size: .74rem;
   text-transform: uppercase; letter-spacing: .04em;
-  padding: 10px 12px; border-bottom: 1px solid var(--mkt-border); white-space: nowrap; text-align: left;
+  padding: 10px 12px; border-bottom: 1px solid var(--mkt-border); text-align: left;
+  overflow-wrap: anywhere; word-break: break-word;
 }
-.table-mkt tbody td { padding: 11px 12px; border-bottom: 1px solid #EEF1F6; vertical-align: middle; }
+.table-mkt tbody td {
+  padding: 11px 12px; border-bottom: 1px solid #EEF1F6; vertical-align: middle;
+  overflow-wrap: anywhere; word-break: break-word;
+}
 .table-mkt tbody tr:last-child td { border-bottom: 0; }
 .table-mkt tbody tr:hover { background: #FAFCFF; }
-.table-mkt .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-mkt .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-mkt th.num { text-align: right; }
 .table-mkt .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
 .table-mkt .empty-row td { text-align: center; padding: 34px 12px; color: var(--mkt-muted); }
@@ -435,8 +440,8 @@ a:hover { color: var(--mkt-primary-dark); }
   background: #eaf3ff; border-color: #8ab4ff; color: var(--mkt-text);
 }
 .dt-container .dt-info { color: var(--mkt-muted); font-size: .82rem; padding: 4px 0; }
-/* Kontrol tetap terlihat saat tabel lebar digeser horizontal. */
-.table-wrap .dt-container .dt-top { position: sticky; left: 0; z-index: 1; background: #fff; }
-table.dataTable thead th { white-space: nowrap; }
+/* Tabel & kontrol DataTables ikut aturan wrap di atas (tanpa scroll). */
+table.dataTable { width: 100%; }
+table.dataTable thead th { overflow-wrap: anywhere; word-break: break-word; }
 table.dataTable thead th.dt-orderable-asc,
 table.dataTable thead th.dt-orderable-desc { cursor: pointer; }
