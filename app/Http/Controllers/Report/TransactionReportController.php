@@ -87,7 +87,7 @@ class TransactionReportController extends Controller
                     ->orWhereHas('items', fn ($i) => $i->where('product_name', 'like', $like)->orWhere('sku', 'like', $like));
             });
         }
-        $orders = $query->orderBy($sortCol, $dir)->orderByDesc('id')->paginate(25)->withQueryString();
+        $orders = $query->orderBy($sortCol, $dir)->orderByDesc('id')->get();
 
         if ($request->expectsJson()) {
             return response()->json([

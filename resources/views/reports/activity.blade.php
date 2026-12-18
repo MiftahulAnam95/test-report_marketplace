@@ -47,7 +47,6 @@
                 </tbody>
             </table>
         </div>
-        @include('partials.pagination', ['paginator' => $logs])
     </div>
 </div>
 @endsection

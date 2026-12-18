@@ -68,6 +68,7 @@
         html += '</tbody></table></div>';
 
         body.innerHTML = html;
+        if (window.mktInitDataTables) window.mktInitDataTables(body);
       }).catch(function () {
         body.innerHTML = '<div class="alert-mkt bad mb-0">Gagal memuat detail transaksi.</div>';
       });

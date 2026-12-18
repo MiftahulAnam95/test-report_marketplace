@@ -47,7 +47,7 @@ class ProductMappingController extends Controller
             'rejected' => ProductMarketplaceMapping::query()->where('status', 'rejected')->count(),
         ];
 
-        $mappings = $query->orderBy($sort, $dir)->orderBy('id')->paginate(25)->withQueryString();
+        $mappings = $query->orderBy($sort, $dir)->orderBy('id')->get();
         $adapter = $this->service->adapter();
 
         return view('product-mappings.index', [

@@ -128,7 +128,7 @@ class ImportController extends Controller
         if ($marketplace !== null) {
             $query->whereHas('account', fn ($q) => $q->where('marketplace', $marketplace));
         }
-        $files = $query->orderByDesc('id')->paginate(15)->withQueryString();
+        $files = $query->orderByDesc('id')->get();
 
         ShopBootstrap::ensure();
 
@@ -287,8 +287,7 @@ class ImportController extends Controller
         $errors = ImportError::query()
             ->where('import_file_id', $importFile->id)
             ->orderBy('row_number')
-            ->paginate(50)
-            ->withQueryString();
+            ->get();
         $exportUrl = route('imports.errors.export', $importFile);
 
         return view('imports.errors', [

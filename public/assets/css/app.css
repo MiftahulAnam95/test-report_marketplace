@@ -405,3 +405,38 @@ a:hover { color: var(--mkt-primary-dark); }
   .page-title { font-size: 1.3rem; }
   .chart-box { height: 230px; }
 }
+
+/* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */
+.dt-container { width: 100%; color: var(--mkt-text); font-size: .86rem; }
+.dt-container .dt-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 6px 0 10px;
+}
+.dt-container .dt-search { display: flex; align-items: center; gap: 6px; }
+.dt-container .dt-search input,
+.dt-container .dt-length select {
+  border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius-sm);
+  background: #fff; color: var(--mkt-text); padding: 6px 10px; font-size: .84rem;
+}
+.dt-container .dt-search input:focus {
+  outline: none; border-color: #8ab4ff; box-shadow: 0 0 0 3px rgba(47, 111, 237, .15);
+}
+.dt-container .dt-paging { display: flex; flex-wrap: wrap; gap: 4px; }
+.dt-container .dt-paging .dt-paging-button {
+  border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius-sm);
+  background: #fff; color: var(--mkt-text); padding: 5px 10px; font-size: .84rem;
+  min-width: 32px; box-shadow: none;
+}
+.dt-container .dt-paging .dt-paging-button.current,
+.dt-container .dt-paging .dt-paging-button.current:hover {
+  background: #2f6fed; border-color: #2f6fed; color: #fff; font-weight: 600;
+}
+.dt-container .dt-paging .dt-paging-button:hover:not(.current):not(.disabled) {
+  background: #eaf3ff; border-color: #8ab4ff; color: var(--mkt-text);
+}
+.dt-container .dt-info { color: var(--mkt-muted); font-size: .82rem; padding: 4px 0; }
+/* Kontrol tetap terlihat saat tabel lebar digeser horizontal. */
+.table-wrap .dt-container .dt-top { position: sticky; left: 0; z-index: 1; background: #fff; }
+table.dataTable thead th { white-space: nowrap; }
+table.dataTable thead th.dt-orderable-asc,
+table.dataTable thead th.dt-orderable-desc { cursor: pointer; }

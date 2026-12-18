@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{{ asset('assets/vendor/bootstrap/bootstrap.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/vendor/sweetalert2/sweetalert2.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/vendor/select2/css/select2.min.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/vendor/datatables/dataTables.bootstrap5.min.css') }}?v={{ asset_version('assets/vendor/datatables/dataTables.bootstrap5.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v={{ asset_version('assets/css/app.css') }}">
 @stack('head')
 </head>
@@ -154,6 +155,9 @@
 <script src="{{ asset('assets/vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
 <script src="{{ asset('assets/vendor/select2/js/select2.min.js') }}"></script>
 <script src="{{ asset('assets/vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/datatables/dataTables.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
+<script src="{{ asset('assets/js/datatables.js') }}?v={{ asset_version('assets/js/datatables.js') }}"></script>
 <script src="{{ asset('assets/js/app.js') }}?v={{ asset_version('assets/js/app.js') }}"></script>
 @stack('scripts')
 </body>

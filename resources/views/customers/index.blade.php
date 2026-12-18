@@ -112,10 +112,6 @@
                 </tbody>
             </table>
         </div>
-        @php
-            $paginator = new \Illuminate\Pagination\LengthAwarePaginator($data['rows'], $data['total'], $data['per_page'], $data['page'], ['path' => request()->url(), 'query' => request()->query()]);
-        @endphp
-        @include('partials.pagination', ['paginator' => $paginator])
     </div>
 </div>
 

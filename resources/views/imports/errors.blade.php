@@ -37,7 +37,6 @@
                 </tbody>
             </table>
         </div>
-        @include('partials.pagination', ['paginator' => $errorRows])
     </div>
 </div>
 @endsection
