@@ -166,6 +166,8 @@ a:hover { color: var(--mkt-primary-dark); }
 .page-title { font-size: 1.55rem; font-weight: 800; margin: 0; letter-spacing: -.01em; }
 .page-sub { color: var(--mkt-muted); margin: 3px 0 0; font-size: .9rem; }
 .page-head-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.page-back { display: inline-flex; align-items: center; gap: 6px; color: var(--mkt-primary); font-weight: 600; font-size: .88rem; text-decoration: none; margin-bottom: 8px; }
+.page-back:hover { text-decoration: underline; }
 
 .breadcrumb-mkt { font-size: .8rem; color: var(--mkt-muted); margin-bottom: 6px; }
 .breadcrumb-mkt a { color: var(--mkt-muted); }
@@ -292,6 +294,10 @@ a:hover { color: var(--mkt-primary-dark); }
 /* ---------------------------------------------------------------- tables */
 /* Tanpa scroll horizontal: tabel dipaksa muat (sel & header boleh wrap). */
 .table-wrap { min-width: 0; }
+/* Pengecualian per halaman: tabel ber-atribut data-dt-scroll-x boleh scroll
+   horizontal (DataTables scrollX) — aturan tanpa overflow-x tetap untuk tabel lain. */
+table.table-mkt[data-dt-scroll-x] th,
+table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .table-mkt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .855rem; }
 .table-mkt thead th {
   background: #F8FAFD; color: #51617a; font-weight: 700; font-size: .74rem;

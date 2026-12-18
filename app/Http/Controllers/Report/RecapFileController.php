@@ -125,8 +125,10 @@ class RecapFileController extends Controller
         [$periodStart, $periodEnd] = $this->recap->periodRange($year, $month);
 
         $files = collect();
+        $monthRecap = null;
         try {
             $files = $this->recap->monthFiles($year, $month, $shopId, $marketplace);
+            $monthRecap = $this->sales->monthRecap($year, $month, $shopId, $marketplace);
         } catch (Throwable $e) {
             report($e);
         }
@@ -163,6 +165,8 @@ class RecapFileController extends Controller
         return view('reports.recap-file-transactions', [
             'orders' => $orders,
             'files' => $files,
+            'monthRecap' => $monthRecap ?? ['orders' => 0, 'completed' => 0, 'cancelled' => 0, 'failed_delivery' => 0, 'processing' => 0, 'unknown' => 0, 'returns' => 0, 'refund' => 0, 'subtotal' => 0],
+            'rangeLabel' => CarbonImmutable::parse($periodStart)->format('d M Y').' – '.CarbonImmutable::parse($periodEnd)->format('d M Y'),
             'selectedFile' => $selectedFile,
             'q' => $search,
             'status' => $status,

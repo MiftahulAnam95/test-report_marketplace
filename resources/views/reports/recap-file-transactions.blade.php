@@ -1,17 +1,73 @@
 @extends('layouts.app')
-@section('title', 'Daftar Transaksi — Details Rekap File')
+@section('title', 'Detail Rekap File')
 @section('section', 'recap-file')
 
 @section('content')
+<a class="page-back" href="{{ route('recap.file', $backParams) }}">← Kembali ke Rekap Per File</a>
+
+<div class="page-head">
+    <span class="page-head-icon"><x-icon name="file" /></span>
+    <div>
+        <h1 class="page-title">Detail Rekap File</h1>
+        <p class="page-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ format_angka($files->count()) }} File &nbsp;|&nbsp; Total {{ format_angka($monthRecap['orders']) }} Transaksi</p>
+    </div>
+</div>
+
+{{-- Kartu statistik periode terpilih — sama dengan halaman Rekap Per File --}}
+@php
+    $r = $monthRecap;
+    $totalOrders = $r['orders'];
+    $pct = fn ($n) => $totalOrders > 0 ? round($n / $totalOrders * 100, 1) : 0.0;
+@endphp
+<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="stat-card total">
+        <span class="stat-ico"><x-icon name="layers" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Total Transaksi</div>
+            <div class="stat-value">{{ format_angka($totalOrders) }}</div>
+            <div class="stat-note">{{ $monthLabel }} · {{ $files->count() }} file</div>
+        </div>
+    </div>
+    <div class="stat-card ok">
+        <span class="stat-ico"><x-icon name="check" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Success</div>
+            <div class="stat-value">{{ format_angka($r['completed']) }} <small>({{ format_persen($pct($r['completed'])) }})</small></div>
+            <div class="stat-note">Pesanan selesai</div>
+        </div>
+    </div>
+    <div class="stat-card cancel">
+        <span class="stat-ico"><x-icon name="x" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Cancel</div>
+            <div class="stat-value">{{ format_angka($r['cancelled']) }} <small>({{ format_persen($pct($r['cancelled'])) }})</small></div>
+            <div class="stat-note">Pesanan dibatalkan</div>
+        </div>
+    </div>
+    <div class="stat-card return">
+        <span class="stat-ico"><x-icon name="undo" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Return</div>
+            <div class="stat-value">{{ format_angka($r['returns']) }} <small>({{ format_persen($pct($r['returns'])) }})</small></div>
+            <div class="stat-note">Refund {{ format_rupiah($r['refund']) }}</div>
+        </div>
+    </div>
+    <div class="stat-card bad">
+        <span class="stat-ico"><x-icon name="alert" /></span>
+        <div class="min-w-0">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value">{{ format_angka($r['failed_delivery']) }} <small>({{ format_persen($pct($r['failed_delivery'])) }})</small></div>
+            <div class="stat-note">Gagal kirim</div>
+        </div>
+    </div>
+</div>
+
 <div class="panel">
     <div class="panel-head">
         <span class="panel-ico"><x-icon name="file" /></span>
         <div>
             <h2 class="panel-title">Daftar Transaksi</h2>
-            <p class="panel-sub">Periode {{ $monthLabel }}{{ $shopName !== '' ? ' · Toko: '.$shopName : '' }} · {{ format_angka($orders->count()) }} transaksi · pencarian, filter, sorting (DataTables)</p>
-        </div>
-        <div class="panel-actions">
-            <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file', $backParams) }}">Kembali ke Rekap</a>
+            <p class="panel-sub">Pencarian, filter Kategori Transaksi &amp; File, sorting (DataTables)</p>
         </div>
     </div>
     <div class="panel-body pt-2">
@@ -44,7 +100,7 @@
         </form>
 
         <div class="table-wrap mt-3">
-            <table class="table-mkt" data-dt-page-length="25">
+            <table class="table-mkt" data-dt-page-length="25" data-dt-scroll-x="1">
                 <thead>
                     <tr>
                         <th>No. Pesanan</th><th>No. Resi</th><th>Opsi Pengiriman</th><th>Waktu Pesanan Dibuat</th>
@@ -73,7 +129,7 @@
                                 @endif
                             </td>
                             <td class="mono small">{{ $firstItem?->sku ?? '-' }}</td>
-                            <td class="small">{{ ($firstItem?->variation ?: '-') }}</td>
+                            <td class="small">{{ \Illuminate\Support\Str::limit($firstItem?->variation ?? '', 30) ?: '-' }}</td>
                             <td class="num">{{ $firstItem !== null ? format_rupiah((float) $firstItem->price_after_discount) : '-' }}</td>
                             <td class="num">{{ format_angka((float) $o->product_count) }}</td>
                             <td class="num">{{ format_rupiah((float) $o->subtotal) }}</td>
