@@ -235,7 +235,9 @@ class AsyncImportAndPagesTest extends TestCase
         foreach ($urls as $url) {
             $this->actingAs($admin)->get($url.'?year=2026&month=10')->assertOk();
         }
-        $this->actingAs($admin)->get('/?year=2026&month=10')->assertOk()->assertSee('V1', false)->assertSee('dashboardData', false);
-        $this->actingAs($admin)->get('/dashboard-transaksi?year=2026&month=10')->assertOk()->assertSee('dashboardData', false);
+        $this->actingAs($admin)->get('/?year=2026&month=10')->assertOk()->assertSee('V1', false)->assertSee('dashboardData', false)
+            ->assertSee('<th>No.</th>', false); // kolom No. di tabel Customer Teratas/Penjualan per Toko/File Terbaru
+        $this->actingAs($admin)->get('/dashboard-transaksi?year=2026&month=10')->assertOk()->assertSee('dashboardData', false)
+            ->assertSee('<th>No.</th>', false); // kolom No. di tabel Penjualan per Toko
     }
 }

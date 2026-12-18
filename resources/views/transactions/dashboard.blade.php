@@ -54,10 +54,11 @@
             <div class="panel-body">
                 <div class="table-wrap">
                     <table class="table-mkt">
-                        <thead><tr><th>Toko</th><th class="num">Pesanan</th><th class="num">Completed</th><th class="num">Cancelled</th><th class="num">Failed Delivery</th><th class="num">Omzet (Completed)</th></tr></thead>
+                        <thead><tr><th>No.</th><th>Toko</th><th class="num">Pesanan</th><th class="num">Completed</th><th class="num">Cancelled</th><th class="num">Failed Delivery</th><th class="num">Omzet (Completed)</th></tr></thead>
                         <tbody>
                             @foreach ($byShop as $s)
                                 <tr>
+                                    <td>{{ $loop->iteration }}</td>
                                     <td class="fw-semibold">{{ $s['shop_name'] }}</td>
                                     <td class="num">{{ format_angka($s['orders']) }}</td>
                                     <td class="num">{{ format_angka($s['completed']) }}</td>
