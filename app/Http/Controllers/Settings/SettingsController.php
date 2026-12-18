@@ -22,9 +22,6 @@ class SettingsController extends Controller
         ShopBootstrap::ensure();
 
         return view('settings.index', [
-            'users' => $user->isSuperAdmin()
-                ? User::query()->orderBy('name')->get()
-                : collect(),
             'taxConfigs' => TaxConfiguration::query()->orderByDesc('is_active')->orderByDesc('id')->get(),
             'shops' => Shop::query()->with('accounts')->orderBy('name')->get(),
             'integration' => [
@@ -38,7 +35,6 @@ class SettingsController extends Controller
             'chunkSizeDefault' => (int) config('marketplace.import.chunk_size', 500),
             'workersDefault' => (int) config('marketplace.import.workers', 3),
             'importNote' => (string) (Setting::query()->where('key', 'import.note')->value('value') ?? ''),
-            'canManageUsers' => $user->isSuperAdmin(),
         ]);
     }
 

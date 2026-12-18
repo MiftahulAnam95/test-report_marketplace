@@ -185,7 +185,6 @@ class AuthAndPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Bertamed')
             ->assertSee('Konfigurasi Pajak')
-            ->assertSee('Pengguna &amp; Role', false)
-            ->assertSee('Login lokal sedang dinonaktifkan sementara');
+            ->assertDontSee('Pengguna &amp; Role', false); // bagian Pengguna & Role dihapus dari halaman
     }
 }

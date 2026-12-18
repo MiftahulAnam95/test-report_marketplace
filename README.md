@@ -79,7 +79,7 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
 | Laporan Pajak | Fondasi 10 komponen: nilai penjualan, diskon, pembatalan, pengembalian dana, biaya marketplace, biaya administrasi, kompensasi, nilai bersih, DPP, pajak terutang. Tarif **tidak di-hard-code**; diatur di Pengaturan. |
 | Log Aktivitas | Audit: upload/re-upload, import selesai/gagal, mapping, perubahan data, ekspor (aksi login/logout otomatis tercatat lagi setelah SSO aktif). |
-| Pengaturan | Toko & akun marketplace, parameter import (chunk, worker, catatan), pengguna & role, konfigurasi pajak, status integrasi. |
+| Pengaturan | Toko & akun marketplace, parameter import (chunk, worker, catatan), konfigurasi pajak, status integrasi. Bagian **Pengguna & Role** dihapus dari halaman (route `settings.users.*` + tabel `users` tetap ada untuk SSO/migrasi). |
 
 ## Peran & hak akses
 
@@ -148,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **112 tes, 912 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **112 tes, 911 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -249,8 +249,8 @@ diperlukan, tambahkan indeks komposit `(shop_id, order_created_at, status)`.
 - File disimpan di disk `local` (`storage/app/private`), nama file acak +
   nama standar; nama asli hanya metadata.
 - Data pengguna tetap siap untuk SSO: password di-hash (`Hash::make`), hash tidak
-  pernah ditampilkan di HTML/log; form pengguna di Pengaturan tetap tersedia
-  untuk pemetaan role.
+  pernah ditampilkan di HTML/log; route `settings.users.*` + tabel `users`
+  tetap ada untuk pemetaan role (bagian UI-nya dihapus dari halaman Pengaturan).
 - Header keamanan (CSP `script-src 'self'` tanpa inline script, X-Frame-Options,
   X-Content-Type-Options, Referrer-Policy) dipasang middleware `SecurityHeaders`.
 - Semua query memakai query builder/Eloquent dengan binding parameter; input
@@ -304,8 +304,8 @@ config/marketplace.php    brand, auth (mode none/sso), toko, jenis file, header,
 - **Yang dipertahankan untuk SSO:** tabel `users` + `UserSeeder`, model `User`
   (role `super_admin` / `admin_operational` / `staff`), middleware `EnsureRole`
   (`role:...` per rute), `ActivityLogger` (mencatat `user_name` "Miftahul Anam"
-  saat tanpa pengguna), kolom `uploaded_by`/`mapped_by`, dan halaman Pengguna &
-  Role di Pengaturan.
+  saat tanpa pengguna), kolom `uploaded_by`/`mapped_by`, serta route
+  `settings.users.*` (halaman Pengguna & Role sudah dihapus dari Pengaturan).
 - **Cara mengaktifkan SSO nanti:** set `AUTH_MODE=sso` (atau ubah
   `config/marketplace.php` → `auth.mode`), pasang guard/middleware SSO yang
   memanggil `Auth::login($user)` untuk pengguna hasil pemetaan SSO, lalu
