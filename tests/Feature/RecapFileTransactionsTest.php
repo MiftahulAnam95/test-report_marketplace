@@ -59,6 +59,9 @@ class RecapFileTransactionsTest extends TestCase
             'Harga Setelah Diskon', 'Jumlah', 'Subtotal Pesanan', 'Username (Pembeli)',
             'Kota/Kabupaten', 'Provinsi', 'Waktu Pesanan Selesai',
             'Semua Status', 'Semua File',
+            // Kontrol jumlah baris di kanan filter File.
+            'id="dt-length"', 'data-dt-length="#tbl-detail-rekap"', 'id="tbl-detail-rekap"',
+            'value="25" selected', '25 baris', '100 baris',
         ] as $x) {
             $this->assertStringContainsString($x, $html);
         }

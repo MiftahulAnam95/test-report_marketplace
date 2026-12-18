@@ -116,7 +116,11 @@
         var menu = [10, 25, 50, 100];
         if (menu.indexOf(pageLen) === -1) menu.unshift(pageLen);
 
-        new window.DataTable(t, {
+        // Select "Baris" eksternal di filter bar (data-dt-length="#id-tabel"):
+        // jadi kendali jumlah baris — menu length bawaan DataTables disembunyikan.
+        var extLen = t.id ? root.querySelector('select[data-dt-length="#' + t.id + '"]') : null;
+
+        var cfg = {
           pageLength: pageLen,
           lengthMenu: menu,
           paging: rowCount > 10,
@@ -128,7 +132,23 @@
           autoWidth: false,
           columnDefs: [{ orderable: false, targets: noSort }],
           language: LANGUAGE
-        });
+        };
+        if (extLen) {
+          cfg.layout = { topStart: null, topEnd: 'search', bottomStart: 'info', bottomEnd: 'paging' };
+        }
+
+        var dt = new window.DataTable(t, cfg);
+
+        if (extLen) {
+          extLen.value = String(dt.page.len());
+          extLen.addEventListener('change', function () {
+            var n = parseInt(extLen.value, 10);
+            if (n > 0) dt.page.len(n).draw('page');
+          });
+          dt.on('length.dt', function (ev, settings, len) {
+            extLen.value = String(len);
+          });
+        }
       } catch (e) {
         // Satu tabel gagal tidak boleh merusak halaman lain.
         if (window.console && console.warn) console.warn('DataTables init gagal:', e);
