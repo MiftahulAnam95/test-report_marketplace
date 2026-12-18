@@ -30,6 +30,19 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('class="ico-x"', Icons::svg('check', 'ico-x'));
     }
 
+    public function test_tabel_tanpa_overflow_horizontal(): void
+    {
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+
+        // .table-wrap tidak lagi membuat scroll horizontal; sel & header wrap.
+        $this->assertDoesNotMatchRegularExpression('/\.table-wrap\s*\{[^}]*overflow-x/', $css);
+        $this->assertMatchesRegularExpression('/\.table-mkt tbody td\s*\{[^}]*overflow-wrap: anywhere/', $css);
+        $this->assertMatchesRegularExpression('/\.table-mkt thead th\s*\{[^}]*overflow-wrap: anywhere/', $css);
+
+        // Tabel modal transaksi tidak memakai .table-responsive (overflow-x bawaan Bootstrap).
+        $this->assertStringNotContainsString('table-responsive', (string) file_get_contents(public_path('assets/js/transactions.js')));
+    }
+
     public function test_css_memberi_ukuran_ikon_pada_tombol_dan_kartu_bulan(): void
     {
         $css = (string) file_get_contents(public_path('assets/css/app.css'));
