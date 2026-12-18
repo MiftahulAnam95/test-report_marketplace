@@ -172,8 +172,9 @@
         </div>
         <div class="panel-actions">
             @if (auth()->user()->canManage() && $files->isNotEmpty())
-                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File Sekarang</a>
+                <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File</a>
             @endif
+            <button class="btn btn-mkt-outline btn-sm" type="button" disabled title="Halaman detail rekap file menyusul"><x-icon name="eye" /> Details Rekap File</button>
             @if ($files->isNotEmpty())
                 <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.export', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $year, 'month' => $month])) }}">
                     <x-icon name="download" /> Unduh Rekap (Excel)
@@ -191,7 +192,7 @@
                 <p class="empty-text">Belum ditemukan file transaksi untuk periode {{ $monthLabel }}. Upload file Order.all (dan file pendukung Cancel / Failed Delivery / Return bila ada) untuk mengisi rekap bulan ini.</p>
                 <div class="empty-actions">
                     @if (auth()->user()->canManage())
-                        <a class="btn btn-mkt-primary" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File Sekarang</a>
+                        <a class="btn btn-mkt-primary" href="{{ route('imports.create', array_filter(['period_start' => $periodStart, 'period_end' => $periodEnd, 'shop' => $shopCode])) }}"><x-icon name="upload" /> Upload File</a>
                     @else
                         <span class="badge-mkt neutral">Hubungi Admin Operasional untuk upload file</span>
                     @endif

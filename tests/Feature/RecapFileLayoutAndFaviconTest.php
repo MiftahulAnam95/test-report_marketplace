@@ -116,9 +116,12 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         // Tab "Upload File" tidak ada di sidebar — akses lewat tombol kontekstual.
         $this->assertStringNotContainsString('Upload File</span>', $html);
 
-        // Tombol "Upload File Sekarang" membawa toko + periode bulan terpilih (Bertamed – Oktober 2026).
-        $this->assertStringContainsString('Upload File Sekarang', $html);
+        // Tombol "Upload File" (dulu "Upload File Sekarang") membawa toko + periode bulan terpilih (Bertamed – Oktober 2026).
+        $this->assertStringContainsString('Upload File</a>', $html);
         $this->assertMatchesRegularExpression('/href="[^"]*\/upload\?[^"]*period_start=2026-10-01[^"]*period_end=2026-10-31[^"]*shop=bertamed/', $html);
+
+        // Tombol "Details Rekap File" ada di sebelah kanan Upload File (placeholder — halaman tujuan menyusul).
+        $this->assertStringContainsString('Details Rekap File', $html);
 
         // Halaman upload: toko + periode mulai/akhir otomatis terpilih dari query.
         $upload = $this->actingAs($this->admin)->get('/upload?shop=bertamed&period_start=2026-10-01&period_end=2026-10-31')->assertOk()->getContent();
