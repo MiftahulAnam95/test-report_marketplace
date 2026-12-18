@@ -135,13 +135,6 @@ a:hover { color: var(--mkt-primary-dark); }
 .topbar-search input:focus { outline: 2px solid rgba(13, 131, 253, .25); border-color: var(--mkt-primary); background: #fff; }
 .topbar-search .search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; stroke: #8193ac; fill: none; stroke-width: 2; }
 .topbar-spacer { flex: 1; }
-.topbar-chip {
-  display: inline-flex; align-items: center; gap: 8px;
-  height: 40px; padding: 0 14px;
-  border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius-sm);
-  background: #fff; color: var(--mkt-text); font-size: .86rem; font-weight: 500; white-space: nowrap;
-}
-.topbar-chip svg { width: 17px; height: 17px; stroke: #4a5b73; fill: none; stroke-width: 1.8; }
 .topbar-icon-btn {
   position: relative; width: 40px; height: 40px; border-radius: var(--mkt-radius-sm);
   border: 1px solid var(--mkt-border); background: #fff;
@@ -408,7 +401,6 @@ a:hover { color: var(--mkt-primary-dark); }
   .months-track .month-card { flex-basis: calc((100% - 12px) / 2); }
   .app-content { padding: 16px 14px 32px; }
   .topbar-search { display: none; }
-  .topbar-chip { display: none; }
   .topbar-user-name, .topbar-user-role { display: none; }
   .page-title { font-size: 1.3rem; }
   .chart-box { height: 230px; }
