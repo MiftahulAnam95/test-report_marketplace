@@ -139,7 +139,7 @@
         <div class="table-wrap">
             {{-- Footer DataTables: info + length di bawah, tanpa search bawaan
                  (pencarian lewat input Cari Username di panel-head). --}}
-            <table class="table-mkt"
+            <table class="table-mkt table-customer"
                    data-dt-page-length="8"
                    data-dt-footer="1"
                    data-dt-info-text="Menampilkan _START_–_END_ dari _TOTAL_ customer"
