@@ -149,7 +149,7 @@
                         <th>No.</th>
                         <th>Username</th>
                         <th>Provinsi</th>
-                        <th class="num">Total Transaksi</th>
+                        <th class="num">Total<br>Transaksi</th>
                         <th class="num">Success</th>
                         <th class="num">Cancel</th>
                         <th class="num">Return</th>

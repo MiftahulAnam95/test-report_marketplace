@@ -335,8 +335,10 @@ table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: norma
 .table-mkt.table-customer th:nth-child(7),
 .table-mkt.table-customer td:nth-child(7),
 .table-mkt.table-customer th:nth-child(8),
-.table-mkt.table-customer td:nth-child(8) { white-space: nowrap; }
+.table-mkt.table-customer td:nth-child(8) { white-space: nowrap; text-align: center; }
 .table-mkt.table-customer th:nth-child(11) { text-align: left; }
+.table-mkt.table-customer th:nth-child(13),
+.table-mkt.table-customer td:nth-child(13) { text-align: center; }
 
 .badge-mkt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .badge-mkt.ok { background: var(--mkt-ok-bg); color: #0a7a47; }
