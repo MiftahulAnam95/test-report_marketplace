@@ -100,7 +100,7 @@
         <div class="min-w-0">
             <div class="stat-label">Transaksi Customer Tertinggi</div>
             <div class="stat-value">
-                @if ($sm['top_customer'] !== null){{ format_angka($sm['top_customer']['orders']) }}<small> transaksi</small>@else-@endif
+                @if ($sm['top_customer'] !== null){{ format_angka($sm['top_customer']['orders']) }} transaksi @else-@endif
             </div>
             @if ($sm['top_customer'] !== null)
                 <div class="stat-note">{{ $sm['top_customer']['username'] }}</div>
