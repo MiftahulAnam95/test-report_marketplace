@@ -71,15 +71,15 @@
         </div>
     </div>
     <div class="panel-body pt-2">
-        <form class="filter-bar" method="get" action="{{ route('recap.file.transactions') }}">
+        <form class="filter-card-row" method="get" action="{{ route('recap.file.transactions') }}">
             @foreach ($backParams as $bpKey => $bpVal)
                 <input type="hidden" name="{{ $bpKey }}" value="{{ $bpVal }}">
             @endforeach
-            <div class="f-item" style="flex: 1 1 260px; min-width: 220px;">
+            <div class="f-card f-card-grow">
                 <label for="dt-q">Cari</label>
                 <input class="form-control form-control-sm" type="search" id="dt-q" name="q" value="{{ $q }}" placeholder="Cari no. pesanan, SKU, username...">
             </div>
-            <div class="f-item">
+            <div class="f-card">
                 <label for="dt-status">Kategori Transaksi</label>
                 <select class="form-select form-select-sm" id="dt-status" name="status" data-auto-submit>
                     <option value="">Semua Status</option>
@@ -88,7 +88,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="f-item" style="min-width: 260px;">
+            <div class="f-card" style="min-width: 300px;">
                 <label for="dt-file">File</label>
                 <select class="form-select form-select-sm" id="dt-file" name="file" data-auto-submit>
                     <option value="">Semua File</option>
@@ -99,7 +99,7 @@
             </div>
             {{-- Jumlah baris per halaman: dikendalikan client-side lewat DataTables
                  (tanpa name — tidak ikut submit form filter). --}}
-            <div class="f-item">
+            <div class="f-card">
                 <label for="dt-length">Baris</label>
                 <select class="form-select form-select-sm" id="dt-length" data-dt-length="#tbl-detail-rekap">
                     <option value="10">10 baris</option>
@@ -110,7 +110,7 @@
             </div>
         </form>
 
-        <div class="table-wrap mt-3">
+        <div class="table-wrap">
             <table class="table-mkt" id="tbl-detail-rekap" data-dt-page-length="25" data-dt-scroll-x="1">
                 <thead>
                     <tr>
