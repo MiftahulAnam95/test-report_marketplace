@@ -317,6 +317,24 @@ table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: norma
 .table-mkt .empty-row td { text-align: center; padding: 34px 12px; color: var(--mkt-muted); }
 .table-mkt tfoot td { padding: 12px; background: #EAF3FF; border-top: 1px solid #C9DEFF; font-weight: 700; }
 
+/* Tabel Daftar Customer (Rekap Transaksi Per Customer) — lebar & alignment kolom:
+   No. & status (Success/Cancel/Return/Failed) nowrap agar tidak terpotong,
+   Provinsi lebih sempit, Total Transaksi center, header Total Nominal left. */
+.table-mkt.table-customer th:nth-child(1),
+.table-mkt.table-customer td:nth-child(1) { white-space: nowrap; width: 42px; }
+.table-mkt.table-customer th:nth-child(3) { white-space: nowrap; width: 7.5%; }
+.table-mkt.table-customer th:nth-child(4),
+.table-mkt.table-customer td:nth-child(4) { text-align: center; white-space: nowrap; }
+.table-mkt.table-customer th:nth-child(5),
+.table-mkt.table-customer td:nth-child(5),
+.table-mkt.table-customer th:nth-child(6),
+.table-mkt.table-customer td:nth-child(6),
+.table-mkt.table-customer th:nth-child(7),
+.table-mkt.table-customer td:nth-child(7),
+.table-mkt.table-customer th:nth-child(8),
+.table-mkt.table-customer td:nth-child(8) { white-space: nowrap; }
+.table-mkt.table-customer th:nth-child(11) { text-align: left; }
+
 .badge-mkt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .badge-mkt.ok { background: var(--mkt-ok-bg); color: #0a7a47; }
 .badge-mkt.warn { background: var(--mkt-warn-bg); color: #b54708; }
