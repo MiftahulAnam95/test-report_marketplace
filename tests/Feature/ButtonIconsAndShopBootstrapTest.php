@@ -152,6 +152,28 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringNotContainsString('app-nav-sub is-open', $home);
     }
 
+    public function test_sidebar_desktop_bisa_ditutup_dengan_logo_mini(): void
+    {
+        $home = $this->get('/')->assertOk()->getContent();
+
+        // Tombol collapse + dua logo (penuh & mini) di sidebar-head.
+        $this->assertStringContainsString('data-sidebar-collapse', $home);
+        $this->assertStringContainsString('brand-logo-full', $home);
+        $this->assertStringContainsString('brand-logo-mini', $home);
+        $this->assertStringContainsString('assets/img/logo-icon.png', $home);
+        $this->assertFileExists(public_path('assets/img/logo-icon.png'));
+
+        // CSS: state collapsed mengubah lebar sidebar, logo mini tampil, teks disembunyikan.
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertMatchesRegularExpression('/\.app-shell\.sidebar-collapsed \{ --mkt-sidebar-w/', $css);
+        $this->assertStringContainsString('.app-shell.sidebar-collapsed .app-brand img.brand-logo-mini', $css);
+
+        // JS: tombol toggle + persistensi localStorage.
+        $js = (string) file_get_contents(public_path('assets/js/app.js'));
+        $this->assertStringContainsString("querySelectorAll('[data-sidebar-collapse]')", $js);
+        $this->assertStringContainsString('msm-sidebar-collapsed', $js);
+    }
+
     public function test_env_example_dan_seeder_toko_idempoten(): void
     {
         // Menjalankan seeder dua kali tidak menggandakan toko/akun.
