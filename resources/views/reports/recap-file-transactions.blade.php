@@ -62,6 +62,45 @@
     </div>
 </div>
 
+<form class="filter-card-row" method="get" action="{{ route('recap.file.transactions') }}">
+    @foreach ($backParams as $bpKey => $bpVal)
+        <input type="hidden" name="{{ $bpKey }}" value="{{ $bpVal }}">
+    @endforeach
+    <div class="f-card">
+        <label for="dt-q">Cari</label>
+        <input class="form-control form-control-sm" type="search" id="dt-q" name="q" value="{{ $q }}" placeholder="Cari no. pesanan, SKU, username...">
+    </div>
+    <div class="f-card">
+        <label for="dt-status">Kategori Transaksi</label>
+        <select class="form-select form-select-sm" id="dt-status" name="status" data-auto-submit>
+            <option value="">Semua Status</option>
+            @foreach ($statuses as $statusKey => $statusLabel)
+                <option value="{{ $statusKey }}" @selected($status === $statusKey)>{{ $statusLabel }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="f-card">
+        <label for="dt-file">File</label>
+        <select class="form-select form-select-sm" id="dt-file" name="file" data-auto-submit>
+            <option value="">Semua File</option>
+            @foreach ($files as $f)
+                <option value="{{ $f->id }}" @selected($selectedFile !== null && $selectedFile->id === $f->id)>{{ $f->original_name }} ({{ $f->fileTypeLabel() }})</option>
+            @endforeach
+        </select>
+    </div>
+    {{-- Jumlah baris per halaman: dikendalikan client-side lewat DataTables
+         (tanpa name — tidak ikut submit form filter). --}}
+    <div class="f-card">
+        <label for="dt-length">Baris</label>
+        <select class="form-select form-select-sm" id="dt-length" data-dt-length="#tbl-detail-rekap">
+            <option value="10">10 baris</option>
+            <option value="25" selected>25 baris</option>
+            <option value="50">50 baris</option>
+            <option value="100">100 baris</option>
+        </select>
+    </div>
+</form>
+
 <div class="panel">
     <div class="panel-head">
         <span class="panel-ico"><x-icon name="file" /></span>
@@ -71,44 +110,6 @@
         </div>
     </div>
     <div class="panel-body pt-2">
-        <form class="filter-card-row" method="get" action="{{ route('recap.file.transactions') }}">
-            @foreach ($backParams as $bpKey => $bpVal)
-                <input type="hidden" name="{{ $bpKey }}" value="{{ $bpVal }}">
-            @endforeach
-            <div class="f-card f-card-grow">
-                <label for="dt-q">Cari</label>
-                <input class="form-control form-control-sm" type="search" id="dt-q" name="q" value="{{ $q }}" placeholder="Cari no. pesanan, SKU, username...">
-            </div>
-            <div class="f-card">
-                <label for="dt-status">Kategori Transaksi</label>
-                <select class="form-select form-select-sm" id="dt-status" name="status" data-auto-submit>
-                    <option value="">Semua Status</option>
-                    @foreach ($statuses as $statusKey => $statusLabel)
-                        <option value="{{ $statusKey }}" @selected($status === $statusKey)>{{ $statusLabel }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="f-card" style="min-width: 300px;">
-                <label for="dt-file">File</label>
-                <select class="form-select form-select-sm" id="dt-file" name="file" data-auto-submit>
-                    <option value="">Semua File</option>
-                    @foreach ($files as $f)
-                        <option value="{{ $f->id }}" @selected($selectedFile !== null && $selectedFile->id === $f->id)>{{ $f->original_name }} ({{ $f->fileTypeLabel() }})</option>
-                    @endforeach
-                </select>
-            </div>
-            {{-- Jumlah baris per halaman: dikendalikan client-side lewat DataTables
-                 (tanpa name — tidak ikut submit form filter). --}}
-            <div class="f-card">
-                <label for="dt-length">Baris</label>
-                <select class="form-select form-select-sm" id="dt-length" data-dt-length="#tbl-detail-rekap">
-                    <option value="10">10 baris</option>
-                    <option value="25" selected>25 baris</option>
-                    <option value="50">50 baris</option>
-                    <option value="100">100 baris</option>
-                </select>
-            </div>
-        </form>
 
         <div class="table-wrap">
             <table class="table-mkt" id="tbl-detail-rekap" data-dt-page-length="25" data-dt-scroll-x="1">

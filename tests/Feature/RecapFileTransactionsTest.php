@@ -62,8 +62,8 @@ class RecapFileTransactionsTest extends TestCase
             // Kontrol jumlah baris di kanan filter File.
             'id="dt-length"', 'data-dt-length="#tbl-detail-rekap"', 'id="tbl-detail-rekap"',
             'value="25" selected', '25 baris', '100 baris',
-            // Filter bar bergaya kartu putih (satu kotak per kontrol).
-            'filter-card-row', 'f-card f-card-grow', 'class="f-card"',
+            // Filter bar bergaya kartu putih sejajar (grid seperti stat-card, di latar abu).
+            'filter-card-row', 'class="f-card"',
         ] as $x) {
             $this->assertStringContainsString($x, $html);
         }
