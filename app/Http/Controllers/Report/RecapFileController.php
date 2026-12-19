@@ -134,6 +134,8 @@ class RecapFileController extends Controller
         }
 
         $search = trim((string) $request->query('q', ''));
+        $shipping = trim((string) $request->query('shipping', ''));
+        $payment = trim((string) $request->query('payment', ''));
         $allowedStatus = array_keys((array) config('marketplace.status_labels', []));
         $status = in_array((string) $request->query('status'), $allowedStatus, true) ? (string) $request->query('status') : '';
         $fileId = (int) $request->query('file', 0);
@@ -148,6 +150,8 @@ class RecapFileController extends Controller
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
             ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->when($shipping !== '', fn ($q) => $q->where('shipping_option', $shipping))
+            ->when($payment !== '', fn ($q) => $q->where('payment_method', $payment))
             ->when($fileId > 0, fn ($q) => $q->whereHas('items', fn ($i) => $i->where('last_import_file_id', $fileId)));
 
         if ($search !== '') {
@@ -162,6 +166,22 @@ class RecapFileController extends Controller
 
         $orders = $query->orderByDesc('order_created_at')->orderByDesc('id')->limit(5000)->get();
 
+        // Opsi filter metode (scope periode+toko+marketplace saja, tanpa status/q/file
+        // agar pilihan tetap stabil saat filter lain berubah).
+        $optionQuery = fn () => SalesOrder::query()
+            ->where('order_created_at', '>=', $periodStart.' 00:00:00')
+            ->where('order_created_at', '<', $endExclusive)
+            ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)));
+        $shippings = (clone $optionQuery())
+            ->whereNotNull('shipping_option')->where('shipping_option', '!=', '')
+            ->distinct()->orderBy('shipping_option')->pluck('shipping_option')
+            ->map(fn ($v): string => (string) $v)->all();
+        $payments = (clone $optionQuery())
+            ->whereNotNull('payment_method')->where('payment_method', '!=', '')
+            ->distinct()->orderBy('payment_method')->pluck('payment_method')
+            ->map(fn ($v): string => (string) $v)->all();
+
         return view('reports.recap-file-transactions', [
             'orders' => $orders,
             'files' => $files,
@@ -170,6 +190,10 @@ class RecapFileController extends Controller
             'selectedFile' => $selectedFile,
             'q' => $search,
             'status' => $status,
+            'shipping' => $shipping,
+            'payment' => $payment,
+            'shippings' => $shippings,
+            'payments' => $payments,
             'statuses' => (array) config('marketplace.status_labels', []),
             'shopCode' => $shopCode,
             'shopName' => $shopName,

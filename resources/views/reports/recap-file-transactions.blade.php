@@ -67,10 +67,6 @@
         <input type="hidden" name="{{ $bpKey }}" value="{{ $bpVal }}">
     @endforeach
     <div class="f-card">
-        <label for="dt-q">Cari</label>
-        <input class="form-control form-control-sm" type="search" id="dt-q" name="q" value="{{ $q }}" placeholder="Cari no. pesanan, SKU, username...">
-    </div>
-    <div class="f-card">
         <label for="dt-status">Kategori Transaksi</label>
         <select class="form-select form-select-sm" id="dt-status" name="status" data-auto-submit>
             <option value="">Semua Status</option>
@@ -80,23 +76,21 @@
         </select>
     </div>
     <div class="f-card">
-        <label for="dt-file">File</label>
-        <select class="form-select form-select-sm" id="dt-file" name="file" data-auto-submit>
-            <option value="">Semua File</option>
-            @foreach ($files as $f)
-                <option value="{{ $f->id }}" @selected($selectedFile !== null && $selectedFile->id === $f->id)>{{ $f->original_name }} ({{ $f->fileTypeLabel() }})</option>
+        <label for="dt-shipping">Metode Pengiriman</label>
+        <select class="form-select form-select-sm" id="dt-shipping" name="shipping" data-auto-submit>
+            <option value="">Semua Pengiriman</option>
+            @foreach ($shippings as $sp)
+                <option value="{{ $sp }}" @selected($shipping === $sp)>{{ $sp }}</option>
             @endforeach
         </select>
     </div>
-    {{-- Jumlah baris per halaman: dikendalikan client-side lewat DataTables
-         (tanpa name — tidak ikut submit form filter). --}}
     <div class="f-card">
-        <label for="dt-length">Baris</label>
-        <select class="form-select form-select-sm" id="dt-length" data-dt-length="#tbl-detail-rekap">
-            <option value="10">10 baris</option>
-            <option value="25" selected>25 baris</option>
-            <option value="50">50 baris</option>
-            <option value="100">100 baris</option>
+        <label for="dt-payment">Metode Pembayaran</label>
+        <select class="form-select form-select-sm" id="dt-payment" name="payment" data-auto-submit>
+            <option value="">Semua Pembayaran</option>
+            @foreach ($payments as $pay)
+                <option value="{{ $pay }}" @selected($payment === $pay)>{{ $pay }}</option>
+            @endforeach
         </select>
     </div>
 </form>
@@ -106,7 +100,7 @@
         <span class="panel-ico"><x-icon name="file" /></span>
         <div>
             <h2 class="panel-title">Daftar Transaksi</h2>
-            <p class="panel-sub">Pencarian, filter Kategori Transaksi &amp; File, sorting (DataTables)</p>
+            <p class="panel-sub">Filter Kategori Transaksi, Metode Pengiriman &amp; Metode Pembayaran, sorting (DataTables)</p>
         </div>
     </div>
     <div class="panel-body pt-2">

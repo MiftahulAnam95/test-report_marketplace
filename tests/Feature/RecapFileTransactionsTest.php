@@ -10,7 +10,8 @@ use Tests\TestCase;
 /**
  * Halaman tujuan tombol "Details Rekap File" (/rekap-file/transaksi):
  * daftar transaksi per periode sesuai desain (15 kolom, filter
- * Kategori Transaksi + File, DataTables pageLength 25).
+ * Kategori Transaksi + Metode Pengiriman + Metode Pembayaran,
+ * DataTables pageLength 25).
  */
 class RecapFileTransactionsTest extends TestCase
 {
@@ -58,21 +59,54 @@ class RecapFileTransactionsTest extends TestCase
             'Metode Pembayaran', 'Nama Produk', 'Nomor Referensi SKU', 'Nama Variasi',
             'Harga Setelah Diskon', 'Jumlah', 'Subtotal Pesanan', 'Username (Pembeli)',
             'Kota/Kabupaten', 'Provinsi', 'Waktu Pesanan Selesai',
-            'Semua Status', 'Semua File',
-            // Kontrol jumlah baris di kanan filter File.
-            'id="dt-length"', 'data-dt-length="#tbl-detail-rekap"', 'id="tbl-detail-rekap"',
-            'value="25" selected', '25 baris', '100 baris',
-            // Filter bar bergaya kartu putih sejajar (grid seperti stat-card, di latar abu).
+            'Semua Status', 'Semua Pengiriman', 'Semua Pembayaran',
+            'id="tbl-detail-rekap"',
+            // Filter bar bergaya kartu putih sejajar (grid 3 kolom, di latar abu).
             'filter-card-row', 'class="f-card"',
         ] as $x) {
             $this->assertStringContainsString($x, $html);
         }
+        // Cari, File & Baris sudah dihapus dari baris filter.
+        $this->assertStringNotContainsString('id="dt-q"', $html);
+        $this->assertStringNotContainsString('id="dt-file"', $html);
+        $this->assertStringNotContainsString('id="dt-length"', $html);
+        // Urutan kartu: Kategori Transaksi -> Metode Pengiriman -> Metode Pembayaran.
+        $iKategori = (int) strpos($html, 'Kategori Transaksi');
+        $iKirim = (int) strpos($html, 'Metode Pengiriman');
+        $iBayar = (int) strpos($html, 'Metode Pembayaran');
+        $this->assertLessThan($iKirim, $iKategori, 'Kategori Transaksi harus paling kiri');
+        $this->assertLessThan($iBayar, $iKirim, 'Metode Pengiriman harus sebelum Metode Pembayaran');
         $resp->assertSee('data-dt-page-length="25"', false); // default 25 baris sesuai desain
         $resp->assertSee('data-dt-scroll-x="1"', false); // scroll horizontal per halaman ini
         $this->assertStringContainsString('>A1</td>', $html);            // transaksi tampil
         $this->assertStringContainsString('RESI-A1', $html);             // no. resi
         $this->assertStringContainsString('Produk A', $html);            // nama produk
-        $this->assertStringContainsString('Order.all.xlsx', $html);      // opsi file di dropdown
+    }
+
+    public function test_filter_metode_pengiriman_dan_pembayaran(): void
+    {
+        // A1: Reguler/COD (default), A2: J&T Express/Transfer Bank.
+        app(ImportService::class)->store(
+            $this->makeXlsx($this->orderAllHeaders(), [
+                $this->orderRow('A1'),
+                $this->orderRow('A2', [2 => 'J&T Express', 4 => 'Transfer Bank', 11 => 'siti_r']),
+            ], 'Order.all.xlsx'),
+            ['shop' => 'bertamed', 'marketplace' => 'shopee', 'file_type' => 'order_all', 'period_start' => '2026-10-01', 'period_end' => '2026-10-31'],
+            $this->operator,
+        );
+
+        // Filter metode pengiriman (level order).
+        $this->get('/rekap-file/transaksi?shop=bertamed&year=2026&month=10&shipping=J%26T%20Express')
+            ->assertOk()->assertSee('A2')->assertDontSee('>A1</td>');
+
+        // Filter metode pembayaran (level order).
+        $this->get('/rekap-file/transaksi?shop=bertamed&year=2026&month=10&payment=Transfer%20Bank')
+            ->assertOk()->assertSee('A2')->assertDontSee('>A1</td>');
+
+        // Opsi metode muncul di dropdown (escaped utk &).
+        $html = $this->get('/rekap-file/transaksi?shop=bertamed&year=2026&month=10')->assertOk()->getContent();
+        $this->assertStringContainsString('J&amp;T Express', $html);
+        $this->assertStringContainsString('Transfer Bank', $html);
     }
 
     public function test_filter_kategori_transaksi_dan_pencarian(): void
