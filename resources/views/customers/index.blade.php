@@ -28,6 +28,49 @@
     </div>
 </div>
 
+{{-- Filter desain: Periode, Provinsi, Metode Pengiriman, Metode Pembayaran — auto-submit.
+     Satu <form> untuk semua kontrol: select Toko/Marketplace (page-head) & input Cari
+     (panel-head) terhubung lewat atribut `form`. --}}
+<form class="filter-bar filter-plain" id="custFilter" method="get" action="{{ route('recap.customer') }}">
+    <div class="f-item">
+        <label for="f-period">Periode Transaksi</label>
+        <select class="form-select form-select-sm" id="f-period" name="period" data-auto-submit>
+            <option value="">Semua Bulan</option>
+            @foreach ($periodOptions as $po)
+                <option value="{{ $po['value'] }}" @selected($period === $po['value'])>{{ $po['label'] }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="f-item">
+        <label for="f-province">Provinsi</label>
+        <select class="form-select form-select-sm" id="f-province" name="province" data-auto-submit>
+            <option value="">Semua Provinsi</option>
+            @foreach ($provinces as $p)
+                <option value="{{ $p }}" @selected($province === $p)>{{ $p }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="f-item">
+        <label for="f-shipping">Metode Pengiriman</label>
+        <select class="form-select form-select-sm" id="f-shipping" name="shipping" data-auto-submit>
+            <option value="">Semua Pengiriman</option>
+            @foreach ($shippings as $sp)
+                <option value="{{ $sp }}" @selected($shipping === $sp)>{{ $sp }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="f-item">
+        <label for="f-payment">Metode Pembayaran</label>
+        <select class="form-select form-select-sm" id="f-payment" name="payment" data-auto-submit>
+            <option value="">Semua Pembayaran</option>
+            @foreach ($payments as $pay)
+                <option value="{{ $pay }}" @selected($payment === $pay)>{{ $pay }}</option>
+            @endforeach
+        </select>
+    </div>
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Terapkan</button>
+</form>
+
 {{-- Kartu ringkasan desain (5 kartu). --}}
 @php($sm = $summary)
 <div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
@@ -78,48 +121,6 @@
     <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.export', request()->except('page')) }}"><x-icon name="download" /> Export Data</a>
 </div>
 
-{{-- Filter desain: Periode, Provinsi, Metode Pengiriman, Metode Pembayaran — auto-submit.
-     Satu <form> untuk semua kontrol: select Toko/Marketplace (page-head) & input Cari
-     (panel-head) terhubung lewat atribut `form`. --}}
-<form class="filter-bar filter-plain" id="custFilter" method="get" action="{{ route('recap.customer') }}">
-    <div class="f-item">
-        <label for="f-period">Periode Transaksi</label>
-        <select class="form-select form-select-sm" id="f-period" name="period" data-auto-submit>
-            <option value="">Semua Bulan</option>
-            @foreach ($periodOptions as $po)
-                <option value="{{ $po['value'] }}" @selected($period === $po['value'])>{{ $po['label'] }}</option>
-            @endforeach
-        </select>
-    </div>
-    <div class="f-item">
-        <label for="f-province">Provinsi</label>
-        <select class="form-select form-select-sm" id="f-province" name="province" data-auto-submit>
-            <option value="">Semua Provinsi</option>
-            @foreach ($provinces as $p)
-                <option value="{{ $p }}" @selected($province === $p)>{{ $p }}</option>
-            @endforeach
-        </select>
-    </div>
-    <div class="f-item">
-        <label for="f-shipping">Metode Pengiriman</label>
-        <select class="form-select form-select-sm" id="f-shipping" name="shipping" data-auto-submit>
-            <option value="">Semua Pengiriman</option>
-            @foreach ($shippings as $sp)
-                <option value="{{ $sp }}" @selected($shipping === $sp)>{{ $sp }}</option>
-            @endforeach
-        </select>
-    </div>
-    <div class="f-item">
-        <label for="f-payment">Metode Pembayaran</label>
-        <select class="form-select form-select-sm" id="f-payment" name="payment" data-auto-submit>
-            <option value="">Semua Pembayaran</option>
-            @foreach ($payments as $pay)
-                <option value="{{ $pay }}" @selected($payment === $pay)>{{ $pay }}</option>
-            @endforeach
-        </select>
-    </div>
-    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Terapkan</button>
-</form>
 
 <div class="panel">
     <div class="panel-head">
