@@ -13,49 +13,92 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Halaman Rekap per Customer — desain baru: filter tunggal (periode bulanan,
+ * provinsi, metode pengiriman, metode pembayaran), kartu ringkasan,
+ * panel Daftar Customer dengan mayoritas metode per customer, dan
+ * panel detail (per user) dipertahankan.
+ */
 class RecapCustomerController extends Controller
 {
     public function __construct(
-        private readonly CustomerReportService $customers,
-        private readonly FileRecapService $recap,
-    ) {}
+        private FileRecapService $recap,
+        private CustomerReportService $customers,
+    ) {
+    }
 
     public function index(Request $request): View
     {
         $shops = $this->recap->shopOptions();
         $shopCode = (string) $request->query('shop', '');
         $shopId = null;
+        $shopName = '';
         foreach ($shops as $s) {
             if ($s['code'] === $shopCode) {
                 $shopId = $s['id'];
+                $shopName = (string) $s['name'];
             }
         }
 
         $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
-        $year = $this->cleanInt($request->query('year'), 2000, 2100);
-        $month = $this->cleanInt($request->query('month'), 1, 12);
+        [$year, $month] = $this->parsePeriod($request);
+        $province = trim((string) $request->query('province', ''));
+        $shipping = trim((string) $request->query('shipping', ''));
+        $payment = trim((string) $request->query('payment', ''));
         $search = trim((string) $request->query('q', ''));
-        $sort = (string) $request->query('sort', 'subtotal');
+        $sort = (string) $request->query('sort', 'orders');
         $dir = strtolower((string) $request->query('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
-        $page = max(1, (int) $request->query('page', 1));
 
         $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
+        $rowOpts = ['province' => $province, 'shipping' => $shipping, 'payment' => $payment];
+
         try {
-            $data = $this->customers->paginate($filter, ['search' => $search, 'sort' => $sort, 'dir' => $dir], 1, 100000); // semua baris → DataTables
-        } catch (\Throwable $e) {
+            $data = $this->customers->paginate($filter, ['search' => $search, 'sort' => $sort, 'dir' => $dir] + $rowOpts, 1, 100000);
+        } catch (\Throwable) {
             $data = ['rows' => [], 'total' => 0, 'page' => 1, 'per_page' => 25, 'last_page' => 1];
         }
+        try {
+            $summary = $this->customers->summary($filter, $rowOpts);
+        } catch (\Throwable) {
+            $summary = ['customers' => 0, 'orders' => 0, 'nominal' => 0, 'top_customer' => null, 'top_province' => null];
+        }
+        try {
+            $options = $this->customers->filterOptions($filter);
+        } catch (\Throwable) {
+            $options = ['provinces' => [], 'shippings' => [], 'payments' => []];
+        }
+
+        // Opsi Periode Transaksi: "YYYY-MM" per bulan, dari data yang tersedia.
+        $years = $this->recap->availableYears($shopId, $marketplace);
+        rsort($years);
+        $periodOptions = [];
+        foreach ($years as $y) {
+            for ($m = 12; $m >= 1; $m--) {
+                $periodOptions[] = ['value' => sprintf('%04d-%02d', $y, $m), 'label' => period_label_id((int) $y, $m)];
+            }
+        }
+
         $selected = (string) $request->query('customer', '');
-        $detail = $selected !== '' ? $this->customers->detail($filter, $selected, 50) : collect();
+        $detail = $selected !== '' ? $this->customers->detail($filter, $selected, 50, $rowOpts) : collect();
 
         return view('customers.index', [
             'shops' => $shops,
             'shopCode' => $shopCode,
+            'shopName' => $shopName,
             'marketplace' => $marketplace,
             'marketplaces' => $this->recap->marketplaceOptions(),
             'year' => $year,
             'month' => $month,
-            'years' => $this->recap->availableYears($shopId, $marketplace),
+            'period' => ($year !== null && $month !== null) ? sprintf('%04d-%02d', $year, $month) : '',
+            'periodOptions' => $periodOptions,
+            'province' => $province,
+            'shipping' => $shipping,
+            'payment' => $payment,
+            'provinces' => $options['provinces'],
+            'shippings' => $options['shippings'],
+            'payments' => $options['payments'],
+            'summary' => $summary,
+            'years' => $years,
             'q' => $search,
             'sort' => $sort,
             'dir' => $dir,
@@ -71,13 +114,14 @@ class RecapCustomerController extends Controller
         $shopCode = (string) $request->query('shop', '');
         $shopId = Shop::query()->where('code', $shopCode)->value('id');
         $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
-        $year = $this->cleanInt($request->query('year'), 2000, 2100);
-        $month = $this->cleanInt($request->query('month'), 1, 12);
-        $search = trim((string) $request->query('q', ''));
-        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
+        [$year, $month] = $this->parsePeriod($request);
         $filter = new ReportFilter($shopId ? (int) $shopId : null, $shopCode ?: null, $year, $month, null, null, $marketplace);
 
-        $rows = $this->customers->all($filter, 20000);
+        $rows = $this->customers->all($filter, 20000, [
+            'province' => trim((string) $request->query('province', '')),
+            'shipping' => trim((string) $request->query('shipping', '')),
+            'payment' => trim((string) $request->query('payment', '')),
+        ]);
         $sheet = [
             'title' => 'Rekap Customer',
             'heading' => ['Rekap per Customer', 'Filter: '.$filter->label().' | Toko: '.($shopCode !== '' ? ucfirst($shopCode) : 'Semua').' | Marketplace: '.$filter->marketplaceLabel()],
@@ -94,15 +138,42 @@ class RecapCustomerController extends Controller
         return $exporter->download([$sheet], 'rekap_customer_'.date('Ymd_His').'.xlsx');
     }
 
-    private function cleanInt(mixed $value, int $min, int $max): ?int
+    /**
+     * Periode tunggal "YYYY-MM" (desain baru) — mundur kompatibel dengan
+     * parameter lama ?year=&month=.
+     *
+     * @return array{0: ?int, 1: ?int}
+     */
+    private function parsePeriod(Request $request): array
     {
-        if (is_string($value) && ctype_digit($value)) {
-            $n = (int) $value;
-            if ($n >= $min && $n <= $max) {
-                return $n;
+        $year = null;
+        $month = null;
+        $period = (string) $request->query('period', '');
+        if (preg_match('/^(\d{4})-(\d{1,2})$/', $period, $pm) === 1) {
+            $py = (int) $pm[1];
+            $pmth = (int) $pm[2];
+            if ($py >= 2000 && $py <= 2100 && $pmth >= 1 && $pmth <= 12) {
+                $year = $py;
+                $month = $pmth;
             }
         }
+        if ($year === null) {
+            $year = $this->cleanInt($request->query('year'), 2000, 2100);
+        }
+        if ($month === null) {
+            $month = $this->cleanInt($request->query('month'), 1, 12);
+        }
 
-        return null;
+        return [$year, $month];
+    }
+
+    private function cleanInt($value, int $min, int $max): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $v = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $v !== false && $v >= $min && $v <= $max ? $v : null;
     }
 }

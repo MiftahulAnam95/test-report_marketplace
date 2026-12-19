@@ -334,6 +334,9 @@ table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: norma
 .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 14px 18px; background: var(--mkt-surface); border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius); margin-bottom: 16px; box-shadow: var(--mkt-shadow); }
 .filter-bar .f-item { display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
 .filter-bar .f-item label { font-size: .72rem; font-weight: 700; color: #51617a; text-transform: uppercase; letter-spacing: .03em; }
+/* Varian filter label sentence-case + kolom lebar (desain Rekap Customer). */
+.filter-bar.filter-plain .f-item { min-width: 210px; flex: 1 1 210px; }
+.filter-bar.filter-plain .f-item label { text-transform: none; font-size: .8rem; font-weight: 500; color: #4a5b73; letter-spacing: normal; }
 
 /* Filter bar bergaya kartu (Detail Rekap File): baris kartu putih sejajar
    seperti kartu statistik di atasnya — grid 4 kolom, di latar abu halaman,
