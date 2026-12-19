@@ -319,10 +319,13 @@ table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: norma
 
 /* Tabel Daftar Customer (Rekap Transaksi Per Customer) — lebar & alignment kolom:
    No. & status (Success/Cancel/Return/Failed) nowrap agar tidak terpotong,
-   Provinsi lebih sempit, Total Transaksi center, header Total Nominal left. */
+   Provinsi 9.5% (lebih lega), Transaksi Terakhir 88px (header wrap rapi,
+   tanggal nowrap), Total Transaksi center, header Total Nominal left. */
 .table-mkt.table-customer th:nth-child(1),
 .table-mkt.table-customer td:nth-child(1) { white-space: nowrap; width: 42px; }
-.table-mkt.table-customer th:nth-child(3) { white-space: nowrap; width: 7.5%; }
+.table-mkt.table-customer th:nth-child(3) { white-space: nowrap; width: 9.5%; }
+.table-mkt.table-customer th:nth-child(12) { width: 88px; overflow-wrap: normal; word-break: normal; }
+.table-mkt.table-customer td:nth-child(12) { white-space: nowrap; }
 .table-mkt.table-customer th:nth-child(4),
 .table-mkt.table-customer td:nth-child(4) { text-align: center; white-space: nowrap; }
 .table-mkt.table-customer th:nth-child(5),
