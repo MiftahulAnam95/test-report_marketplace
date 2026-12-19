@@ -24,6 +24,39 @@
     });
   });
 
+  // Sidebar desktop dapat ditutup (toggle di sidebar-head, state di localStorage).
+  // Saat tertutup: nav jadi ikon saja dan logo utama berganti ke logo-icon.png.
+  var shell = document.querySelector('.app-shell');
+  var SIDEBAR_KEY = 'msm-sidebar-collapsed';
+  var applyCollapsed = function (collapsed, persist) {
+    if (!shell) return;
+    shell.classList.toggle('sidebar-collapsed', collapsed);
+    document.querySelectorAll('[data-sidebar-collapse]').forEach(function (b) {
+      b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      b.setAttribute('aria-label', collapsed ? 'Buka sidebar' : 'Tutup sidebar');
+      b.setAttribute('title', collapsed ? 'Buka sidebar' : 'Tutup sidebar');
+    });
+    if (persist) {
+      try { localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0'); } catch (e) { /* noop */ }
+    }
+  };
+  if (shell && document.querySelector('[data-sidebar-collapse]')) {
+    var initialCollapsed = false;
+    try { initialCollapsed = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch (e) { /* noop */ }
+    if (initialCollapsed) applyCollapsed(true, false);
+    document.querySelectorAll('[data-sidebar-collapse]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        applyCollapsed(!shell.classList.contains('sidebar-collapsed'), true);
+      });
+    });
+    // Klik grup saat sidebar tertutup: buka dulu sidebar supaya anaknya terlihat.
+    document.querySelectorAll('.app-nav-group-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (shell.classList.contains('sidebar-collapsed')) applyCollapsed(false, true);
+      });
+    });
+  }
+
   // Form filter yang langsung tersubmit saat pilihan berubah (tanpa atribut onchange inline — CSP)
   document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
     el.addEventListener('change', function () { if (el.form) el.form.submit(); });

@@ -63,15 +63,21 @@
 @endphp
 <div class="app-shell">
     <aside class="app-sidebar" id="appSidebar">
-        <a class="app-brand" href="{{ route('dashboard') }}" aria-label="{{ config('marketplace.brand_name') }} — Dashboard">
-            <img src="{{ asset('assets/img/logo.png') }}" alt="Sistem Manajemen Transaksi Marketplace" width="720" height="184">
-        </a>
+        <div class="app-sidebar-top">
+            <a class="app-brand" href="{{ route('dashboard') }}" aria-label="{{ config('marketplace.brand_name') }} — Dashboard">
+                <img class="brand-logo-full" src="{{ asset('assets/img/logo.png') }}" alt="Sistem Manajemen Transaksi Marketplace" width="720" height="184">
+                <img class="brand-logo-mini" src="{{ asset('assets/img/logo-icon.png') }}" alt="" width="537" height="645" aria-hidden="true">
+            </a>
+            <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse aria-expanded="true" aria-controls="appSidebar" aria-label="Tutup sidebar" title="Tutup sidebar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+        </div>
         <nav class="app-nav" aria-label="Navigasi utama">
             @foreach ($navItems as $item)
                 @if (! empty($item['children']))
                     <div class="app-nav-group">
                         <button type="button" class="app-nav-link app-nav-group-btn{{ ! empty($item['parent_active']) ? ' is-active' : '' }}"
-                                data-nav-toggle aria-expanded="{{ ! empty($item['expanded']) ? 'true' : 'false' }}" aria-controls="nav-sub-{{ $item['key'] }}">
+                                data-nav-toggle aria-expanded="{{ ! empty($item['expanded']) ? 'true' : 'false' }}" aria-controls="nav-sub-{{ $item['key'] }}" title="{{ $item['label'] }}">
                             <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
                             <span class="nav-txt">{{ $item['label'] }}</span>
                             <svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -83,9 +89,9 @@
                         </div>
                     </div>
                 @else
-                    <a class="app-nav-link {{ $section === $item['key'] ? 'is-active' : '' }}" href="{{ $item['url'] }}">
+                    <a class="app-nav-link {{ $section === $item['key'] ? 'is-active' : '' }}" href="{{ $item['url'] }}" title="{{ $item['label'] }}">
                         <span class="nav-ico" aria-hidden="true"><x-icon :name="$item['icon']" /></span>
-                        <span>{{ $item['label'] }}</span>
+                        <span class="nav-txt">{{ $item['label'] }}</span>
                     </a>
                 @endif
             @endforeach

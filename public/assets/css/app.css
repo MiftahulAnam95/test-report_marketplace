@@ -44,6 +44,7 @@ a:hover { color: var(--mkt-primary-dark); }
 .app-sidebar {
   width: var(--mkt-sidebar-w);
   flex: 0 0 var(--mkt-sidebar-w);
+  transition: width .18s ease, flex-basis .18s ease;
   background: var(--mkt-surface);
   border-right: 1px solid var(--mkt-border);
   padding: 18px 16px 16px;
@@ -56,8 +57,14 @@ a:hover { color: var(--mkt-primary-dark); }
   gap: 6px;
   z-index: 30;
 }
-.app-brand { display: block; padding: 4px 6px 16px; border-bottom: 1px solid var(--mkt-border); margin-bottom: 10px; }
+.app-sidebar-top { display: flex; align-items: center; gap: 6px; padding: 4px 2px 14px; border-bottom: 1px solid var(--mkt-border); margin-bottom: 10px; }
+.app-sidebar-top .app-brand { flex: 1 1 auto; min-width: 0; }
+.app-brand { display: block; }
 .app-brand img { width: 100%; max-width: 228px; height: auto; display: block; }
+.app-brand img.brand-logo-mini { display: none; }
+.sidebar-collapse-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--mkt-border); border-radius: 8px; background: #fff; color: #51617a; cursor: pointer; transition: background .15s, color .15s; }
+.sidebar-collapse-btn:hover { background: #F0F6FF; color: var(--mkt-primary-dark); }
+.sidebar-collapse-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .app-nav { display: flex; flex-direction: column; gap: 3px; }
 .app-nav-link {
   display: flex; align-items: center; gap: 11px;
@@ -105,6 +112,22 @@ a:hover { color: var(--mkt-primary-dark); }
 .app-nav-sub-link.is-active .nav-ico svg { stroke: #fff; }
 .app-sidebar-spacer { flex: 1; }
 .app-sidebar-foot { font-size: .72rem; color: var(--mkt-muted); padding: 10px 6px 0; border-top: 1px solid var(--mkt-border); }
+
+/* ============ Sidebar dapat ditutup (desktop): ikon saja + logo mini ============ */
+@media (min-width: 1025px) {
+  .app-shell.sidebar-collapsed { --mkt-sidebar-w: 78px; }
+  .app-shell.sidebar-collapsed .app-sidebar { padding: 14px 8px 12px; }
+  .app-shell.sidebar-collapsed .app-sidebar-top { flex-direction: column; gap: 8px; padding: 0 0 12px; }
+  .app-shell.sidebar-collapsed .app-brand img.brand-logo-full { display: none; }
+  .app-shell.sidebar-collapsed .app-brand img.brand-logo-mini { display: block; width: 46px; height: auto; margin: 0 auto; }
+  .app-shell.sidebar-collapsed .sidebar-collapse-btn svg { transform: rotate(180deg); }
+  .app-shell.sidebar-collapsed .nav-txt,
+  .app-shell.sidebar-collapsed .nav-chev { display: none; }
+  .app-shell.sidebar-collapsed .app-nav-link,
+  .app-shell.sidebar-collapsed .app-nav-group-btn { justify-content: center; padding: 10px 6px; gap: 0; }
+  .app-shell.sidebar-collapsed .app-nav-sub { display: none; }
+  .app-shell.sidebar-collapsed .app-sidebar-foot { display: none; }
+}
 
 .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
@@ -446,6 +469,7 @@ table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: norma
   .app-sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-102%); transition: transform .2s; box-shadow: 0 0 40px rgba(23,43,77,.2); }
   .app-sidebar.is-open { transform: none; }
   .topbar-menu-btn { display: inline-flex; }
+  .sidebar-collapse-btn { display: none; }
   .chart-grid { grid-template-columns: 1fr; }
   .chart-grid .span-2 { grid-column: auto; }
 }
