@@ -32,6 +32,28 @@ class DataTablesUiTest extends TestCase
         $this->assertStringContainsString('table-mkt', $html);
     }
 
+    public function test_init_datatables_dilewati_untuk_baris_empty_state(): void
+    {
+        $js = file_get_contents(base_path('public/assets/js/datatables.js'));
+
+        // Guard di initTables: baris empty-state (satu baris berisi satu sel
+        // colspan penuh) tidak diinit sebagai data — mencegah alert
+        // "Requested unknown parameter" (datatables.net/tn/4) dan info
+        // "Menampilkan 1 data" yang keliru pada tabel kosong.
+        $this->assertStringContainsString(
+            "bodyRows[0].children[0].hasAttribute('colspan')",
+            $js,
+            'datatables.js harus melewati init untuk baris empty-state (colspan)',
+        );
+        $this->assertStringContainsString('datatables.net/tn/4', $js);
+
+        // Halaman rekap customer tanpa data merender baris empty-state colspan=13
+        // (13 kolom) — inilah pemicu alert sebelum adanya guard tersebut.
+        $html = $this->actingAs($this->admin)->get('/rekap-customer')->assertOk()->getContent();
+        $this->assertStringContainsString('<td colspan="13"', $html);
+        $this->assertStringContainsString('Belum ada data customer pada filter ini.', $html);
+    }
+
     public function test_daftar_file_hasil_parsing_tanpa_paginasi_server(): void
     {
         $html = $this->actingAs($this->admin)->get('/hasil-parsing')->assertOk()->getContent();

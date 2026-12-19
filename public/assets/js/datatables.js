@@ -109,7 +109,21 @@
         Array.prototype.forEach.call(t.querySelectorAll('thead th'), function (th, i) {
           if (!th.textContent.trim()) noSort.push(i); // kolom aksi tanpa judul
         });
-        var rowCount = t.querySelectorAll('tbody tr').length;
+        var bodyRows = t.querySelectorAll('tbody tr');
+        var rowCount = bodyRows.length;
+
+        // Baris empty-state (satu baris berisi satu sel colspan penuh, mis.
+        // "Belum ada data ...") bukan data. Lewati init agar DataTables tidak
+        // membacanya sebagai baris data — jika tidak, muncul alert
+        // "Requested unknown parameter" (datatables.net/tn/4) dan info
+        // "Menampilkan 1 data" yang keliru. Baris empty-state tampil statis.
+        if (rowCount === 1
+            && bodyRows[0].children.length === 1
+            && bodyRows[0].children[0].tagName === 'TD'
+            && bodyRows[0].children[0].hasAttribute('colspan')) {
+          return;
+        }
+
         var scrollX = t.hasAttribute('data-dt-scroll-x');
         var pageLen = parseInt(t.getAttribute('data-dt-page-length'), 10);
         if (!pageLen || pageLen < 1) pageLen = 10;
