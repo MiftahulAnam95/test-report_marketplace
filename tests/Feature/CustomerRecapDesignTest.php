@@ -61,7 +61,7 @@ class CustomerRecapDesignTest extends TestCase
             // Tombol export + panel + pencarian.
             'Export Data', 'Daftar Customer', 'Cari Username',
             // 13 kolom tabel desain.
-            '<th>No.</th>', '<th>Provinsi</th>', '<th class="num">Total Transaksi</th>',
+            '<th>No.</th>', '<th>Provinsi</th>', '<th class="num">Total<br>Transaksi</th>',
             '<th class="num">Success</th>', '<th class="num">Cancel</th>',
             '<th class="num">Return</th>', '<th class="num">Failed</th>',
             '<th>Metode Pengiriman</th>', '<th>Metode Pembayaran</th>',
