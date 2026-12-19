@@ -131,11 +131,25 @@
           order: [], // pertahankan urutan server saat halaman dibuka
           autoWidth: false,
           columnDefs: [{ orderable: false, targets: noSort }],
-          language: LANGUAGE
+          language: Object.assign({}, LANGUAGE)
         };
+
+        // Override teks per tabel (opsional): info footer & label menu length.
+        var infoText = t.getAttribute('data-dt-info-text');
+        if (infoText) cfg.language.info = infoText;
+        var lengthMenuText = t.getAttribute('data-dt-length-menu');
+        if (lengthMenuText) cfg.language.lengthMenu = lengthMenuText;
+
+        // Layout khusus: data-dt-footer = info + menu length di bawah, search
+        // bawaan disembunyikan (pencarian lewat input filter halaman).
+        var layout = {};
         if (extLen) {
-          cfg.layout = { topStart: null, topEnd: 'search', bottomStart: 'info', bottomEnd: 'paging' };
+          layout = { topStart: null, topEnd: 'search', bottomStart: 'info', bottomEnd: 'paging' };
         }
+        if (t.hasAttribute('data-dt-footer')) {
+          layout = { topStart: null, topEnd: null, bottomStart: ['info', 'pageLength'], bottomEnd: 'paging' };
+        }
+        if (Object.keys(layout).length > 0) cfg.layout = layout;
 
         var dt = new window.DataTable(t, cfg);
 
