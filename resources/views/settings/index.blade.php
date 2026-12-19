@@ -31,6 +31,12 @@
                                     </tr>
                                 @endforeach
                             @endforeach
+                            {{-- Baris empty-state statis: tanpa ini, tabel 0 baris
+                                 diinit DataTables dan menampilkan teks Inggris
+                                 bawaan "No data available in table". --}}
+                            @if ($shops->every(fn ($s) => $s->accounts->isEmpty()))
+                                <tr class="empty-row"><td colspan="5">Belum ada toko/akun marketplace.</td></tr>
+                            @endif
                         </tbody>
                     </table>
                 </div>

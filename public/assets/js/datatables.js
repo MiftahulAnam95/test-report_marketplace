@@ -94,6 +94,7 @@
     infoEmpty: 'Menampilkan 0 data',
     infoFiltered: '(disaring dari _MAX_ data)',
     zeroRecords: 'Tidak ada data yang cocok',
+    emptyTable: 'Tidak ada data',
     paginate: { first: '«', last: '»', next: '›', previous: '‹' }
   };
 

@@ -54,6 +54,27 @@ class DataTablesUiTest extends TestCase
         $this->assertStringContainsString('Belum ada data customer pada filter ini.', $html);
     }
 
+    public function test_pengaturan_tabel_tanpa_alert_datatables(): void
+    {
+        $html = $this->actingAs($this->admin)->get('/pengaturan')->assertOk()->getContent();
+
+        // Tabel Toko (diisi ShopBootstrap dari config) + tabel Pajak kosong
+        // memakai baris empty-state statis colspan — inilah yang membuat
+        // datatables.js melewati init (tidak ada alert tn/4).
+        $this->assertStringContainsString('Bertamed', $html);
+        $this->assertStringContainsString('<td colspan="7"', $html);
+        $this->assertStringContainsString('Belum ada konfigurasi pajak.', $html);
+
+        // Baris empty-state tabel Toko (defensif bila config/shops kosong).
+        $blade = file_get_contents(base_path('resources/views/settings/index.blade.php'));
+        $this->assertStringContainsString('<td colspan="5">Belum ada toko/akun marketplace.</td>', $blade);
+
+        // Tabel 0 baris yang tetap diinit menampilkan teks kosong Indonesia,
+        // bukan bawaan Inggris "No data available in table".
+        $js = file_get_contents(base_path('public/assets/js/datatables.js'));
+        $this->assertStringContainsString("emptyTable: 'Tidak ada data'", $js);
+    }
+
     public function test_daftar_file_hasil_parsing_tanpa_paginasi_server(): void
     {
         $html = $this->actingAs($this->admin)->get('/hasil-parsing')->assertOk()->getContent();
