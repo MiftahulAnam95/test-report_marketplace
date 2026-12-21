@@ -24,17 +24,6 @@ class SettingsController extends Controller
         return view('settings.index', [
             'taxConfigs' => TaxConfiguration::query()->orderByDesc('is_active')->orderByDesc('id')->get(),
             'shops' => Shop::query()->with('accounts')->orderBy('name')->get(),
-            'integration' => [
-                'adapter' => (string) config('marketplace.website_products.adapter'),
-                'available' => app(\App\Services\ProductMapping\ProductMappingService::class)->adapter()->isAvailable(),
-                'message' => app(\App\Services\ProductMapping\ProductMappingService::class)->adapter()->statusMessage(),
-            ],
-            'queue' => (string) config('queue.default'),
-            'chunkSize' => Setting::intValue('import.chunk_size', (int) config('marketplace.import.chunk_size', 500), 50, 5000),
-            'workers' => Setting::intValue('import.workers', (int) config('marketplace.import.workers', 3), 1, 16),
-            'chunkSizeDefault' => (int) config('marketplace.import.chunk_size', 500),
-            'workersDefault' => (int) config('marketplace.import.workers', 3),
-            'importNote' => (string) (Setting::query()->where('key', 'import.note')->value('value') ?? ''),
         ]);
     }
 
@@ -107,7 +96,8 @@ class SettingsController extends Controller
 
     public function updateSetting(Request $request)
     {
-        // Form "Parameter Import" di halaman Pengaturan mengirim tiga field sekaligus.
+        // Terima tiga field parameter import sekaligus (UI form-nya sudah dihapus
+        // dari halaman Pengaturan; route ini tetap dipakai tes & integrasi.)
         if ($request->hasAny(['import_chunk_size', 'import_workers', 'import_note'])) {
             $form = $request->validate([
                 'import_chunk_size' => ['required', 'integer', 'min:50', 'max:5000'],

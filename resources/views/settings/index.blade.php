@@ -7,12 +7,12 @@
     <span class="page-head-icon"><x-icon name="gear" /></span>
     <div>
         <h1 class="page-title">Pengaturan</h1>
-        <p class="page-sub">Toko &amp; akun marketplace, pengguna (role), konfigurasi pajak, integrasi, dan parameter import.</p>
+        <p class="page-sub">Toko &amp; akun marketplace, konfigurasi pajak.</p>
     </div>
 </div>
 
 <div class="row g-4">
-    <div class="col-lg-6">
+    <div class="col-12">
         <div class="panel h-100">
             <div class="panel-head"><span class="panel-ico"><x-icon name="home" /></span><div><h2 class="panel-title">Toko &amp; Akun Marketplace</h2><p class="panel-sub">Dari seeder/config marketplace.shop (idempoten)</p></div></div>
             <div class="panel-body pt-2">
@@ -40,49 +40,6 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="alert-mkt info small-mkt mt-3 mb-0">Menambah toko/akun Shopee baru: tambahkan di <code>config/marketplace.php</code> (bagian <code>shops</code>/<code>accounts</code>) lalu jalankan <code>php artisan db:seed --class=ShopMarketplaceSeeder</code>. Seluruh arsitektur sudah multi-toko.</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="panel h-100">
-            <div class="panel-head"><span class="panel-ico"><x-icon name="database" /></span><div><h2 class="panel-title">Sistem &amp; Integrasi</h2></div></div>
-            <div class="panel-body">
-                <dl class="kv">
-                    <dt>Antrean (queue)</dt><dd>{{ $queue }} @if ($queue === 'sync')<span class="badge-mkt warn">sync — sebaiknya database + worker</span>@endif</dd>
-                    <dt>Ukuran chunk</dt><dd>{{ format_angka($chunkSize) }} baris @if ($chunkSize !== $chunkSizeDefault)<span class="small-mkt text-muted-mkt">(default config: {{ format_angka($chunkSizeDefault) }})</span>@endif</dd>
-                    <dt>Worker default</dt><dd>{{ $workers }} @if ($workers !== $workersDefault)<span class="small-mkt text-muted-mkt">(default config: {{ $workersDefault }})</span>@endif</dd>
-                    <dt>Adapter produk website</dt><dd class="small" style="word-break:break-all">{{ $integration['adapter'] }}</dd>
-                    <dt>Integrasi produk</dt><dd><span class="badge-mkt {{ $integration['available'] ? 'ok' : 'neutral' }}">{{ $integration['available'] ? 'Aktif' : 'Belum aktif' }}</span></dd>
-                    <dt>Database</dt><dd>{{ config('database.default') }} · {{ config('database.connections.'.config('database.default').'.database') }}</dd>
-                </dl>
-                <div class="alert-mkt info small-mkt mt-3 mb-0">{{ $integration['message'] }}</div>
-
-                @if (auth()->user()->canManage())
-                    <hr class="my-3">
-                    <h3 class="panel-title mb-1" style="font-size:1rem">Parameter Import</h3>
-                    <p class="panel-sub mb-2">Disimpan di tabel <code>settings</code>; dipakai job import berikutnya dan perintah <code>php artisan import:work</code>.</p>
-                    <form method="post" action="{{ route('settings.app.update') }}" class="row g-2 align-items-end">
-                        @csrf @method('PUT')
-                        <input type="hidden" name="group" value="import">
-                        <div class="col-6 col-md-3">
-                            <label class="form-label" for="s-chunk">Ukuran chunk (baris)</label>
-                            <input class="form-control form-control-sm" id="s-chunk" name="import_chunk_size" type="number" min="50" max="5000" step="50" value="{{ $chunkSize }}">
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label class="form-label" for="s-workers">Worker default</label>
-                            <input class="form-control form-control-sm" id="s-workers" name="import_workers" type="number" min="1" max="16" value="{{ $workers }}">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="s-note">Catatan operasional (opsional)</label>
-                            <div class="d-flex gap-2">
-                                <input class="form-control form-control-sm" id="s-note" name="import_note" maxlength="300" value="{{ $importNote }}" placeholder="mis. jadwal upload bulanan tiap tanggal 3">
-                                <button class="btn btn-mkt-primary btn-sm text-nowrap" type="submit">Simpan</button>
-                            </div>
-                        </div>
-                    </form>
-                @endif
             </div>
         </div>
     </div>

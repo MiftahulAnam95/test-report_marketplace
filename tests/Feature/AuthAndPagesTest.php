@@ -185,6 +185,9 @@ class AuthAndPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Bertamed')
             ->assertSee('Konfigurasi Pajak')
-            ->assertDontSee('Pengguna &amp; Role', false); // bagian Pengguna & Role dihapus dari halaman
+            ->assertDontSee('Pengguna &amp; Role', false) // bagian Pengguna & Role dihapus dari halaman
+            ->assertDontSee('Sistem & Integrasi')          // bagian Sistem & Integrasi dihapus dari halaman
+            ->assertDontSee('ShopMarketplaceSeeder')       // info penambahan toko via seeder dihapus
+            ->assertDontSee('Menambah toko/akun Shopee baru');
     }
 }
