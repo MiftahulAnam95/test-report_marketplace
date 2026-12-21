@@ -31,7 +31,9 @@ class SettingsParamsTest extends TestCase
         $this->assertSame(250, Setting::intValue('import.chunk_size', 500, 50, 5000));
         $this->assertSame(4, Setting::intValue('import.workers', 3, 1, 16));
 
-        $this->actingAs($this->admin)->get('/pengaturan')->assertOk()->assertSee('250')->assertSee('Upload tiap tanggal 3');
+        // Nilai tetap tersimpan & terpakai; UI form "Parameter Import" sudah
+        // dihapus dari halaman Pengaturan (bagian Sistem & Integrasi dihapus).
+        $this->actingAs($this->admin)->get('/pengaturan')->assertOk()->assertDontSee('Parameter Import');
     }
 
     public function test_validasi_batas_parameter_import_dan_fallback_nilai_tidak_valid(): void

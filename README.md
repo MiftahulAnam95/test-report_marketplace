@@ -79,7 +79,7 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 | Mapping Produk | Produk hasil import (nama, SKU, variasi) → `website_product_id`; status Pending/Matched/Rejected; adapter master produk website (siap dihubungkan). |
 | Laporan Pajak | Fondasi 10 komponen: nilai penjualan, diskon, pembatalan, pengembalian dana, biaya marketplace, biaya administrasi, kompensasi, nilai bersih, DPP, pajak terutang. Tarif **tidak di-hard-code**; diatur di Pengaturan. |
 | Log Aktivitas | Audit: upload/re-upload, import selesai/gagal, mapping, perubahan data, ekspor (aksi login/logout otomatis tercatat lagi setelah SSO aktif). |
-| Pengaturan | Toko & akun marketplace, parameter import (chunk, worker, catatan), konfigurasi pajak, status integrasi. Bagian **Pengguna & Role** dihapus dari halaman (route `settings.users.*` + tabel `users` tetap ada untuk SSO/migrasi). |
+| Pengaturan | Toko & akun marketplace + konfigurasi pajak. Bagian **Pengguna & Role** dan **Sistem & Integrasi** (status sistem, integrasi produk, form parameter import, info penambahan toko via seeder) dihapus dari halaman (route `settings.users.*`, `settings.app.update`, tabel `users` tetap ada untuk SSO/migrasi & tes). |
 
 ## Peran & hak akses
 
@@ -148,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **121 tes, 1055 assertion — OK** (±29 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **121 tes, 1057 assertion — OK** (±35 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
