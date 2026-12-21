@@ -36,14 +36,17 @@
     }
     $navItems = [
         ['key' => 'dashboard', 'label' => 'Dashboard', 'url' => route('dashboard'), 'icon' => 'home'],
-        ['key' => 'imports', 'label' => 'Hasil Parsing', 'url' => route('imports.index'), 'icon' => 'database'],
-        ['key' => 'transactions-dashboard', 'label' => 'Dashboard Transaksi', 'url' => route('transactions.dashboard'), 'icon' => 'chart'],
+        // Dihapus dari sidebar: "Hasil Parsing" & "Dashboard Transaksi"
+        // (halaman tetap ada di URL; konten dashboard transaksi yang belum ada
+        // di Dashboard utama — grafik Tren Retur/Cancel/Failed — sudah dipindah).
         ['key' => 'recap-file', 'label' => 'Rekap Data Per File', 'url' => route('recap.file'), 'icon' => 'layers', 'child_icon' => 'file', 'children' => $recapFileChildren],
         ['key' => 'recap-customer', 'label' => 'Rekap Data Per CS', 'url' => route('recap.customer'), 'icon' => 'users', 'child_icon' => 'users', 'children' => $recapCustomerChildren],
-        ['key' => 'mapping', 'label' => 'Mapping Produk', 'url' => route('mapping.index'), 'icon' => 'tag'],
+        // Sementara disembunyikan (bukan dihapus) — aktifkan lagi bila perlu:
+        // ['key' => 'mapping', 'label' => 'Mapping Produk', 'url' => route('mapping.index'), 'icon' => 'tag'],
         ['key' => 'tax', 'label' => 'Laporan Pajak', 'url' => route('tax.index'), 'icon' => 'receipt'],
         ['key' => 'activity', 'label' => 'Log Aktivitas', 'url' => route('activity.index'), 'icon' => 'clock'],
-        ['key' => 'settings', 'label' => 'Pengaturan', 'url' => route('settings.index'), 'icon' => 'gear'],
+        // Sementara disembunyikan (bukan dihapus) — aktifkan lagi bila perlu:
+        // ['key' => 'settings', 'label' => 'Pengaturan', 'url' => route('settings.index'), 'icon' => 'gear'],
     ];
     // Status aktif: induk aktif saat tanpa filter toko (atau toko di luar daftar);
     // anak aktif saat filter toko cocok.
