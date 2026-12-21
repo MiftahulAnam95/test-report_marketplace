@@ -13,7 +13,6 @@
         @if (auth()->user()->canManage())
             <a class="btn btn-mkt-primary btn-sm" href="{{ route('imports.create') }}"><x-icon name="plus" /> Upload File</a>
         @endif
-        <a class="btn btn-mkt-outline btn-sm" href="{{ route('transactions.dashboard') }}">Dashboard Transaksi</a>
     </div>
 </div>
 
@@ -88,6 +87,14 @@
                     </div>
                 @endif
             </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <span class="panel-ico"><x-icon name="undo" /></span>
+                <div><h2 class="panel-title">Tren Retur, Cancel &amp; Failed Delivery</h2><p class="panel-sub">Per bulan {{ $filter->yearFor() }}</p></div>
+            </div>
+            <div class="panel-body"><div class="chart-box sm"><canvas id="chartExceptions" aria-label="Grafik tren retur, cancel, dan failed delivery"></canvas></div></div>
         </div>
 
         <div class="panel">

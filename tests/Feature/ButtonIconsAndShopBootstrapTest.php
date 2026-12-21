@@ -152,6 +152,34 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringNotContainsString('app-nav-sub is-open', $home);
     }
 
+    public function test_sidebar_item_dihapus_dan_disembunyikan(): void
+    {
+        $home = $this->get('/')->assertOk()->getContent();
+
+        // Dihapus dari sidebar (halaman tetap ada di URL): Hasil Parsing & Dashboard Transaksi.
+        $this->assertStringNotContainsString('title="Hasil Parsing"', $home);
+        $this->assertStringNotContainsString('title="Dashboard Transaksi"', $home);
+        $this->assertStringNotContainsString('/dashboard-transaksi', $home);
+
+        // Disembunyikan sementara (dikomentari, bukan dihapus): Mapping Produk & Pengaturan.
+        $this->assertStringNotContainsString('title="Mapping Produk"', $home);
+        $this->assertStringNotContainsString('title="Pengaturan"', $home);
+
+        // Konten Dashboard Transaksi yang dipindah ke Dashboard utama:
+        // grafik Tren Retur, Cancel & Failed Delivery (canvas chartExceptions).
+        // Panel dirender pada cabang data tidak kosong, jadi diverifikasi dari sumber blade-nya.
+        $dashboardBlade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
+        $this->assertStringContainsString('Tren Retur, Cancel &amp; Failed Delivery', $dashboardBlade);
+        $this->assertStringContainsString('id="chartExceptions"', $dashboardBlade);
+
+        // Item tersembunyi memang dikomentari di blade (mudah dikembalikan).
+        $layout = (string) file_get_contents(resource_path('views/layouts/app.blade.php'));
+        $this->assertStringContainsString("// ['key' => 'mapping'", $layout);
+        $this->assertStringContainsString("// ['key' => 'settings'", $layout);
+        $this->assertStringNotContainsString("['key' => 'imports'", $layout);
+        $this->assertStringNotContainsString("['key' => 'transactions-dashboard'", $layout);
+    }
+
     public function test_sidebar_tidak_menampilkan_teks_versi_laravel_mysql(): void
     {
         $home = $this->get('/')->assertOk()->getContent();
