@@ -96,10 +96,6 @@
                 @endif
             @endforeach
         </nav>
-        <div class="app-sidebar-spacer"></div>
-        <div class="app-sidebar-foot">
-            Laravel {{ app()->version() }} · MySQL {{ config('database.connections.'.config('database.default').'.database') }}
-        </div>
     </aside>
 
     <div class="app-main">

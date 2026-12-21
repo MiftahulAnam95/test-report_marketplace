@@ -110,8 +110,6 @@ a:hover { color: var(--mkt-primary-dark); }
   box-shadow: 0 6px 14px rgba(13, 131, 253, .28);
 }
 .app-nav-sub-link.is-active .nav-ico svg { stroke: #fff; }
-.app-sidebar-spacer { flex: 1; }
-.app-sidebar-foot { font-size: .72rem; color: var(--mkt-muted); padding: 10px 6px 0; border-top: 1px solid var(--mkt-border); }
 
 /* ============ Sidebar dapat ditutup (desktop): ikon saja + logo mini ============ */
 @media (min-width: 1025px) {
@@ -126,7 +124,6 @@ a:hover { color: var(--mkt-primary-dark); }
   .app-shell.sidebar-collapsed .app-nav-link,
   .app-shell.sidebar-collapsed .app-nav-group-btn { justify-content: center; padding: 10px 6px; gap: 0; }
   .app-shell.sidebar-collapsed .app-nav-sub { display: none; }
-  .app-shell.sidebar-collapsed .app-sidebar-foot { display: none; }
 }
 
 .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }

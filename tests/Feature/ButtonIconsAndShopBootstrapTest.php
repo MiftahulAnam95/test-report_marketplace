@@ -152,6 +152,21 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringNotContainsString('app-nav-sub is-open', $home);
     }
 
+    public function test_sidebar_tidak_menampilkan_teks_versi_laravel_mysql(): void
+    {
+        $home = $this->get('/')->assertOk()->getContent();
+
+        // Footer versi (Laravel x · MySQL db) dihapus dari sidebar.
+        $this->assertStringNotContainsString('app-sidebar-foot', $home);
+        $this->assertStringNotContainsString('app-sidebar-spacer', $home);
+        $this->assertStringNotContainsString('· MySQL', $home);
+
+        // CSS mati ikut dibersihkan.
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringNotContainsString('app-sidebar-foot', $css);
+        $this->assertStringNotContainsString('app-sidebar-spacer', $css);
+    }
+
     public function test_sidebar_desktop_bisa_ditutup_dengan_logo_mini(): void
     {
         $home = $this->get('/')->assertOk()->getContent();
