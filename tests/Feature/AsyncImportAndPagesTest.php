@@ -180,7 +180,15 @@ class AsyncImportAndPagesTest extends TestCase
         $this->assertArrayHasKey('events', $json);
         $this->assertArrayHasKey('returns', $json);
 
-        $this->actingAs($this->operator)->get('/transaksi/'.$order->id)->assertOk()->assertSee('T1');
+        $show = $this->actingAs($this->operator)->get('/transaksi/'.$order->id)->assertOk()->getContent();
+        $this->assertStringContainsString('T1', $show);
+        // Halaman detail punya tombol back (ke halaman sebelumnya, fallback Daftar Transaksi).
+        $this->assertMatchesRegularExpression('/<a class="page-back"[^>]*href="[^"]*"[^>]*>← Kembali<\/a>/', $show);
+        // Bagian ditumpuk atas–bawah full width — grid kolom kiri–kanan sudah dihapus.
+        $this->assertStringNotContainsString('row g-4', $show);
+        $this->assertStringNotContainsString('col-lg-5', $show);
+        $this->assertStringNotContainsString('col-lg-7', $show);
+        $this->assertStringContainsString('d-grid gap-4', $show);
 
         $export = $this->actingAs($this->operator)->get('/transaksi/export?year=2026&month=10');
         $export->assertOk();

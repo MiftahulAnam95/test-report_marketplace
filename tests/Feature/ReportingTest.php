@@ -239,9 +239,10 @@ class ReportingTest extends TestCase
         $this->assertStringContainsString('Detail Transaksi: budi', $detail);
         $this->assertStringContainsString('Kembali ke Rekap Per Customer', $detail);
         $this->assertStringContainsString('A1', $detail);
-        // Kolom No. (urut baris) di tabel detail.
+        // Kolom No. (urut baris) di tabel detail + header AKSI untuk tombol Buka.
         $this->assertStringContainsString('<th>No.</th>', $detail);
         $this->assertStringContainsString('<td>1</td>', $detail);
+        $this->assertStringContainsString('<th>AKSI</th>', $detail);
         $this->assertMatchesRegularExpression('/href="[^"]*\/rekap-customer\?[^"]*year=2026/', $detail, 'Tautan kembali membawa filter');
     }
 }
