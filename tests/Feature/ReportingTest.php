@@ -239,6 +239,10 @@ class ReportingTest extends TestCase
         $this->assertStringContainsString('Detail Transaksi: budi', $detail);
         $this->assertStringContainsString('Kembali ke Rekap Per Customer', $detail);
         $this->assertStringContainsString('A1', $detail);
+        // Header panel: hanya "Daftar Pesanan" — tanpa nama customer, tanpa hint klik Buka.
+        $this->assertStringContainsString('<h2 class="panel-title">Daftar Pesanan</h2>', $detail);
+        $this->assertStringNotContainsString('Daftar Pesanan: budi', $detail);
+        $this->assertStringNotContainsString('Klik <strong>Buka</strong>', $detail);
         // Kolom No. (urut baris) di tabel detail + header AKSI untuk tombol Buka.
         $this->assertStringContainsString('<th>No.</th>', $detail);
         $this->assertStringContainsString('<td>1</td>', $detail);

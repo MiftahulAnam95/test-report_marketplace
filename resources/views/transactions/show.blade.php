@@ -3,6 +3,18 @@
 @section('section', 'transactions-dashboard')
 
 @section('content')
+@php
+    // Field Alasan hanya untuk status bermasalah: cancel / return / gagal.
+    // Pesanan sukses (completed tanpa pengembalian) tidak menampilkan field ini.
+    // Catatan: status pesanan tidak pernah bernilai "return" — pengembalian dicatat
+    // sebagai baris SalesReturn — jadi keberadaan record return juga memicu field.
+    $alasanTampil = in_array($order->status, ['cancelled', 'failed_delivery', 'return', 'returned'], true)
+        || $order->returns->isNotEmpty();
+    $alasanTeks = $order->cancel_reason
+        ?: $order->failed_delivery_status
+        ?: $order->returns->first()?->reason
+        ?: '-';
+@endphp
 <div class="detail-pesanan">
     {{-- Tombol back: kembali ke halaman sebelumnya (utamanya Detail Transaksi Customer);
          fallback ke Daftar Transaksi bila tidak ada riwayat. --}}
@@ -60,10 +72,16 @@
                     <label class="form-label mb-1" for="od-payment">Metode Pembayaran</label>
                     <input class="form-control" id="od-payment" type="text" readonly value="{{ $order->payment_method ?? '-' }}">
                 </div>
-                <div class="mb-0">
+                <div class="{{ $alasanTampil ? 'mb-3' : 'mb-0' }}">
                     <label class="form-label mb-1" for="od-total">Total Nominal</label>
                     <input class="form-control" id="od-total" type="text" readonly value="{{ format_rupiah($order->subtotal) }}">
                 </div>
+                @if ($alasanTampil)
+                <div class="mb-0">
+                    <label class="form-label mb-1" for="od-alasan">Alasan</label>
+                    <input class="form-control" id="od-alasan" type="text" readonly value="{{ $alasanTeks }}">
+                </div>
+                @endif
             </div></div>
         </div>
     </div>
