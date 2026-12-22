@@ -364,6 +364,20 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .table-mkt.table-customer th:nth-child(13),
 .table-mkt.table-customer td:nth-child(13) { text-align: center; }
 
+/* Tabel Daftar Pesanan (halaman Detail Transaksi Customer) — rata tengah untuk
+   No., Toko, Status, Qty, dan Aksi (th & td). Qty memakai kelas .num (rata
+   kanan) — aturan ini menimpanya karena selektor lebih spesifik. */
+.table-mkt.table-detail-customer th:nth-child(1),
+.table-mkt.table-detail-customer td:nth-child(1),
+.table-mkt.table-detail-customer th:nth-child(4),
+.table-mkt.table-detail-customer td:nth-child(4),
+.table-mkt.table-detail-customer th:nth-child(5),
+.table-mkt.table-detail-customer td:nth-child(5),
+.table-mkt.table-detail-customer th:nth-child(6),
+.table-mkt.table-detail-customer td:nth-child(6),
+.table-mkt.table-detail-customer th:nth-child(9),
+.table-mkt.table-detail-customer td:nth-child(9) { text-align: center; }
+
 .badge-mkt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .badge-mkt.ok { background: var(--mkt-ok-bg); color: #0a7a47; }
 .badge-mkt.warn { background: var(--mkt-warn-bg); color: #b54708; }
