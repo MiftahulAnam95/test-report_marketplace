@@ -41,6 +41,7 @@ Route::get('/hasil-parsing/{importFile}/download', [ImportController::class, 'do
     Route::get('/transaksi', [TransactionReportController::class, 'index'])->name('transactions.index');
     Route::get('/transaksi/export', [TransactionReportController::class, 'export'])->name('transactions.export');
     Route::get('/transaksi/{order}', [TransactionReportController::class, 'show'])->whereNumber('order')->name('transactions.show');
+    Route::get('/transaksi/{order}/export', [TransactionReportController::class, 'exportOrder'])->whereNumber('order')->name('transactions.export.order');
 
     // Rekap
     Route::get('/rekap-file', [RecapFileController::class, 'index'])->name('recap.file');
