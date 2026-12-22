@@ -68,7 +68,7 @@ SSO menyusul). Seeder tetap membuat 3 akun contoh untuk pemetaan role saat SSO a
 
 | Menu | Fungsi |
 |---|---|
-| Dashboard | Ringkasan total transaksi, pesanan, produk terjual, omzet, berhasil/cancel/failed/return/refund/% sukses; termasuk grafik **Tren Retur, Cancel & Failed Delivery** (dipindah dari Dashboard Transaksi); filter toko/marketplace/tahun/bulan dan rentang tanggal (dari–sampai) — pada Dashboard filter-bar memakai modifier **`filter-fill`** sehingga kolom filternya melebar (flex) memenuhi seluruh lebar card sampai tombol Terapkan/Reset; grafik tren penjualan, jumlah transaksi, status, produk, customer, dan perbandingan periode (delta vs bulan/tahun/rentang sebelumnya + garis pembanding tahun lalu).  Tabel **Customer Teratas**, **Penjualan per Toko** & **File Terbaru** punya kolom **No.** |
+| Dashboard | Ringkasan total transaksi, pesanan, produk terjual, omzet, berhasil/cancel/failed/return/refund/% sukses; termasuk grafik **Tren Retur, Cancel & Failed Delivery** (dipindah dari Dashboard Transaksi); filter toko/marketplace/tahun/bulan dan rentang tanggal (dari–sampai) — pada Dashboard filter-bar memakai modifier **`filter-fill`** sehingga kolom filternya melebar (flex) memenuhi seluruh lebar card sampai tombol Terapkan/Reset; label **Periode:** (+badge Rentang tanggal) dihapus dari filter bar Dashboard; default saat halaman dibuka = tahun terakhir berdata dengan **Bulan = "Semua Bulan"** (bukan bulan berjalan); grafik tren penjualan, jumlah transaksi, status, produk, customer, dan perbandingan periode (delta vs bulan/tahun/rentang sebelumnya + garis pembanding tahun lalu).  Tabel **Customer Teratas**, **Penjualan per Toko** & **File Terbaru** punya kolom **No.** |
 | Upload File | Unggah 4 jenis file Shopee: `order_all`, `order_cancelled`, `order_failed_delivery`, `order_return`. Wajib pilih Toko, Marketplace, Periode, Jenis file. Tombol **Upload & Proses** menampilkan progress bar nyata **hanya di modal SweetAlert2** (persentase byte terkirim dari `xhr.upload.onprogress`, lalu mode indeterminate saat server memvalidasi header & membuat antrean) — tidak ada progress bar tambahan di halaman. |
 | Hasil Parsing | Daftar semua file (filter toko/marketplace/jenis/status) + progress nyata (polling + estimasi sisa waktu/ETA), detail per baris, daftar error yang dapat diunduh (CSV), hapus record (transaksi tidak ikut terhapus). **Tab sidebar dihapus** — halaman tetap ada (link dari empty-state Dashboard & panel File Terbaru). |
 | Dashboard Transaksi | Visualisasi transaksi dari agregasi SQL (status, tren, toko).  Tabel **Penjualan per Toko** punya kolom **No.** **Tab sidebar dihapus**; grafik **Tren Retur, Cancel & Failed Delivery** dipindah ke halaman Dashboard utama. |
@@ -148,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **128 tes, 1141 assertion — OK** (±35 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **129 tes, 1147 assertion — OK** (±40 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 

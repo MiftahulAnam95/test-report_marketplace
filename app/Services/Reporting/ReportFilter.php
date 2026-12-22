@@ -61,14 +61,10 @@ class ReportFilter
         $marketplace = self::cleanMarketplace($request->query('marketplace'));
 
         if ($from === null && $to === null && $year === null) {
-            $latest = self::latestDataYear();
-            // Default dashboard = bulan berjalan bila ada data tahun ini, selain itu tahun terakhir yang punya data.
-            if ($latest === (int) now()->format('Y')) {
-                $year = $latest;
-                $month = (int) now()->format('n');
-            } else {
-                $year = $latest;
-            }
+            // Default dashboard: tahun terakhir yang punya data, bulan tetap null
+            // sehingga pilihan aktif pada select Bulan adalah "Semua Bulan"
+            // (bukan bulan berjalan seperti sebelumnya).
+            $year = self::latestDataYear();
         }
         if ($from !== null && $to === null) {
             $to = $from;
