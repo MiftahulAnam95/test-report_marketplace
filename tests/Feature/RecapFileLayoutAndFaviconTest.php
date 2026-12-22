@@ -130,6 +130,26 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('id="period_end" name="period_end" value="2026-10-31"', $upload);
     }
 
+    public function test_dropdown_pilih_toko_dihapus_dari_pojok_kanan_atas(): void
+    {
+        // Dropdown "pilih toko" di pojok kanan atas (samping dropdown marketplace) dihapus —
+        // pilih toko lewat sidebar: "Rekap Data Bertamed/Saimed" atau induk "Rekap Data Per File" (Semua Toko).
+        $html = $this->actingAs($this->admin)->get('/rekap-file?shop=bertamed&year=2026&month=10')
+            ->assertOk()
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/<select[^>]*name="shop"/', $html, 'Dropdown pilih toko harus dihapus dari pojok kanan atas');
+        $this->assertStringNotContainsString('aria-label="Filter toko"', $html);
+
+        // Konteks toko tetap dikirim sebagai hidden saat form filter (ganti marketplace) disubmit,
+        // supaya tidak ikut ter-reset ke "Semua Toko".
+        $this->assertStringContainsString('<input type="hidden" name="shop" value="bertamed">', $html);
+
+        // Dropdown marketplace tetap ada di posisi yang sama.
+        $this->assertMatchesRegularExpression('/<select[^>]*name="marketplace"/', $html);
+        $this->assertStringContainsString('aria-label="Filter marketplace"', $html);
+    }
+
     public function test_daftar_periode_upload_carousel_5_kartu_dengan_tombol(): void
     {
         $html = $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')->assertOk()->getContent();

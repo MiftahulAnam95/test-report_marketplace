@@ -86,9 +86,13 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
 
     public function test_filter_toko_di_halaman_laporan_ikut_terisi_walau_seeder_belum_jalan(): void
     {
-        foreach (['/', '/rekap-file', '/rekap-customer', '/transaksi', '/laporan-pajak'] as $url) {
+        // Catatan: /rekap-file tidak lagi punya dropdown filter toko (dihapus dari
+        // pojok kanan atas — pilih toko lewat sidebar Rekap Data …), jadi opsi
+        // <option value="…"> tidak dirender di halaman itu; nama toko tetap tampil.
+        foreach (['/', '/rekap-customer', '/transaksi', '/laporan-pajak'] as $url) {
             $this->get($url)->assertOk()->assertSee('<option value="bertamed"', false)->assertSee('Saimed');
         }
+        $this->get('/rekap-file')->assertOk()->assertSee('Rekap Data Saimed');
         $this->assertSame(2, Shop::count());
     }
 
@@ -117,8 +121,9 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('href="'.route('recap.customer', ['shop' => 'siamed']).'"', $html);
 
         // Nama tampilan toko: Saimed (bukan Siamed) — dari config lewat bootstrap.
+        // Dropdown toko di pojok kanan atas sudah dihapus; nama tampil via link sidebar.
         $this->assertStringNotContainsString('Siamed', $html);
-        $this->assertStringContainsString('>Saimed<', $html);
+        $this->assertStringContainsString('Rekap Data Saimed</span>', $html);
 
         // Aktif: tanpa filter toko → induk menyala; dengan ?shop=siamed → anak menyala.
         $this->assertMatchesRegularExpression('/<button[^>]*app-nav-group-btn is-active[^>]*aria-expanded="true"/', $html);
