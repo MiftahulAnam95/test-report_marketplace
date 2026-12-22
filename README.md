@@ -148,7 +148,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **127 tes, 1104 assertion — OK** (±33 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **127 tes, 1106 assertion — OK** (±35 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
