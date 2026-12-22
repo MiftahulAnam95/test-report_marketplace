@@ -155,6 +155,12 @@
         var lengthMenuText = t.getAttribute('data-dt-length-menu');
         if (lengthMenuText) cfg.language.lengthMenu = lengthMenuText;
 
+        // Pencarian eksternal (data-dt-search-input="#id-input"): kotak "Cari:"
+        // bawaan DataTables disembunyikan — hanya satu search bar di halaman —
+        // dan input eksternal itu mengendalikan filter DataTables (info footer
+        // & paginasi ikut menyesuaikan).
+        var searchInputSel = t.getAttribute('data-dt-search-input');
+
         // Layout khusus: data-dt-footer = info + menu length di bawah, search
         // bawaan disembunyikan (pencarian lewat input filter halaman).
         var layout = {};
@@ -164,9 +170,21 @@
         if (t.hasAttribute('data-dt-footer')) {
           layout = { topStart: null, topEnd: null, bottomStart: ['info', 'pageLength'], bottomEnd: 'paging' };
         }
+        if (searchInputSel) {
+          layout = Object.assign({ topStart: 'pageLength', topEnd: null, bottomStart: 'info', bottomEnd: 'paging' }, layout);
+        }
         if (Object.keys(layout).length > 0) cfg.layout = layout;
 
         var dt = new window.DataTable(t, cfg);
+
+        if (searchInputSel) {
+          var searchInput = document.querySelector(searchInputSel);
+          if (searchInput) {
+            searchInput.addEventListener('input', function () {
+              dt.search(searchInput.value).draw();
+            });
+          }
+        }
 
         if (extLen) {
           extLen.value = String(dt.page.len());
