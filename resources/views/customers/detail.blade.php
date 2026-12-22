@@ -22,7 +22,7 @@
     </div>
     <div class="panel-body pt-2">
         <div class="table-wrap">
-            <table class="table-mkt">
+            <table class="table-mkt table-detail-customer">
                 <thead><tr><th>No.</th><th>No. Pesanan</th><th>Waktu</th><th>Toko</th><th>Status</th><th class="num">Qty</th><th class="num">Subtotal</th><th class="num">Refund</th><th>AKSI</th></tr></thead>
                 <tbody>
                     @forelse ($detail as $o)

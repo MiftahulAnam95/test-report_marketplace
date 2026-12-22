@@ -131,6 +131,19 @@ class ReportingFiltersAndComparisonTest extends TestCase
         $this->assertNull($inject->marketplace);
     }
 
+    public function test_default_dashboard_bulan_semua_bulan(): void
+    {
+        // Tanpa parameter: tahun = tahun terakhir berdata, bulan = null →
+        // select Bulan menampilkan "Semua Bulan" (bukan bulan berjalan).
+        $default = ReportFilter::fromRequest(Request::create('/'));
+        $this->assertNull($default->month);
+        $this->assertNotNull($default->year);
+
+        $html = $this->actingAs($this->admin)->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('Semua Bulan', $html);
+        $this->assertStringNotContainsString('Periode:', $html, 'Label Periode sudah dihapus dari filter bar');
+    }
+
     public function test_rentang_tanggal_from_to_menggantikan_filter_bulan(): void
     {
         $svc = app(SalesReportService::class);
@@ -249,9 +262,11 @@ class ReportingFiltersAndComparisonTest extends TestCase
             ->assertSee('dewi')
             ->assertDontSee('siti');
 
+        // Label "Periode: …" + badge "Rentang tanggal" dihapus dari filter bar Dashboard.
         $this->actingAs($this->admin)->get('/?from=2026-10-01&to=2026-10-02')
             ->assertOk()
-            ->assertSee('Rentang tanggal');
+            ->assertDontSee('Periode:')
+            ->assertDontSee('Rentang tanggal');
 
         $this->actingAs($this->admin)->get('/dashboard-transaksi?year=2026&month=10&marketplace=shopee')
             ->assertOk()
