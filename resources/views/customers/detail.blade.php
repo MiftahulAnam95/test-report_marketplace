@@ -24,10 +24,11 @@
     <div class="panel-body pt-2">
         <div class="table-wrap">
             <table class="table-mkt">
-                <thead><tr><th>No. Pesanan</th><th>Waktu</th><th>Toko</th><th>Status</th><th class="num">Qty</th><th class="num">Subtotal</th><th class="num">Refund</th><th></th></tr></thead>
+                <thead><tr><th>No.</th><th>No. Pesanan</th><th>Waktu</th><th>Toko</th><th>Status</th><th class="num">Qty</th><th class="num">Subtotal</th><th class="num">Refund</th><th></th></tr></thead>
                 <tbody>
                     @forelse ($detail as $o)
                         <tr>
+                            <td>{{ $loop->iteration }}</td>
                             <td class="mono">{{ $o->marketplace_order_no }}</td>
                             <td>{{ $o->order_created_at?->format('d M Y H:i') }}</td>
                             <td>{{ $o->shop?->name }}</td>
@@ -38,7 +39,7 @@
                             <td><a class="btn btn-mkt-soft btn-sm" href="{{ route('transactions.show', $o) }}">Buka</a></td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="8">Tidak ada pesanan pada rentang ini.</td></tr>
+                        <tr class="empty-row"><td colspan="9">Tidak ada pesanan pada rentang ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>
