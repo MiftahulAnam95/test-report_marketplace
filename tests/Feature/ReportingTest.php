@@ -200,13 +200,45 @@ class ReportingTest extends TestCase
             ->assertOk()->assertSee('budi')->assertSee('siti')->assertSee('andi')
             ->assertSee('<th>No.</th>', false); // kolom nomor urut
 
-        $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10&customer=budi')
+        // Halaman detail (halaman terpisah — panel inline lama sudah dihapus).
+        $this->actingAs($this->admin)->get('/rekap-customer/detail?year=2026&month=10&customer=budi')
             ->assertOk()->assertSee('A1');
+
+        // Link lama ?customer= di halaman index otomatis dialihkan ke halaman detail.
+        $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10&customer=budi')
+            ->assertRedirect(route('recap.customer.detail', ['customer' => 'budi', 'year' => 2026, 'month' => 10]));
 
         $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')
             ->assertOk()->assertSee('Oktober 2026');
 
         $this->actingAs($this->admin)->get('/rekap-file/export?year=2026&month=10')->assertOk();
         $this->actingAs($this->admin)->get('/rekap-customer/export?year=2026&month=10')->assertOk();
+    }
+
+    public function test_tombol_detail_customer_membuka_halaman_baru(): void
+    {
+        $html = $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10')
+            ->assertOk()
+            ->getContent();
+
+        // Tombol "Detail" di tabel Daftar Customer menautkan ke halaman terpisah
+        // (/rekap-customer/detail), bukan anchor #detail-customer di bawah tabel.
+        $this->assertMatchesRegularExpression(
+            '/<a[^>]*href="[^"]*\/rekap-customer\/detail\?[^"]*customer=budi[^"]*"[^>]*>/',
+            $html,
+            'Tombol Detail harus menautkan ke halaman /rekap-customer/detail',
+        );
+        $this->assertStringNotContainsString('id="detail-customer"', $html, 'Panel inline di bawah tabel sudah dihapus');
+        $this->assertStringNotContainsString('#detail-customer', $html);
+        $this->assertStringNotContainsString('Tutup Detail', $html);
+
+        // Halaman barunya menampilkan judul, tautan kembali, dan daftar pesanan.
+        $detail = $this->actingAs($this->admin)->get('/rekap-customer/detail?year=2026&month=10&customer=budi')
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('Detail Transaksi: budi', $detail);
+        $this->assertStringContainsString('Kembali ke Rekap Per Customer', $detail);
+        $this->assertStringContainsString('A1', $detail);
+        $this->assertMatchesRegularExpression('/href="[^"]*\/rekap-customer\?[^"]*year=2026/', $detail, 'Tautan kembali membawa filter');
     }
 }

@@ -16,8 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Halaman Rekap per Customer — desain baru: filter tunggal (periode bulanan,
  * provinsi, metode pengiriman, metode pembayaran), kartu ringkasan,
- * panel Daftar Customer dengan mayoritas metode per customer, dan
- * panel detail (per user) dipertahankan.
+ * panel Daftar Customer dengan mayoritas metode per customer; detail per
+ * user kini halaman terpisah (route recap.customer.detail).
  */
 class RecapCustomerController extends Controller
 {
@@ -27,7 +27,7 @@ class RecapCustomerController extends Controller
     ) {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
         $shops = $this->recap->shopOptions();
         $shopCode = (string) $request->query('shop', '');
@@ -78,8 +78,17 @@ class RecapCustomerController extends Controller
             }
         }
 
+        // Link lama ?customer=… (panel inline lama) dialihkan ke halaman detail baru.
         $selected = (string) $request->query('customer', '');
-        $detail = $selected !== '' ? $this->customers->detail($filter, $selected, 50, $rowOpts) : collect();
+        if ($selected !== '') {
+            return redirect()->route('recap.customer.detail', array_filter([
+                'customer' => $selected,
+                'shop' => $shopCode, 'marketplace' => $marketplace,
+                'year' => $year, 'month' => $month,
+                'province' => $province, 'shipping' => $shipping, 'payment' => $payment,
+                'q' => $search,
+            ]));
+        }
 
         return view('customers.index', [
             'shops' => $shops,
@@ -104,8 +113,67 @@ class RecapCustomerController extends Controller
             'dir' => $dir,
             'data' => $data,
             'filter' => $filter,
+        ]);
+    }
+
+    /**
+     * Halaman baru "Detail Transaksi per Customer" — tombol Detail di tabel
+     * Daftar Customer membuka halaman ini (bukan panel inline di bawah tabel).
+     */
+    public function detail(Request $request): View|\Illuminate\Http\RedirectResponse
+    {
+        $shops = $this->recap->shopOptions();
+        $shopCode = (string) $request->query('shop', '');
+        $shopId = null;
+        $shopName = '';
+        foreach ($shops as $s) {
+            if ($s['code'] === $shopCode) {
+                $shopId = $s['id'];
+                $shopName = (string) $s['name'];
+            }
+        }
+
+        $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
+        [$year, $month] = $this->parsePeriod($request);
+        $province = trim((string) $request->query('province', ''));
+        $shipping = trim((string) $request->query('shipping', ''));
+        $payment = trim((string) $request->query('payment', ''));
+        $search = trim((string) $request->query('q', ''));
+        $selected = (string) $request->query('customer', '');
+
+        $backParams = array_filter([
+            'shop' => $shopCode, 'marketplace' => $marketplace,
+            'year' => $year, 'month' => $month,
+            'province' => $province, 'shipping' => $shipping, 'payment' => $payment,
+            'q' => $search,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        if ($selected === '') {
+            return redirect()->route('recap.customer', $backParams);
+        }
+
+        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
+        $rowOpts = ['province' => $province, 'shipping' => $shipping, 'payment' => $payment];
+        try {
+            $detail = $this->customers->detail($filter, $selected, 50, $rowOpts);
+        } catch (\Throwable) {
+            $detail = collect();
+        }
+
+        return view('customers.detail', [
+            'shopCode' => $shopCode,
+            'shopName' => $shopName,
+            'marketplace' => $marketplace,
+            'year' => $year,
+            'month' => $month,
+            'province' => $province,
+            'shipping' => $shipping,
+            'payment' => $payment,
+            'q' => $search,
+            'backParams' => $backParams,
             'selectedCustomer' => $selected,
             'detail' => $detail,
+            'filter' => $filter,
         ]);
     }
 
