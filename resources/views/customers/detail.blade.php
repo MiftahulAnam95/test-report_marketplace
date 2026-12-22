@@ -17,8 +17,7 @@
     <div class="panel-head">
         <span class="panel-ico"><x-icon name="file" /></span>
         <div>
-            <h2 class="panel-title">Daftar Pesanan: {{ $selectedCustomer }}</h2>
-            <p class="panel-sub">Klik <strong>Buka</strong> untuk melihat detail satu transaksi.</p>
+            <h2 class="panel-title">Daftar Pesanan</h2>
         </div>
     </div>
     <div class="panel-body pt-2">

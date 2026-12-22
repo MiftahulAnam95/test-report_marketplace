@@ -193,6 +193,8 @@ class AsyncImportAndPagesTest extends TestCase
         $this->assertStringNotContainsString('col-lg-7', $show);
         $this->assertStringContainsString('Nama Username', $show);
         $this->assertStringContainsString('Total Nominal', $show);
+        // Pesanan sukses (completed, tanpa pengembalian): field Alasan TIDAK tampil.
+        $this->assertStringNotContainsString('id="od-alasan"', $show);
         // Panel Daftar Barang Pesanan: tabel 7 kolom + Export Data + pencarian Cari Produk.
         $this->assertStringContainsString('Daftar Barang Pesanan', $show);
         $this->assertStringContainsString('<th class="num">Sub Total</th>', $show);
@@ -208,6 +210,24 @@ class AsyncImportAndPagesTest extends TestCase
         $export = $this->actingAs($this->operator)->get('/transaksi/export?year=2026&month=10');
         $export->assertOk();
         $this->assertStringContainsString('spreadsheetml', (string) $export->headers->get('content-type'));
+
+        // Field Alasan pada halaman detail:
+        // status cancel → tampil berisi alasan pembatalan.
+        $order->update(['status' => 'cancelled', 'cancel_reason' => 'Pembeli membatalkan pesanan']);
+        $showCancel = $this->actingAs($this->operator)->get('/transaksi/'.$order->id)->assertOk()->getContent();
+        $this->assertStringContainsString('id="od-alasan"', $showCancel);
+        $this->assertStringContainsString('value="Pembeli membatalkan pesanan"', $showCancel);
+
+        // status gagal (failed_delivery) → tampil berisi keterangan gagal kirim.
+        $order->update(['status' => 'failed_delivery', 'cancel_reason' => null, 'failed_delivery_status' => 'Alamat tidak valid']);
+        $showFailed = $this->actingAs($this->operator)->get('/transaksi/'.$order->id)->assertOk()->getContent();
+        $this->assertStringContainsString('id="od-alasan"', $showFailed);
+        $this->assertStringContainsString('value="Alamat tidak valid"', $showFailed);
+
+        // kembali sukses tanpa pengembalian → field hilang lagi.
+        $order->update(['status' => 'completed', 'failed_delivery_status' => null]);
+        $showOk = $this->actingAs($this->operator)->get('/transaksi/'.$order->id)->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="od-alasan"', $showOk);
     }
 
     public function test_hapus_record_import_tidak_menghapus_transaksi_dan_ditolak_saat_masih_proses(): void
