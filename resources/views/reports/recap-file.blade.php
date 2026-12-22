@@ -276,6 +276,10 @@
                                     @endif
                                 </td>
                                 <td class="text-nowrap">
+                                    <button class="btn btn-mkt-outline btn-sm js-file-history" type="button"
+                                            data-url="{{ route('recap.file.history', $f) }}"
+                                            data-name="{{ $f->original_name }}"
+                                            title="History upload file ini"><x-icon name="clock" /> History</button>
                                     <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}"><x-icon name="eye" /> Detail</a>
                                     <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli"><x-icon name="download" /></a>
                                 </td>
@@ -297,4 +301,49 @@
         @endif
     </div>
 </div>
+
+{{-- Modal History upload per file — tabelnya disamakan dengan tabel Rekap File Periode --}}
+<div class="modal fade" id="fileHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-800">History Upload File <span class="mono" id="fhFileName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body" id="fileHistoryBody">
+                <div class="skeleton mb-2" style="height:18px;width:60%"></div>
+                <div class="skeleton mb-2" style="height:14px;width:85%"></div>
+                <div class="skeleton" style="height:120px"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-mkt-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+  'use strict';
+  var modalEl = document.getElementById('fileHistoryModal');
+  if (!modalEl || !window.bootstrap) return;
+  var modal = new bootstrap.Modal(modalEl);
+  var body = document.getElementById('fileHistoryBody');
+  var nameEl = document.getElementById('fhFileName');
+
+  document.querySelectorAll('.js-file-history').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      nameEl.textContent = btn.getAttribute('data-name') || '';
+      body.innerHTML = '<div class="skeleton mb-2" style="height:18px;width:60%"></div><div class="skeleton mb-2" style="height:14px;width:85%"></div><div class="skeleton" style="height:120px"></div>';
+      modal.show();
+      window.mktFetch(btn.getAttribute('data-url'), { headers: { 'Accept': 'text/html' } })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(function (html) { body.innerHTML = html; })
+        .catch(function () { body.innerHTML = '<div class="alert-mkt bad mb-0">Gagal memuat history file.</div>'; });
+    });
+  });
+})();
+</script>
+@endpush
