@@ -16,7 +16,7 @@
     </div>
 </div>
 
-@include('partials.filter-bar', ['filter' => $filter, 'extraFilter' => true])
+@include('partials.filter-bar', ['filter' => $filter, 'extraFilter' => true, 'fill' => true])
 
 @if ($empty)
     <div class="panel">
