@@ -80,7 +80,7 @@
                 <input class="form-control" type="search" id="itemSearch" placeholder="Cari Produk" aria-label="Cari Produk" style="max-width:300px">
             </div>
             <div class="table-wrap">
-                <table class="table-mkt" id="tbl-order-items">
+                <table class="table-mkt" id="tbl-order-items" data-dt-search-input="#itemSearch">
                     <thead>
                         <tr>
                             <th>No</th><th>Nama Produk</th><th>No Ref SKU</th><th>Nama Variasi</th>
@@ -107,21 +107,4 @@
         </div>
     </div>
 </div>
-
-@push('scripts')
-<script>
-(function () {
-  'use strict';
-  var q = document.getElementById('itemSearch');
-  var table = document.getElementById('tbl-order-items');
-  if (!q || !table) return;
-  q.addEventListener('input', function () {
-    var v = q.value.toLowerCase().trim();
-    Array.prototype.forEach.call(table.querySelectorAll('tbody tr:not(.empty-row)'), function (tr) {
-      tr.style.display = tr.textContent.toLowerCase().indexOf(v) === -1 ? 'none' : '';
-    });
-  });
-})();
-</script>
-@endpush
 @endsection

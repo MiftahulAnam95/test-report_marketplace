@@ -197,6 +197,9 @@ class AsyncImportAndPagesTest extends TestCase
         $this->assertStringContainsString('Daftar Barang Pesanan', $show);
         $this->assertStringContainsString('<th class="num">Sub Total</th>', $show);
         $this->assertStringContainsString('id="itemSearch"', $show);
+        // Satu search bar saja: input "Cari Produk" mengendalikan DataTables
+        // (data-dt-search-input) sehingga kotak "Cari:" bawaan tidak dirender.
+        $this->assertStringContainsString('data-dt-search-input="#itemSearch"', $show);
         $this->assertMatchesRegularExpression('/<a[^>]*href="[^"]*transaksi\/\d+\/export[^"]*"[\s\S]{0,400}?Export Data/', $show);
         // Export per pesanan berfungsi (xlsx).
         $exp = $this->actingAs($this->operator)->get('/transaksi/'.$order->id.'/export')->assertOk();
