@@ -8,7 +8,7 @@
     $marketplaceList = $marketplaces ?? [['code' => (string) config('marketplace.marketplace.key', 'shopee'), 'label' => (string) config('marketplace.marketplace.label', 'Shopee')]];
     $usingRange = ($filter->from ?? null) !== null;
 @endphp
-<form class="filter-bar" method="get" action="{{ $action }}">
+<form class="filter-bar{{ ! empty($fill ?? false) ? ' filter-fill' : '' }}" method="get" action="{{ $action }}">
     <div class="f-item">
         <label for="f-shop">Toko</label>
         <select class="form-select form-select-sm" id="f-shop" name="shop">

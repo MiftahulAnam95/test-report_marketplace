@@ -400,6 +400,9 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .filter-bar .f-item label { font-size: .72rem; font-weight: 700; color: #51617a; text-transform: uppercase; letter-spacing: .03em; }
 /* Varian filter label sentence-case + kolom lebar (desain Rekap Customer). */
 .filter-bar.filter-plain .f-item { min-width: 210px; flex: 1 1 210px; }
+/* Dashboard: isi filter-bar diperlebar — kolom filter meregang (flex) memenuhi
+   seluruh lebar card sampai ke tombol Terapkan/Reset dan label Periode. */
+.filter-bar.filter-fill .f-item { flex: 1 1 0; min-width: 160px; }
 .filter-bar.filter-plain .f-item label { text-transform: none; font-size: .8rem; font-weight: 500; color: #4a5b73; letter-spacing: normal; }
 
 /* Filter bar bergaya kartu (Detail Rekap File): baris kartu putih sejajar

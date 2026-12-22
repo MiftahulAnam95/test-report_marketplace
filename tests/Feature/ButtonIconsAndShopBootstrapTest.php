@@ -231,4 +231,14 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertSame(2, Shop::count());
         $this->assertSame(2, MarketplaceAccount::count());
     }
+
+    public function test_filter_bar_dashboard_melebar_memenuhi_card(): void
+    {
+        // Halaman Dashboard memakai modifier filter-fill agar isi bar (kolom
+        // filter) meregang memenuhi seluruh lebar card sampai tombol Terapkan.
+        $home = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('<form class="filter-bar filter-fill"', $home);
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('.filter-bar.filter-fill .f-item { flex: 1 1 0;', $css);
+    }
 }
