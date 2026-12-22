@@ -125,4 +125,53 @@ class RecapFileTransactionsTest extends TestCase
         $this->assertStringContainsString('>A1</td>', $html);
         $this->assertStringNotContainsString('>A2</td>', $html);
     }
+
+    public function test_tombol_details_dinonaktif_bila_belum_ada_file(): void
+    {
+        // Periode belum ada file yang diupload → tombol "Details Rekap File"
+        // tampil sebagai <button disabled>, bukan link aktif.
+        $rekap = $this->get('/rekap-file?shop=bertamed&year=2026&month=10')->assertOk()->getContent();
+        $this->assertStringContainsString('Details Rekap File', $rekap);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<a\b[^>]*rekap-file\/transaksi/',
+            $rekap,
+            'Belum ada file → link Details Rekap File tidak boleh aktif',
+        );
+        $this->assertMatchesRegularExpression(
+            '/<button[^>]*disabled[^>]*>[\s\S]{0,600}?Details Rekap File\s*<\/button>/',
+            $rekap,
+            'Tombol Details Rekap File harus disabled saat belum ada file',
+        );
+
+        // Setelah file diupload pada periode itu → tombol kembali jadi link.
+        $this->uploadOrder();
+        $rekap = $this->get('/rekap-file?shop=bertamed&year=2026&month=10')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression(
+            '/<a\b[^>]*href="[^"]*rekap-file\/transaksi[^"]*"[^>]*>/',
+            $rekap,
+            'Sudah ada file → Details Rekap File harus berupa link',
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/<button[^>]*disabled[^>]*>[\s\S]{0,600}?Details Rekap File\s*<\/button>/',
+            $rekap,
+        );
+    }
+
+    public function test_tabel_detail_kosong_tanpa_nowrap_agar_tidak_berantakan(): void
+    {
+        // CSS dikunci: white-space nowrap untuk tabel scroll-x hanya dipasang
+        // setelah init DataTables (kelas .dataTable). Saat data kosong init
+        // dilewati, sel harus boleh wrap — jika nowrap dipasang sejak awal,
+        // 15 kolom meluber keluar panel dan halaman bisa digeser horizontal.
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('table.table-mkt.dataTable[data-dt-scroll-x] th', $css);
+        $this->assertStringNotContainsString('table.table-mkt[data-dt-scroll-x] th', $css);
+
+        // Halaman detail tanpa data tetap menampilkan baris empty colspan 15.
+        $html = $this->get('/rekap-file/transaksi?shop=bertamed&year=2026&month=10')
+            ->assertOk()
+            ->getContent();
+        $this->assertMatchesRegularExpression('/<tr class="empty-row"><td colspan="15">/', $html);
+        $this->assertStringContainsString('Tidak ada transaksi yang cocok dengan filter/pencarian.', $html);
+    }
 }
