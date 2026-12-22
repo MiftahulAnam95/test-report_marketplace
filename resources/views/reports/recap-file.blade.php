@@ -26,12 +26,11 @@
         <form method="get" action="{{ route('recap.file') }}" class="d-flex gap-2 align-items-center">
             <input type="hidden" name="year" value="{{ $year }}">
             <input type="hidden" name="month" value="{{ $month }}">
-            <select class="form-select form-select-sm" name="shop" data-auto-submit aria-label="Filter toko" style="width:auto">
-                <option value="">Semua Toko</option>
-                @foreach ($shops as $s)
-                    <option value="{{ $s['code'] }}" @selected($shopCode === $s['code'])>{{ $s['name'] }}</option>
-                @endforeach
-            </select>
+            {{-- Dropdown "pilih toko" di pojok kanan atas dihapus — pilih toko lewat
+                 link sidebar (Rekap Data Bertamed/Saimed atau induk "Rekap Data Per
+                 File" untuk Semua Toko). Nilai toko tetap dikirim hidden agar saat
+                 ganti marketplace konteks toko tidak ikut ter-reset. --}}
+            <input type="hidden" name="shop" value="{{ $shopCode }}">
             <select class="form-select form-select-sm" name="marketplace" data-auto-submit aria-label="Filter marketplace" style="width:auto">
                 <option value="">Semua Marketplace</option>
                 @foreach ($marketplaces as $mpOpt)
