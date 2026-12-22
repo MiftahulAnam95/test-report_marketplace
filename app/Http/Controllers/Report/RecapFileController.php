@@ -105,6 +105,28 @@ class RecapFileController extends Controller
         ]);
     }
 
+    /**
+     * History upload untuk satu file (fragment HTML tabel untuk modal "History"):
+     * semua file dengan nama standar + toko yang sama — yaitu file2 yang pernah
+     * di-upload untuk periode/jenis tersebut — diurutkan dari yang terbaru.
+     * Kolom tabelnya disamakan dengan tabel Rekap File Periode.
+     */
+    public function history(ImportFile $file): View
+    {
+        $files = ImportFile::query()
+            ->where('shop_id', $file->shop_id)
+            ->where('standard_name', $file->standard_name)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('reports.partials.file-history-table', [
+            'tableFiles' => $files,
+            'fileStats' => $this->recap->fileStats($files),
+            'currentFileId' => $file->id,
+        ]);
+    }
+
     /** Daftar transaksi (detail) untuk tombol "Details Rekap File": filter periode/toko + cari + kategori + file. */
     public function transactions(Request $request): View
     {

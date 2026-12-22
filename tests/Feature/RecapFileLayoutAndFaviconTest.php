@@ -207,4 +207,49 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         // Logo sistem (bukan ikon default lama yang hanya ~2 KB).
         $this->assertGreaterThan(5000, strlen($bytes), 'favicon harus berupa logo PNG yang sebenarnya');
     }
+
+    public function test_tombol_history_per_file_menampilkan_riwayat_upload(): void
+    {
+        $shop = Shop::first();
+        $period = ImportPeriod::create([
+            'shop_id' => $shop->id,
+            'period_start' => '2026-10-01', 'period_end' => '2026-10-31',
+            'label' => 'Oktober 2026', 'year' => 2026, 'month' => 10,
+        ]);
+        $base = [
+            'import_period_id' => $period->id,
+            'shop_id' => $shop->id,
+            'marketplace_account_id' => MarketplaceAccount::first()->id,
+            'file_type' => 'order_all',
+            'stored_path' => 'imports/order.xlsx',
+            'extension' => 'xlsx',
+            'size_bytes' => 10,
+            'status' => 'completed',
+            'total_rows' => 10,
+        ];
+        // Dua upload untuk identitas file yang sama (standard_name sama) + satu file lain.
+        $first = ImportFile::create($base + ['original_name' => 'Order.pertama.xlsx', 'standard_name' => 'order_20261001_20261031.xlsx']);
+        ImportFile::create($base + ['original_name' => 'Order.kedua.xlsx', 'standard_name' => 'order_20261001_20261031.xlsx']);
+        ImportFile::create($base + ['original_name' => 'Cancel.lain.xlsx', 'standard_name' => 'cancel_20261001_20261031.xlsx', 'file_type' => 'cancel']);
+
+        // Halaman rekap: tombol History ada di tiap baris dan menunjuk endpoint history.
+        $html = $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')->assertOk()->getContent();
+        $this->assertStringContainsString('js-file-history', $html);
+        $this->assertMatchesRegularExpression('/data-url="[^"]*rekap-file\/history\/'.$first->id.'"/', $html);
+
+        // Endpoint history: kolom tabel disamakan dengan tabel Rekap File Periode.
+        $hist = $this->actingAs($this->admin)->get('/rekap-file/history/'.$first->id)->assertOk()->getContent();
+        foreach (['<th>No.</th>', '<th>Nama File</th>', '<th>Jenis File</th>', '<th>Tanggal Upload</th>',
+            '<th class="num">Total Data</th>', '<th class="num">Total Pesanan</th>', '<th class="num">Total Item</th>',
+            '<th class="num">Total Nilai</th>', '<th>Status Parsing</th>', '<th>Aksi</th>'] as $th) {
+            $this->assertStringContainsString($th, $hist, 'kolom history harus sama dengan tabel rekap: '.$th);
+        }
+        // Isi: semua upload dengan standard_name + toko sama (termasuk dirinya sendiri);
+        // file dengan identitas berbeda tidak ikut.
+        $this->assertStringContainsString('Order.pertama.xlsx', $hist);
+        $this->assertStringContainsString('Order.kedua.xlsx', $hist);
+        $this->assertStringNotContainsString('Cancel.lain.xlsx', $hist);
+        // Baris file yang diklik ditandai (table-active) sebagai konteks history.
+        $this->assertMatchesRegularExpression('/<tr class="table-active">[\s\S]{0,200}Order\.pertama\.xlsx/', $hist);
+    }
 }

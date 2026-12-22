@@ -47,6 +47,7 @@ Route::get('/hasil-parsing/{importFile}/download', [ImportController::class, 'do
     Route::get('/rekap-file', [RecapFileController::class, 'index'])->name('recap.file');
     Route::get('/rekap-file/export', [RecapFileController::class, 'export'])->name('recap.file.export');
     Route::get('/rekap-file/transaksi', [RecapFileController::class, 'transactions'])->name('recap.file.transactions');
+    Route::get('/rekap-file/history/{file}', [RecapFileController::class, 'history'])->name('recap.file.history');
     Route::get('/rekap-customer', [RecapCustomerController::class, 'index'])->name('recap.customer');
     Route::get('/rekap-customer/detail', [RecapCustomerController::class, 'detail'])->name('recap.customer.detail');
     Route::get('/rekap-customer/export', [RecapCustomerController::class, 'export'])->name('recap.customer.export');
