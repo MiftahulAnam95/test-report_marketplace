@@ -315,9 +315,13 @@ a:hover { color: var(--mkt-primary-dark); }
 /* Tanpa scroll horizontal: tabel dipaksa muat (sel & header boleh wrap). */
 .table-wrap { min-width: 0; }
 /* Pengecualian per halaman: tabel ber-atribut data-dt-scroll-x boleh scroll
-   horizontal (DataTables scrollX) — aturan tanpa overflow-x tetap untuk tabel lain. */
-table.table-mkt[data-dt-scroll-x] th,
-table.table-mkt[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+   horizontal (DataTables scrollX) — aturan tanpa overflow-x tetap untuk tabel lain.
+   nowrap hanya dipasang SETELAH tabel di-init DataTables (kelas .dataTable):
+   saat data kosong inisialisasi dilewati, maka sel harus boleh wrap agar 15 kolom
+   tetap muat — kalau nowrap dipasang sejak awal, tabel meluber ke luar panel dan
+   halaman jadi bisa digeser horizontal (tabel "berantakan"). */
+table.table-mkt.dataTable[data-dt-scroll-x] th,
+table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .table-mkt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .855rem; }
 .table-mkt thead th {
   background: #F8FAFD; color: #51617a; font-weight: 700; font-size: .74rem;
