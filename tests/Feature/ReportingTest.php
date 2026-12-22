@@ -243,6 +243,11 @@ class ReportingTest extends TestCase
         $this->assertStringContainsString('<th>No.</th>', $detail);
         $this->assertStringContainsString('<td>1</td>', $detail);
         $this->assertStringContainsString('<th>AKSI</th>', $detail);
+        // Alignment: No., Toko, Status, Qty, Aksi rata tengah (th & td) via CSS scoped.
+        $this->assertStringContainsString('class="table-mkt table-detail-customer"', $detail);
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('.table-mkt.table-detail-customer td:nth-child(6)', $css);
+        $this->assertStringContainsString('.table-mkt.table-detail-customer td:nth-child(9) { text-align: center; }', $css);
         $this->assertMatchesRegularExpression('/href="[^"]*\/rekap-customer\?[^"]*year=2026/', $detail, 'Tautan kembali membawa filter');
     }
 }
