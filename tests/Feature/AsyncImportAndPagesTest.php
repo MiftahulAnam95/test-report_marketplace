@@ -182,13 +182,25 @@ class AsyncImportAndPagesTest extends TestCase
 
         $show = $this->actingAs($this->operator)->get('/transaksi/'.$order->id)->assertOk()->getContent();
         $this->assertStringContainsString('T1', $show);
-        // Halaman detail punya tombol back (ke halaman sebelumnya, fallback Daftar Transaksi).
-        $this->assertMatchesRegularExpression('/<a class="page-back"[^>]*href="[^"]*"[^>]*>← Kembali<\/a>/', $show);
-        // Bagian ditumpuk atas–bawah full width — grid kolom kiri–kanan sudah dihapus.
-        $this->assertStringNotContainsString('row g-4', $show);
+        // Desain baru "Detail Pesanan": tombol back, judul, baris No Pesanan + badge.
+        $this->assertMatchesRegularExpression('/<a class="page-back"[^>]*href="[^"]*"[^>]*>← Kembali ke Detail Customer<\/a>/', $show);
+        $this->assertStringContainsString('Detail Pesanan', $show);
+        $this->assertStringContainsString('No Pesanan: T1', $show);
+        // 3 kartu info memakai field readonly (kolom lama col-lg-5/7 sudah tidak ada).
+        $this->assertStringContainsString('class="detail-pesanan"', $show);
+        $this->assertStringContainsString('readonly value=', $show);
         $this->assertStringNotContainsString('col-lg-5', $show);
         $this->assertStringNotContainsString('col-lg-7', $show);
-        $this->assertStringContainsString('d-grid gap-4', $show);
+        $this->assertStringContainsString('Nama Username', $show);
+        $this->assertStringContainsString('Total Nominal', $show);
+        // Panel Daftar Barang Pesanan: tabel 7 kolom + Export Data + pencarian Cari Produk.
+        $this->assertStringContainsString('Daftar Barang Pesanan', $show);
+        $this->assertStringContainsString('<th class="num">Sub Total</th>', $show);
+        $this->assertStringContainsString('id="itemSearch"', $show);
+        $this->assertMatchesRegularExpression('/<a[^>]*href="[^"]*transaksi\/\d+\/export[^"]*"[\s\S]{0,400}?Export Data/', $show);
+        // Export per pesanan berfungsi (xlsx).
+        $exp = $this->actingAs($this->operator)->get('/transaksi/'.$order->id.'/export')->assertOk();
+        $this->assertStringContainsString('spreadsheetml', (string) $exp->headers->get('content-type'));
 
         $export = $this->actingAs($this->operator)->get('/transaksi/export?year=2026&month=10');
         $export->assertOk();

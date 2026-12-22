@@ -388,6 +388,9 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 
 /* ---------------------------------------------------------------- forms */
 .form-label { font-size: .82rem; font-weight: 600; color: #344563; margin-bottom: .3rem; }
+/* Halaman Detail Pesanan: nilai info tampil sebagai kotak field readonly
+   (abu muda, border biru muda) — bukan input yang bisa diedit. */
+.detail-pesanan .form-control[readonly] { background: #F4F7FB; border-color: #D7E3F4; color: #243044; }
 .form-control, .form-select { border-radius: var(--mkt-radius-sm); border-color: var(--mkt-border); font-size: .88rem; padding: .5rem .75rem; color: var(--mkt-text); }
 .form-select { padding-right: 2.15rem; }
 .form-control:focus, .form-select:focus { border-color: var(--mkt-primary); box-shadow: 0 0 0 3px rgba(13, 131, 253, .15); }

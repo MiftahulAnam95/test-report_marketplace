@@ -164,6 +164,35 @@ class TransactionReportController extends Controller
         return view('transactions.show', ['order' => $order]);
     }
 
+    /** Export Daftar Barang Pesanan satu pesanan (tombol "Export Data" di halaman Detail Pesanan). */
+    public function exportOrder(SalesOrder $order, ExcelExporter $exporter): Response
+    {
+        $order->load(['shop:id,name', 'items']);
+        $rows = [];
+        $no = 0;
+        foreach ($order->items as $item) {
+            $no++;
+            $rows[] = [
+                $no, $item->product_name, $item->sku ?? '-', $item->variation ?? '-',
+                (float) $item->price_after_discount, (int) $item->quantity, (float) $item->subtotal,
+            ];
+        }
+
+        $sheet = [
+            'title' => 'Barang Pesanan',
+            'heading' => [
+                'Daftar Barang Pesanan: '.$order->marketplace_order_no,
+                'Toko: '.($order->shop?->name ?? '-').' | Pembeli: '.($order->buyer_username ?? '-'),
+            ],
+            'headers' => ['No', 'Nama Produk', 'No Ref SKU', 'Nama Variasi', 'Harga Setelah Diskon', 'Qty', 'Sub Total'],
+            'rows' => $rows,
+            'widths' => [6, 40, 20, 24, 20, 8, 16],
+        ];
+        ActivityLogger::log('export_report', 'Unduh detail barang pesanan '.$order->marketplace_order_no.': '.count($rows).' baris');
+
+        return $exporter->download([$sheet], 'pesanan_'.$order->marketplace_order_no.'_'.date('Ymd_His').'.xlsx');
+    }
+
     /** Export daftar transaksi (maks. 20.000 baris) ke Excel. */
     public function export(Request $request, ExcelExporter $exporter): Response
     {

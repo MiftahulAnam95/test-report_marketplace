@@ -1,69 +1,127 @@
 @extends('layouts.app')
-@section('title', 'Detail Transaksi')
+@section('title', 'Detail Pesanan')
 @section('section', 'transactions-dashboard')
 
 @section('content')
-{{-- Tombol back: kembali ke halaman sebelumnya (mis. Detail Transaksi Customer);
-     fallback ke Daftar Transaksi bila tidak ada riwayat. --}}
-<a class="page-back" href="{{ url()->previous(route('transactions.index')) }}">← Kembali</a>
-<div class="page-head">
-    <span class="page-head-icon"><x-icon name="file" /></span>
-    <div>
-        <h1 class="page-title">Pesanan {{ $order->marketplace_order_no }}</h1>
-        <p class="page-sub">{{ $order->shop?->name }} · {{ $order->buyer_username ?? 'Tanpa pembeli' }} · {{ $order->order_created_at?->format('d M Y H:i') }}</p>
+<div class="detail-pesanan">
+    {{-- Tombol back: kembali ke halaman sebelumnya (utamanya Detail Transaksi Customer);
+         fallback ke Daftar Transaksi bila tidak ada riwayat. --}}
+    <a class="page-back" href="{{ url()->previous(route('transactions.index')) }}">← Kembali ke Detail Customer</a>
+
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Detail Pesanan</h1>
+            <p class="page-sub">{{ $order->shop?->name }}</p>
+        </div>
     </div>
-    <div class="page-head-actions">@include('imports.partials.order-status-badge', ['status' => $order->status])</div>
-</div>
-{{-- Bagian ditumpuk atas–bawah (full width) — bukan dua kolom kiri–kanan. --}}
-<div class="d-grid gap-4">
-    <div class="panel"><div class="panel-head"><span class="panel-ico"><x-icon name="file" /></span><div><h2 class="panel-title">Informasi Pesanan</h2></div></div>
-        <div class="panel-body"><dl class="kv mb-0">
-            <dt>No. Resi</dt><dd>{{ $order->tracking_no ?? '-' }}</dd>
-            <dt>Opsi Pengiriman</dt><dd>{{ $order->shipping_option ?? '-' }}</dd>
-            <dt>Metode Pembayaran</dt><dd>{{ $order->payment_method ?? '-' }}</dd>
-            <dt>Kota / Provinsi</dt><dd>{{ $order->city ?? '-' }} / {{ $order->province ?? '-' }}</dd>
-            <dt>Waktu Selesai</dt><dd>{{ $order->order_completed_at?->format('d M Y H:i') ?? '-' }}</dd>
-            <dt>Alasan Pembatalan</dt><dd>{{ $order->cancel_reason ?? '-' }}</dd>
-            <dt>Status Gagal Kirim</dt><dd>{{ $order->failed_delivery_status ?? '-' }}</dd>
-            <dt>Kompensasi</dt><dd>{{ format_rupiah($order->compensation_amount) }}</dd>
-            <dt>Subtotal Pesanan</dt><dd>{{ format_rupiah($order->subtotal) }}</dd>
-        </dl></div>
+
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-4">
+        <div class="fw-800">No Pesanan: {{ $order->marketplace_order_no }}</div>
+        @include('imports.partials.order-status-badge', ['status' => $order->status])
     </div>
-    <div class="panel"><div class="panel-head"><span class="panel-ico"><x-icon name="box" /></span><div><h2 class="panel-title">Item Produk</h2></div></div>
-        <div class="panel-body pt-2"><div class="table-wrap"><table class="table-mkt">
-            <thead><tr><th>Produk</th><th>SKU</th><th>Variasi</th><th class="num">Qty</th><th class="num">Harga</th><th class="num">Subtotal</th></tr></thead>
-            <tbody>
-                @foreach ($order->items as $it)
-                    <tr><td>{{ $it->product_name }}</td><td class="mono small">{{ $it->sku ?? '-' }}</td><td>{{ $it->variation ?? '-' }}</td>
-                        <td class="num">{{ format_angka($it->quantity) }}</td><td class="num">{{ format_rupiah($it->price_after_discount) }}</td><td class="num">{{ format_rupiah($it->subtotal) }}</td></tr>
-                @endforeach
-            </tbody>
-        </table></div></div>
-    </div>
-    <div class="panel"><div class="panel-head"><span class="panel-ico"><x-icon name="clock" /></span><div><h2 class="panel-title">Riwayat Status</h2></div></div>
-        <div class="panel-body pt-2"><div class="table-wrap"><table class="table-mkt">
-            <thead><tr><th>Waktu</th><th>Kejadian</th><th>Sumber</th><th>Status Lama → Baru</th><th>Catatan</th></tr></thead>
-            <tbody>
-                @forelse ($order->events->sortByDesc('occurred_at') as $ev)
-                    <tr><td>{{ $ev->occurred_at?->format('d M Y H:i:s') }}</td><td><span class="badge-mkt info">{{ $ev->event_type }}</span></td><td>{{ $ev->source }}</td>
-                        <td>{{ $ev->old_status ?? '-' }} → {{ $ev->new_status ?? '-' }}</td><td class="small">{{ $ev->notes }}</td></tr>
-                @empty
-                    <tr class="empty-row"><td colspan="5">Belum ada riwayat.</td></tr>
-                @endforelse
-            </tbody>
-        </table></div></div>
-    </div>
-    <div class="panel"><div class="panel-head"><span class="panel-ico"><x-icon name="undo" /></span><div><h2 class="panel-title">Pengembalian / Refund</h2></div></div>
-        <div class="panel-body">
-            @forelse ($order->returns as $ret)
-                <div class="mb-2 pb-2 border-bottom">
-                    <div class="fw-800">{{ $ret->marketplace_return_no }}</div>
-                    <div class="small-mkt text-muted-mkt">{{ $ret->return_type }} · {{ $ret->status }} · Alasan: {{ $ret->reason ?? '-' }} · Refund {{ format_rupiah($ret->refund_total) }}</div>
+
+    {{-- Kartu informasi — 3 kolom sejajar, nilai tampil sebagai field readonly. --}}
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="panel h-100"><div class="panel-body">
+                <div class="mb-3">
+                    <label class="form-label mb-1" for="od-username">Nama Username</label>
+                    <input class="form-control" id="od-username" type="text" readonly value="{{ $order->buyer_username ?? '-' }}">
                 </div>
-            @empty
-                <p class="text-muted-mkt mb-0">Tidak ada data pengembalian.</p>
-            @endforelse
+                <div class="mb-3">
+                    <label class="form-label mb-1" for="od-province">Asal Provinsi</label>
+                    <input class="form-control" id="od-province" type="text" readonly value="{{ $order->province ?? '-' }}">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label mb-1" for="od-city">Asal Kota / Kabupaten</label>
+                    <input class="form-control" id="od-city" type="text" readonly value="{{ $order->city ?? '-' }}">
+                </div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="panel h-100"><div class="panel-body">
+                <div class="mb-3">
+                    <label class="form-label mb-1" for="od-resi">No Resi</label>
+                    <input class="form-control" id="od-resi" type="text" readonly value="{{ $order->tracking_no ?? '-' }}">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label mb-1" for="od-shipping">Metode Pengiriman</label>
+                    <input class="form-control" id="od-shipping" type="text" readonly value="{{ $order->shipping_option ?? '-' }}">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label mb-1" for="od-created">Waktu Pesanan Dibuat</label>
+                    <input class="form-control" id="od-created" type="text" readonly value="{{ $order->order_created_at?->format('d M Y, H:i') ?? '-' }}">
+                </div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="panel h-100"><div class="panel-body">
+                <div class="mb-3">
+                    <label class="form-label mb-1" for="od-payment">Metode Pembayaran</label>
+                    <input class="form-control" id="od-payment" type="text" readonly value="{{ $order->payment_method ?? '-' }}">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label mb-1" for="od-total">Total Nominal</label>
+                    <input class="form-control" id="od-total" type="text" readonly value="{{ format_rupiah($order->subtotal) }}">
+                </div>
+            </div></div>
+        </div>
+    </div>
+
+    {{-- Daftar Barang Pesanan + Export Data + pencarian produk. --}}
+    <div class="panel">
+        <div class="panel-head">
+            <span class="panel-ico"><x-icon name="box" /></span>
+            <div><h2 class="panel-title">Daftar Barang Pesanan</h2></div>
+        </div>
+        <div class="panel-body pt-2">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                <a class="btn btn-mkt-outline btn-sm" href="{{ route('transactions.export.order', $order) }}"><x-icon name="download" /> Export Data</a>
+                <input class="form-control" type="search" id="itemSearch" placeholder="Cari Produk" aria-label="Cari Produk" style="max-width:300px">
+            </div>
+            <div class="table-wrap">
+                <table class="table-mkt" id="tbl-order-items">
+                    <thead>
+                        <tr>
+                            <th>No</th><th>Nama Produk</th><th>No Ref SKU</th><th>Nama Variasi</th>
+                            <th class="num">Harga Setelah Diskon</th><th class="text-center">Qty</th><th class="num">Sub Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($order->items as $it)
+                            <tr>
+                                <td>{{ $loop->iteration }}</td>
+                                <td>{{ $it->product_name }}</td>
+                                <td class="mono small">{{ $it->sku ?? '-' }}</td>
+                                <td>{{ $it->variation ?: '-' }}</td>
+                                <td class="num">{{ format_rupiah((float) $it->price_after_discount) }}</td>
+                                <td class="text-center">{{ format_angka((float) $it->quantity) }}</td>
+                                <td class="num">{{ format_rupiah((float) $it->subtotal) }}</td>
+                            </tr>
+                        @empty
+                            <tr class="empty-row"><td colspan="7">Belum ada barang pada pesanan ini.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+(function () {
+  'use strict';
+  var q = document.getElementById('itemSearch');
+  var table = document.getElementById('tbl-order-items');
+  if (!q || !table) return;
+  q.addEventListener('input', function () {
+    var v = q.value.toLowerCase().trim();
+    Array.prototype.forEach.call(table.querySelectorAll('tbody tr:not(.empty-row)'), function (tr) {
+      tr.style.display = tr.textContent.toLowerCase().indexOf(v) === -1 ? 'none' : '';
+    });
+  });
+})();
+</script>
+@endpush
 @endsection
