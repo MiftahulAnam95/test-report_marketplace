@@ -177,7 +177,7 @@
                             <td class="num">{{ format_rupiah($row['subtotal']) }}</td>
                             <td>{{ $row['last_order'] !== null ? \Carbon\Carbon::parse($row['last_order'])->format('d M Y') : '-' }}</td>
                             <td>
-                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'year' => $year, 'month' => $month, 'period' => $period, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}#detail-customer"><x-icon name="eye" /> Detail</a>
+                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'year' => $year, 'month' => $month, 'period' => $period, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}"><x-icon name="eye" /> Detail</a>
                             </td>
                         </tr>
                     @empty
@@ -193,36 +193,4 @@
     </div>
 </div>
 
-@if ($selectedCustomer !== '')
-    <div class="panel mt-4" id="detail-customer">
-        <div class="panel-head">
-            <span class="panel-ico"><x-icon name="file" /></span>
-            <div><h2 class="panel-title">Detail Transaksi: {{ $selectedCustomer }}</h2><p class="panel-sub">{{ $detail->count() }} pesanan terakhir (maks. 50) pada {{ $filter->label() }}</p></div>
-            <div class="panel-actions"><a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer', request()->except(['customer', 'page'])) }}#detail-customer">Tutup Detail</a></div>
-        </div>
-        <div class="panel-body pt-2">
-            <div class="table-wrap">
-                <table class="table-mkt">
-                    <thead><tr><th>No. Pesanan</th><th>Waktu</th><th>Toko</th><th>Status</th><th class="num">Qty</th><th class="num">Subtotal</th><th class="num">Refund</th><th></th></tr></thead>
-                    <tbody>
-                        @forelse ($detail as $o)
-                            <tr>
-                                <td class="mono">{{ $o->marketplace_order_no }}</td>
-                                <td>{{ $o->order_created_at?->format('d M Y H:i') }}</td>
-                                <td>{{ $o->shop?->name }}</td>
-                                <td>@include('imports.partials.order-status-badge', ['status' => $o->status])</td>
-                                <td class="num">{{ format_angka($o->product_count) }}</td>
-                                <td class="num">{{ format_rupiah($o->subtotal) }}</td>
-                                <td class="num">{{ format_rupiah($o->returns->sum('refund_total')) }}</td>
-                                <td><a class="btn btn-mkt-soft btn-sm" href="{{ route('transactions.show', $o) }}">Buka</a></td>
-                            </tr>
-                        @empty
-                            <tr class="empty-row"><td colspan="8">Tidak ada pesanan pada rentang ini.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-@endif
 @endsection
