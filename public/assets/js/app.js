@@ -57,9 +57,12 @@
     });
   }
 
-  // Form filter yang langsung tersubmit saat pilihan berubah (tanpa atribut onchange inline — CSP)
+  // Form filter yang langsung tersubmit saat pilihan berubah (tanpa atribut onchange inline — CSP).
+  // Binding lewat jQuery supaya event "change" yang di-trigger Select2 (jQuery .trigger)
+  // tetap terdeteksi — addEventListener biasa tidak menangkap trigger jQuery.
   document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
-    el.addEventListener('change', function () { if (el.form) el.form.submit(); });
+    var submit = function () { if (el.form) el.form.submit(); };
+    if (window.jQuery) { jQuery(el).on('change', submit); } else { el.addEventListener('change', submit); }
   });
 
   // Konfirmasi aksi destruktif tanpa inline onclick (CSP): form[data-confirm]
