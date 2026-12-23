@@ -97,7 +97,7 @@
             <div class="panel-body"><div class="chart-box sm"><canvas id="chartExceptions" aria-label="Grafik tren retur, cancel, dan failed delivery"></canvas></div></div>
         </div>
 
-        <div class="panel">
+        <div class="panel span-2">
             <div class="panel-head">
                 <span class="panel-ico"><x-icon name="wallet" /></span>
                 <div><h2 class="panel-title">Penjualan per Toko</h2><p class="panel-sub">Periode {{ $filter->label() }}</p></div>

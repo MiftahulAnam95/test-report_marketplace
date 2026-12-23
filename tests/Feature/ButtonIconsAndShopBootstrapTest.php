@@ -242,6 +242,19 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.filter-bar.filter-fill .f-item { flex: 1 1 0;', $css);
     }
 
+    public function test_panel_penjualan_per_toko_memenuhi_lebar_penuh(): void
+    {
+        // Panel "Penjualan per Toko" adalah item terakhir chart-grid; tanpa
+        // span-2 cell kanannya kosong (tampil setengah lebar). Panel hanya
+        // dirender pada cabang data tidak kosong — diverifikasi dari blade-nya.
+        $blade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
+        $this->assertMatchesRegularExpression(
+            '/<div class="panel span-2">\s*<div class="panel-head">\s*<span class="panel-ico"><x-icon name="wallet" \/><\/span>\s*<div><h2 class="panel-title">Penjualan per Toko</',
+            $blade,
+            'Panel Penjualan per Toko harus memakai span-2 (lebar penuh)',
+        );
+    }
+
     public function test_chart_dashboard_mengisi_panel_tanpa_ruang_kosong(): void
     {
         // Panel chart pada chart-grid meregang mengisi tinggi baris grid (yang
