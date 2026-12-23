@@ -457,6 +457,14 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .chart-grid .span-2 { grid-column: span 2; }
 .chart-box { position: relative; height: 270px; }
 .chart-box.sm { height: 220px; }
+/* Panel chart pada chart-grid: baris grid mengikuti panel tertinggi (mis. chart
+   berdampingan dengan tabel Customer Teratas) — body panel mengisi sisa tinggi
+   dan chart-box meregang (flex) sehingga TIDAK ADA ruang kosong di bawah chart;
+   Chart.js (responsive) ikut mengisi dan chart tampil terpusat memenuhi panel. */
+.chart-grid .panel { display: flex; flex-direction: column; }
+.chart-grid .panel > .panel-body { flex: 1; display: flex; flex-direction: column; }
+.chart-grid .panel > .panel-body > .chart-box { flex: 1; height: auto; min-height: 270px; }
+.chart-grid .panel > .panel-body > .chart-box.sm { min-height: 220px; }
 
 /* ---------------------------------------------------------------- misc */
 .alert-mkt { border-radius: var(--mkt-radius-sm); border: 1px solid transparent; padding: 12px 15px; font-size: .87rem; }
@@ -512,6 +520,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .topbar-user-name, .topbar-user-role { display: none; }
   .page-title { font-size: 1.3rem; }
   .chart-box { height: 230px; }
+  .chart-grid .panel > .panel-body > .chart-box { min-height: 230px; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */

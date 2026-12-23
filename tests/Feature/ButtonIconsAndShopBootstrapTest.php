@@ -241,4 +241,16 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $css = (string) file_get_contents(public_path('assets/css/app.css'));
         $this->assertStringContainsString('.filter-bar.filter-fill .f-item { flex: 1 1 0;', $css);
     }
+
+    public function test_chart_dashboard_mengisi_panel_tanpa_ruang_kosong(): void
+    {
+        // Panel chart pada chart-grid meregang mengisi tinggi baris grid (yang
+        // mengikuti panel tertinggi, mis. tabel Customer Teratas) — tidak ada
+        // ruang kosong di bawah chart dan chart tampil terpusat.
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('.chart-grid .panel { display: flex; flex-direction: column; }', $css);
+        $this->assertStringContainsString('.chart-grid .panel > .panel-body { flex: 1;', $css);
+        $this->assertStringContainsString('.chart-grid .panel > .panel-body > .chart-box { flex: 1; height: auto;', $css);
+        $this->assertStringContainsString('.chart-grid .panel > .panel-body > .chart-box.sm { min-height: 220px; }', $css);
+    }
 }
