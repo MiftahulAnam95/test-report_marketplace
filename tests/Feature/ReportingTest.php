@@ -275,6 +275,12 @@ class ReportingTest extends TestCase
         $js = (string) file_get_contents(public_path('assets/js/app.js'));
         $this->assertStringContainsString("jQuery(el).on('change', submit)", $js);
 
+        // Selectize-style: ketik di field (dropdown tertutup) → dropdown terbuka
+        // dan huruf masuk ke search field; search box selalu tampil (min=0).
+        $this->assertStringContainsString('minimumResultsForSearch: 0', $js);
+        $this->assertStringContainsString("jQuery(document).on('keydown', '.select2-selection'", $js);
+        $this->assertStringContainsString('$search.val(e.key)', $js);
+
         // Aset Select2 tersedia di bundle (CSS dimuat layout sebelum app.js).
         $this->assertFileExists(public_path('assets/vendor/select2/js/select2.min.js'));
         $this->assertFileExists(public_path('assets/vendor/select2/css/select2.min.css'));

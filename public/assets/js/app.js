@@ -83,7 +83,27 @@
   // Select2 pada elemen ber-atribut data-select2
   if (window.jQuery && jQuery.fn.select2) {
     jQuery('[data-select2]').each(function () {
-      jQuery(this).select2({ width: '100%', placeholder: jQuery(this).data('placeholder') || '' });
+      // minimumResultsForSearch: 0 → kotak pencarian selalu tampil berapa pun
+      // jumlah opsi (dropdown kecil tetap bisa diketik).
+      jQuery(this).select2({ width: '100%', placeholder: jQuery(this).data('placeholder') || '', minimumResultsForSearch: 0 });
+    });
+
+    // Alur Selectize: mengetik langsung di field (dropdown tertutup) langsung
+    // membuka dropdown dan memasukkan huruf pertama ke kotak pencariannya —
+    // Select2 bawaan hanya membuka lewat ENTER/SPACE/alt+DOWN.
+    jQuery(document).on('keydown', '.select2-selection', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1 || e.key === ' ') return;
+      if (jQuery(e.target).is('input')) return; // mode multiple: pencarian inline di input sendiri
+      var $container = jQuery(this).closest('.select2');
+      var inst = $container.data('select2');
+      if (!inst || (inst.isDisabled && inst.isDisabled())) return;
+      if (inst.isOpen()) return; // dropdown terbuka → ketikan diteruskan ke search field
+      e.preventDefault();
+      inst.open();
+      var $search = $container.find('.select2-search__field');
+      $search.val(e.key);
+      $search.trigger('input');
+      $search.focus();
     });
   }
 
