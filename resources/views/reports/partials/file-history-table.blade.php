@@ -10,7 +10,7 @@
     ];
 @endphp
 <div class="table-wrap">
-    <table class="table-mkt">
+    <table class="table-mkt table-recap-file">
         <thead>
             <tr>
                 <th>No.</th>

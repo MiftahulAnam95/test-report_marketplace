@@ -251,5 +251,13 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringNotContainsString('Cancel.lain.xlsx', $hist);
         // Baris file yang diklik ditandai (table-active) sebagai konteks history.
         $this->assertMatchesRegularExpression('/<tr class="table-active">[\s\S]{0,200}Order\.pertama\.xlsx/', $hist);
+
+        // Alignment: kolom Jenis File (3), Status Parsing (9), dan Aksi (10)
+        // rata tengah (th & td) di tabel utama DAN tabel history — via CSS scoped.
+        $this->assertStringContainsString('<table class="table-mkt table-recap-file">', $html);
+        $this->assertStringContainsString('<table class="table-mkt table-recap-file">', $hist);
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('.table-mkt.table-recap-file th:nth-child(3),', $css);
+        $this->assertStringContainsString('.table-mkt.table-recap-file td:nth-child(10) { text-align: center; }', $css);
     }
 }
