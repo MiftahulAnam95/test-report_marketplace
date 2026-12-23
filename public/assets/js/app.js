@@ -58,7 +58,7 @@
   }
 
   // Form filter yang langsung tersubmit saat pilihan berubah (tanpa atribut onchange inline — CSP).
-  // Binding lewat jQuery supaya event "change" yang di-trigger Selectize (jQuery .trigger)
+  // Binding lewat jQuery supaya event "change" yang di-trigger Select2 (jQuery .trigger)
   // tetap terdeteksi — addEventListener biasa tidak menangkap trigger jQuery.
   document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
     var submit = function () { if (el.form) el.form.submit(); };
@@ -80,16 +80,30 @@
     });
   });
 
-  // Selectize pada elemen ber-atribut data-selectize — ketik langsung di dalam
-  // field: teks muncul di field dan dropdown menyaring opsi saat diketik,
-  // persis perilaku selectize.dev (Selectize memanggil .trigger('change') di
-  // select asli, sehingga auto-submit di atas ikut tertangkap).
-  if (window.jQuery && jQuery.fn.selectize) {
-    jQuery('[data-selectize]').each(function () {
-      jQuery(this).selectize({
-        placeholder: jQuery(this).data('placeholder') || '',
-        create: false,
-      });
+  // Select2 pada elemen ber-atribut data-select2
+  if (window.jQuery && jQuery.fn.select2) {
+    jQuery('[data-select2]').each(function () {
+      // minimumResultsForSearch: 0 → kotak pencarian selalu tampil berapa pun
+      // jumlah opsi (dropdown kecil tetap bisa diketik).
+      jQuery(this).select2({ width: '100%', placeholder: jQuery(this).data('placeholder') || '', minimumResultsForSearch: 0 });
+    });
+
+    // Alur Selectize: mengetik langsung di field (dropdown tertutup) langsung
+    // membuka dropdown dan memasukkan huruf pertama ke kotak pencariannya —
+    // Select2 bawaan hanya membuka lewat ENTER/SPACE/alt+DOWN.
+    jQuery(document).on('keydown', '.select2-selection', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1 || e.key === ' ') return;
+      if (jQuery(e.target).is('input')) return; // mode multiple: pencarian inline di input sendiri
+      var $container = jQuery(this).closest('.select2');
+      var inst = $container.data('select2');
+      if (!inst || (inst.isDisabled && inst.isDisabled())) return;
+      if (inst.isOpen()) return; // dropdown terbuka → ketikan diteruskan ke search field
+      e.preventDefault();
+      inst.open();
+      var $search = $container.find('.select2-search__field');
+      $search.val(e.key);
+      $search.trigger('input');
+      $search.focus();
     });
   }
 
