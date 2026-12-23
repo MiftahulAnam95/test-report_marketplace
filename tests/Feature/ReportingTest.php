@@ -255,34 +255,37 @@ class ReportingTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^"]*\/rekap-customer\?[^"]*year=2026/', $detail, 'Tautan kembali membawa filter');
     }
 
-    public function test_filter_rekap_customer_memakai_select2_yang_bisa_search(): void
+    public function test_filter_rekap_customer_memakai_selectize_yang_bisa_ketik(): void
     {
         $html = $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10')->assertOk()->getContent();
 
-        // Empat dropdown di filter bar ter-init Select2 (dropdown dengan kotak
-        // pencarian) lewat atribut data-select2 — diinisialisasi app.js.
+        // Empat dropdown di filter bar ter-init Selectize lewat atribut
+        // data-selectize — ketik langsung di dalam field (selectize.dev).
         foreach (['f-period', 'f-province', 'f-shipping', 'f-payment'] as $id) {
             $this->assertMatchesRegularExpression(
-                '/<select[^>]*id="'.$id.'"[^>]*data-select2/',
+                '/<select[^>]*id="'.$id.'"[^>]*data-selectize/',
                 $html,
-                'Select '.$id.' harus punya atribut data-select2',
+                'Select '.$id.' harus punya atribut data-selectize',
             );
         }
-        $this->assertSame(4, substr_count($html, 'data-select2'), 'Hanya 4 select filter-bar yang di-select2-kan');
+        $this->assertSame(4, substr_count($html, 'data-selectize'), 'Hanya 4 select filter-bar yang di-selectize-kan');
+        $this->assertStringNotContainsString('data-select2', $html, 'Select2 sudah diganti total oleh Selectize');
 
-        // Auto-submit di-binding lewat jQuery: event "change" yang di-trigger
-        // Select2 (jQuery .trigger) tetap tersubmit — addEventListener biasa tidak menangkapnya.
+        // Aset Selectize dimuat layout (CSS bootstrap5 + JS) dan Select2 sudah dilepas.
+        $this->assertStringContainsString('assets/vendor/selectize/css/selectize.bootstrap5.css', $html);
+        $this->assertStringContainsString('assets/vendor/selectize/js/selectize.min.js', $html);
+        $this->assertStringNotContainsString('vendor/select2', $html, 'Layout tidak lagi memuat Select2');
+
+        // Binding di app.js: helper selectize + auto-submit lewat jQuery change
+        // (Selectize memanggil .trigger('change') pada select asli).
         $js = (string) file_get_contents(public_path('assets/js/app.js'));
+        $this->assertStringContainsString("jQuery('[data-selectize]').each", $js);
+        $this->assertStringContainsString('.selectize(', $js);
         $this->assertStringContainsString("jQuery(el).on('change', submit)", $js);
+        $this->assertStringNotContainsString('select2', $js, 'app.js bebas referensi select2');
 
-        // Selectize-style: ketik di field (dropdown tertutup) → dropdown terbuka
-        // dan huruf masuk ke search field; search box selalu tampil (min=0).
-        $this->assertStringContainsString('minimumResultsForSearch: 0', $js);
-        $this->assertStringContainsString("jQuery(document).on('keydown', '.select2-selection'", $js);
-        $this->assertStringContainsString('$search.val(e.key)', $js);
-
-        // Aset Select2 tersedia di bundle (CSS dimuat layout sebelum app.js).
-        $this->assertFileExists(public_path('assets/vendor/select2/js/select2.min.js'));
-        $this->assertFileExists(public_path('assets/vendor/select2/css/select2.min.css'));
+        // Aset Selectize tersedia di bundle.
+        $this->assertFileExists(public_path('assets/vendor/selectize/js/selectize.min.js'));
+        $this->assertFileExists(public_path('assets/vendor/selectize/css/selectize.bootstrap5.css'));
     }
 }
