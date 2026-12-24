@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\ImportFile;
 use App\Models\ImportJob;
 use App\Models\ImportStagingRow;
+use App\Services\Import\ProgressStream;
 use App\Services\Import\RowInvalidException;
 use App\Services\Transaction\RowApplier;
 use Illuminate\Bus\Queueable;
@@ -176,5 +177,6 @@ class ProcessImportChunk implements ShouldQueue
             'success_rows' => (int) ($agg->s ?? 0),
             'failed_rows' => max((int) $file->failed_rows, (int) ($agg->f ?? 0)),
         ]);
+        ProgressStream::emit($file);
     }
 }

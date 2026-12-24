@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Import;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessImportFile;
 use App\Models\ImportError;
 use App\Models\ImportFile;
 use App\Models\ImportJob;
@@ -12,6 +13,7 @@ use App\Models\MarketplaceAccount;
 use App\Models\Shop;
 use App\Services\Import\ImportService;
 use App\Services\Import\ImportValidationException;
+use App\Services\Import\ProgressStream;
 use App\Services\Reporting\ExcelExporter;
 use App\Services\Reporting\FileRecapService;
 use App\Support\ActivityLogger;
@@ -68,7 +70,7 @@ class ImportController extends Controller
     }
 
     /** Proses upload (POST). */
-    public function store(Request $request): RedirectResponse|JsonResponse
+    public function store(Request $request): RedirectResponse|JsonResponse|StreamedResponse
     {
         $validated = $request->validate([
             'shop' => ['required', 'string', 'max:50'],
@@ -83,14 +85,22 @@ class ImportController extends Controller
             'period_end.after_or_equal' => 'Tanggal akhir periode tidak boleh lebih awal dari tanggal mulai.',
         ]);
 
+        // Jalur stream (X-Upload-Progress + antrean sync): file divalidasi &
+        // disimpan dulu, lalu diproses SETelah baris "start" terkirim — respons
+        // membawa progres nyata (persentase baris + ETA) selama parsing berjalan.
+        $wantsStream = $request->hasHeader('X-Upload-Progress') && config('queue.default') === 'sync';
+        $input = [
+            'shop' => $validated['shop'],
+            'marketplace' => $validated['marketplace'] ?? config('marketplace.marketplace.key', 'shopee'),
+            'file_type' => $validated['file_type'],
+            'period_start' => $validated['period_start'],
+            'period_end' => $validated['period_end'],
+        ];
+
         try {
-            $file = $this->imports->store($request->file('file'), [
-                'shop' => $validated['shop'],
-                'marketplace' => $validated['marketplace'] ?? config('marketplace.marketplace.key', 'shopee'),
-                'file_type' => $validated['file_type'],
-                'period_start' => $validated['period_start'],
-                'period_end' => $validated['period_end'],
-            ], Auth::user());
+            $file = $wantsStream
+                ? $this->imports->prepare($request->file('file'), $input, Auth::user())
+                : $this->imports->store($request->file('file'), $input, Auth::user());
         } catch (ImportValidationException $e) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Validasi gagal.', 'errors' => $e->errors], 422);
@@ -101,11 +111,66 @@ class ImportController extends Controller
 
         $this->ensureImportWorker();
 
+        if ($wantsStream) {
+            return $this->streamImport($file);
+        }
+
         if ($request->expectsJson()) {
-            return response()->json(['id' => $file->id, 'status' => $file->status, 'redirect' => route('imports.show', $file)]);
+            return response()->json([
+                'id' => $file->id,
+                'status' => $file->status,
+                'redirect' => route('imports.show', $file),
+                'progress' => route('imports.progress', $file),
+            ]);
         }
 
         return redirect()->route('imports.show', $file)->with('status', 'File berhasil diunggah dan masuk antrean proses import.');
+    }
+
+    /**
+     * Respons stream NDJSON (antrean sync): "start" → baris "progress" nyata
+     * dari job → "done". Klien membaca baris demi baris sehingga popup menampilkan
+     * persentase + jumlah baris + ETA, bukan indeterminate tanpa batas waktu.
+     */
+    private function streamImport(ImportFile $file): StreamedResponse
+    {
+        $redirect = route('imports.show', $file);
+        $progress = route('imports.progress', $file);
+
+        return response()->stream(function () use ($file, $redirect, $progress): void {
+            $this->streamLine(['type' => 'start', 'id' => $file->id, 'redirect' => $redirect, 'progress' => $progress]);
+            ProgressStream::begin();
+            try {
+                ProcessImportFile::dispatch($file->id);
+            } finally {
+                ProgressStream::end();
+            }
+            $file->refresh();
+            $this->streamLine([
+                'type' => 'done',
+                'id' => $file->id,
+                'redirect' => $redirect,
+                'status' => $file->status,
+                'finished' => true,
+                'percent' => $file->progressPercent(),
+            ]);
+        }, 200, [
+            'Content-Type' => 'application/x-ndjson; charset=UTF-8',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    /** Tulis satu baris NDJSON + dorong keluar (di luar environment testing). */
+    private function streamLine(array $payload): void
+    {
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE)."\n";
+        if (! app()->environment('testing')) {
+            if (ob_get_level() > 0) {
+                @ob_flush();
+            }
+            @flush();
+        }
     }
 
     /** Halaman Hasil Parsing: daftar file + status proses. */
@@ -225,7 +290,7 @@ class ImportController extends Controller
         $finished = in_array($importFile->status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_PARTIAL, ImportFile::STATUS_FAILED], true);
 
         return [
-            'eta_seconds' => $this->estimateEta($importFile),
+            'eta_seconds' => $importFile->etaSeconds(),
             'id' => $importFile->id,
             'status' => $importFile->status,
             'status_label' => $importFile->statusLabel(),
@@ -247,30 +312,6 @@ class ImportController extends Controller
             'error_summary' => $importFile->error_summary,
             'redirect' => $finished ? null : null,
         ];
-    }
-
-    /**
-     * Estimasi sisa waktu (detik) berdasarkan laju nyata processed_rows sejak
-     * started_at. Null bila belum berjalan / belum ada baris diproses.
-     */
-    private function estimateEta(ImportFile $importFile): ?int
-    {
-        if (in_array($importFile->status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_PARTIAL, ImportFile::STATUS_FAILED], true)) {
-            return 0;
-        }
-        $total = (int) $importFile->total_rows;
-        $processed = (int) $importFile->processed_rows;
-        if ($total <= 0 || $processed <= 0 || $importFile->started_at === null) {
-            return null;
-        }
-        $elapsed = max(1, now()->timestamp - $importFile->started_at->timestamp);
-        $rate = $processed / $elapsed;
-        if ($rate <= 0) {
-            return null;
-        }
-        $remaining = max(0, $total - $processed);
-
-        return (int) ceil($remaining / $rate);
     }
 
     /** Daftar error lengkap (halaman). */

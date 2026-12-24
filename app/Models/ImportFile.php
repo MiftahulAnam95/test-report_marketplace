@@ -85,6 +85,30 @@ class ImportFile extends Model
         return (int) min(99, floor(($this->processed_rows / $this->total_rows) * 100));
     }
 
+    /**
+     * Estimasi sisa waktu (detik) berdasarkan laju nyata processed_rows sejak
+     * started_at. Null bila belum berjalan / belum ada baris diproses.
+     */
+    public function etaSeconds(): ?int
+    {
+        if (in_array($this->status, [self::STATUS_COMPLETED, self::STATUS_PARTIAL, self::STATUS_FAILED], true)) {
+            return 0;
+        }
+        $total = (int) $this->total_rows;
+        $processed = (int) $this->processed_rows;
+        if ($total <= 0 || $processed <= 0 || $this->started_at === null) {
+            return null;
+        }
+        $elapsed = max(1, now()->timestamp - $this->started_at->timestamp);
+        $rate = $processed / $elapsed;
+        if ($rate <= 0) {
+            return null;
+        }
+        $remaining = max(0, $total - $processed);
+
+        return (int) ceil($remaining / $rate);
+    }
+
     public function statusLabel(): string
     {
         return match ($this->status) {

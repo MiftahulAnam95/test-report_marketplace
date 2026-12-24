@@ -1,4 +1,7 @@
-/* Form Upload File: preview nama standar, validasi klien ringan, unggah dengan progress nyata (XHR) */
+/* Form Upload File: preview nama standar, validasi klien ringan, unggah dengan
+ * progress nyata (XHR) + progres pemrosesan nyata di popup: stream NDJSON pada
+ * antrean sync (X-Upload-Progress) atau polling /progress pada antrean database.
+ * Pengguna selalu melihat angka (persentase, baris, ETA) — bukan layar gantung. */
 (function () {
   'use strict';
   var form = document.getElementById('uploadForm');
@@ -73,9 +76,83 @@
     if (swPct) swPct.textContent = indeterminate ? 'Memproses...' : pct + '%';
   }
 
+  // --- Progres pemrosesan: angka nyata (bukan layar gantung) -----------------
+  var gotStart = false, gotDone = false, redirectUrl = null, streamBuf = '';
+
+  function fmtRows(n) { return Number(n || 0).toLocaleString('id-ID'); }
+  function fmtEta(sec) {
+    if (sec === null || sec === undefined || sec <= 0) return '';
+    if (sec < 60) return '± ' + Math.ceil(sec) + ' detik';
+    return '± ' + Math.ceil(sec / 60) + ' menit';
+  }
+
+  /** Terapkan payload progres nyata (baris stream maupun hasil polling). */
+  function applyProgress(p) {
+    if (!p) return;
+    var hasPct = !(p.percent === null || p.percent === undefined);
+    var pct = hasPct ? p.percent : 0;
+    var text;
+    if (!hasPct) {
+      text = 'Membaca isi file...';
+    } else {
+      text = 'Memproses ' + fmtRows(p.processed_rows) + ' / ' + fmtRows(p.total_rows) + ' baris';
+      var eta = fmtEta(p.eta_seconds);
+      if (eta) text += ' · sisa ' + eta;
+    }
+    setProgress(pct, text, !hasPct);
+  }
+
+  /** Proses satu baris NDJSON dari respons stream (start/progress/done). */
+  function handleStreamLine(line) {
+    line = (line || '').trim();
+    if (!line) return;
+    var p;
+    try { p = JSON.parse(line); } catch (e) { return; }
+    if (p.type === 'start') {
+      gotStart = true;
+      if (p.redirect) redirectUrl = p.redirect;
+      setProgress(0, 'File diterima server, memproses...', true);
+    } else if (p.type === 'progress') {
+      applyProgress(p);
+      if (p.finished) gotDone = true;
+    } else if (p.type === 'done') {
+      gotDone = true;
+      if (p.redirect) redirectUrl = p.redirect;
+      setProgress(100, 'Selesai — membuka halaman hasil...', false);
+    }
+  }
+
+  /** Mode antrean database: POST cepat, lalu polling /progress nyata per detik. */
+  function startPolling(payload) {
+    var target = payload.redirect;
+    var url = payload.progress || ('/hasil-parsing/' + payload.id + '/progress');
+    var misses = 0;
+    var timer = setInterval(function () {
+      fetch(url, {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+      })
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(function (p) {
+          misses = 0;
+          applyProgress(p);
+          if (p.finished) {
+            clearInterval(timer);
+            setProgress(100, 'Selesai — membuka halaman hasil...', false);
+            setTimeout(function () { window.location.href = target; }, 400);
+          }
+        })
+        .catch(function () {
+          // Gagal beberapa kali berturut-turut → serahkan ke halaman detail.
+          if (++misses >= 5) { clearInterval(timer); window.location.href = target; }
+        });
+    }, 1000);
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     lastState = { pct: 0, text: 'Menyiapkan file...', ind: false };
+    gotStart = false; gotDone = false; redirectUrl = null; streamBuf = '';
     var btn = document.getElementById('uploadSubmit');
     if (window.Swal && Swal.fire) {
       Swal.fire({
@@ -93,6 +170,8 @@
     xhr.open('POST', form.action, true);
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    // Minta server mengirim progres pemrosesan sebagai stream NDJSON (queue sync).
+    xhr.setRequestHeader('X-Upload-Progress', '1');
     xhr.upload.onprogress = function (ev) {
       if (!ev.lengthComputable) return;
       var p = ev.total > 0 ? ev.loaded / ev.total * 100 : 0;
@@ -100,19 +179,47 @@
       setProgress(p, 'Mengunggah file... ' + fileSize(ev.loaded) + ' / ' + fileSize(ev.total), false);
     };
     xhr.upload.onload = function () {
-      // File sudah terkirim; server memvalidasi header & membuat antrean.
-      // Indeterminate karena durasinya tergantung isi file / mode antrean.
+      // File sudah terkirim; server memvalidasi header & membuat record.
+      // Indeterminate singkat sampai baris progres pertama tiba.
       setProgress(100, 'File terkirim, memvalidasi & membuat antrean...', true);
     };
+    // Respons (setelah byte terkirim): baris NDJSON progres nyata per tahap.
+    xhr.onprogress = function () {
+      var resp = xhr.responseText || '';
+      var idx;
+      while ((idx = resp.indexOf('\n')) !== -1) {
+        handleStreamLine(resp.slice(0, idx));
+        resp = resp.slice(idx + 1);
+      }
+      streamBuf = resp;
+    };
     xhr.onload = function () {
+      if (streamBuf) { handleStreamLine(streamBuf); streamBuf = ''; }
       var res = null;
       try { res = JSON.parse(xhr.responseText); } catch (err) {}
-      if (window.Swal) Swal.close();
       if (xhr.status === 200 || xhr.status === 201 || xhr.status === 302) {
+        if (gotDone) {
+          if (window.Swal) Swal.close();
+          window.location.href = redirectUrl || (res && res.redirect) || '/hasil-parsing';
+          return;
+        }
+        if (res && res.id && res.redirect) {
+          // Antrean database: POST cepat → polling progres nyata di popup.
+          startPolling(res);
+          return;
+        }
+        if (gotStart && redirectUrl) {
+          // Stream terputus di tengah jalan → buka halaman detail (status tampil di sana).
+          if (window.Swal) Swal.close();
+          window.location.href = redirectUrl;
+          return;
+        }
+        if (window.Swal) Swal.close();
         if (res && res.redirect) { window.location.href = res.redirect; return; }
-        form.submit(); return;
+        form.submit();
+        return;
       }
-      if (btn) btn.disabled = false;
+      if (window.Swal) Swal.close();
       var msg = 'Upload gagal.';
       if (res && res.message) msg = res.message;
       if (res && res.errors) {
