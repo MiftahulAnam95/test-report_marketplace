@@ -8,6 +8,7 @@ use App\Models\ImportJob;
 use App\Models\ImportStagingRow;
 use App\Services\Import\Fingerprint;
 use App\Services\Import\ParserRegistry;
+use App\Services\Import\ProgressStream;
 use App\Services\Import\RowInvalidException;
 use App\Services\Import\SpreadsheetReader;
 use App\Support\ActivityLogger;
@@ -249,6 +250,7 @@ class ProcessImportFile implements ShouldQueue
             'failed_rows' => 0,
             'error_summary' => $dataRow === 0 ? 'Tidak ada baris data di dalam file.' : null,
         ]);
+        ProgressStream::emit($file);
     }
 
     private function dispatchChunks(ImportFile $file): void
@@ -327,6 +329,7 @@ class ProcessImportFile implements ShouldQueue
             'finished_at' => now(),
             'error_summary' => mb_substr($e->getMessage(), 0, 60000),
         ]);
+        ProgressStream::emit($file);
         ActivityLogger::log('import_failed', 'Import file "'.$file->original_name.'" gagal: '.$e->getMessage(), ImportFile::class, $file->id);
     }
 }

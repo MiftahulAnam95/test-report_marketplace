@@ -30,7 +30,26 @@ class ImportService
      *
      * @throws ImportValidationException
      */
+    /**
+     * Simpan + langsung kirim ke antrean (dipakai pemanggil lama & tes).
+     * Jalur upload ber-stream progress memakai prepare() lalu dispatch sendiri
+     * setelah baris "start" terkirim ke klien.
+     */
     public function store(UploadedFile $upload, array $input, ?\App\Models\User $user = null): ImportFile
+    {
+        $file = $this->prepare($upload, $input, $user);
+        ProcessImportFile::dispatch($file->id);
+
+        // Refresh setelah dispatch: pada antrean sync job sudah jalan inline,
+        // jadi status/angka yang dikembalikan ikut terbaru (bukan 'queued').
+        return $file->refresh();
+    }
+
+    /**
+     * Validasi + simpan file + record import TANPA dispatch job — dipakai
+     * controller untuk stream progres (queue=sync).
+     */
+    public function prepare(UploadedFile $upload, array $input, ?\App\Models\User $user = null): ImportFile
     {
         $errors = $this->validator->validateUpload($upload);
         $fileType = (string) ($input['file_type'] ?? '');
@@ -169,8 +188,6 @@ class ImportService
                 $file->id,
                 ['shop' => $shop->code, 'file_type' => $fileType, 'standard_name' => $standardName, 'reupload' => $file->is_reupload],
             );
-
-            ProcessImportFile::dispatch($file->id);
 
             return $file->refresh();
         });

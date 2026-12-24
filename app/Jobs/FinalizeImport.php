@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ImportFile;
 use App\Models\ImportJob;
+use App\Services\Import\ProgressStream;
 use App\Services\Transaction\FinanceService;
 use App\Support\ActivityLogger;
 use Illuminate\Bus\Queueable;
@@ -96,6 +97,7 @@ class FinalizeImport implements ShouldQueue
             'error_summary' => $summary,
             'finished_at' => now(),
         ]);
+        ProgressStream::emit($file);
 
         ActivityLogger::log(
             $status === ImportFile::STATUS_FAILED ? 'import_failed' : 'import_completed',
