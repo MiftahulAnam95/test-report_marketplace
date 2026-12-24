@@ -559,17 +559,19 @@ table.dataTable thead th.dt-orderable-asc,
 table.dataTable thead th.dt-orderable-desc { cursor: pointer; }
 
 
-/* Date-range preset (filter bar Rekap Customer): tombol biru + panel
+/* Date-range preset (filter bar Rekap Customer): tombol menyerupai form-select
+   filter-bar lain (putih/border netral — bukan biru) + panel
    Hari ini … Tahun Lalu, From/To, Reset — meniru desain filter tanggal. */
 .filter-bar .f-item-date { position: relative; min-width: 240px; }
-.date-range-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: .42rem .75rem; font-size: .875rem; font-weight: 600; color: #fff; background: #1558d6; border: 1px solid #1558d6; border-radius: .375rem; cursor: pointer; }
-.date-range-btn:hover { background: #1149b0; border-color: #1149b0; }
-.date-range-btn .dr-caret { font-size: .75rem; opacity: .9; }
+.date-range-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: .25rem .5rem; min-height: calc(1.5em + .5rem + 2px); font-size: .875rem; font-weight: 400; color: #212529; background: #fff; border: 1px solid #ced4da; border-radius: .375rem; cursor: pointer; text-align: left; }
+.date-range-btn:hover { background: #f8f9fa; border-color: #adb5bd; }
+.date-range-btn:focus { border-color: var(--mkt-primary); box-shadow: 0 0 0 3px rgba(13, 131, 253, .15); outline: 0; }
+.date-range-btn .dr-caret { font-size: .75rem; color: #495057; }
 .date-range-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 1040; width: 300px; max-width: calc(100vw - 32px); padding: 12px; background: #fff; border: 1px solid #d0d0d0; border-radius: .5rem; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); display: flex; flex-direction: column; gap: 8px; }
 .date-range-panel[hidden] { display: none; }
 .dr-preset { padding: .55rem .75rem; font-size: .875rem; color: #212529; background: #fff; border: 1px solid #d0d0d0; border-radius: .375rem; cursor: pointer; text-align: center; }
-.dr-preset:hover { background: #f1f5fb; }
-.dr-preset.is-active { color: #fff; background: #1558d6; border-color: #1558d6; }
+.dr-preset:hover { background: #f8f9fa; }
+.dr-preset.is-active { color: #172B4D; background: #E9ECEF; border-color: #adb5bd; font-weight: 600; }
 .dr-sep { height: 1px; background: #e5e7eb; margin: 2px 0; }
 .dr-dates { display: flex; gap: 8px; }
 .dr-date { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: .72rem; font-weight: 700; color: #51617a; text-transform: uppercase; letter-spacing: .03em; }
