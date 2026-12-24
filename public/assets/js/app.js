@@ -58,12 +58,20 @@
   }
 
   // Form filter yang langsung tersubmit saat pilihan berubah (tanpa atribut onchange inline — CSP).
-  // Binding lewat jQuery supaya event "change" yang di-trigger Selectize (jQuery .trigger)
-  // tetap terdeteksi — addEventListener biasa tidak menangkap trigger jQuery.
-  document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
-    var submit = function () { if (el.form) el.form.submit(); };
-    if (window.jQuery) { jQuery(el).on('change', submit); } else { el.addEventListener('change', submit); }
-  });
+  // Binding via DELEGASI di document — bukan langsung di elemen: Selectize melakukan
+  // $input.replaceWith() saat init, dan jQuery.cleanData pada replaceWith menghapus
+  // semua handler yang terpasang langsung di select (auto-submit ikut terhapus).
+  // Handler di document tidak tersentuh, dan .trigger('change') dari Selectize
+  // membuih (bubble) ke document sehingga tetap tertangkap.
+  if (window.jQuery) {
+    jQuery(document).on('change', '[data-auto-submit]', function () {
+      if (this.form) this.form.submit();
+    });
+  } else {
+    document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
+      el.addEventListener('change', function () { if (el.form) el.form.submit(); });
+    });
+  }
 
   // Konfirmasi aksi destruktif tanpa inline onclick (CSP): form[data-confirm]
   document.querySelectorAll('form[data-confirm]').forEach(function (form) {

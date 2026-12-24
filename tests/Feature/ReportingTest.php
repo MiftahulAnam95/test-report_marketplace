@@ -288,11 +288,14 @@ class ReportingTest extends TestCase
         $this->assertStringNotContainsString('vendor/select2', $html, 'Layout tidak lagi memuat Select2');
 
         // Binding di app.js: helper selectize (placeholder dari data-placeholder,
-        // allowEmptyOption supaya opsi value="" tetap jadi nilai awal) + auto-submit.
+        // allowEmptyOption supaya opsi value="" tetap jadi nilai awal) + auto-submit
+        // berbasis DELEGASI di document — selectize.init() memanggil $input.replaceWith()
+        // yang menghapus handler jQuery langsung di select via cleanData.
         $js = (string) file_get_contents(public_path('assets/js/app.js'));
         $this->assertStringContainsString("jQuery('[data-selectize]').each", $js);
         $this->assertStringContainsString('.selectize(', $js);
-        $this->assertStringContainsString("jQuery(el).on('change', submit)", $js);
+        $this->assertStringContainsString("jQuery(document).on('change', '[data-auto-submit]'", $js);
+        $this->assertStringContainsString('$input.replaceWith()', $js, 'Komentar dokumentasi penyebab bug');
         $this->assertStringNotContainsString('select2', $js, 'app.js bebas referensi select2');
 
         $this->assertFileExists(public_path('assets/vendor/selectize/js/selectize.min.js'));
