@@ -44,10 +44,10 @@
             <div class="dr-sep"></div>
             <div class="dr-dates">
                 <label class="dr-date"><span>From</span>
-                    <input type="date" id="f-from" name="from" value="{{ $from ?? '' }}">
+                    <input type="date" id="f-from" name="from" value="{{ $from ?? '' }}" data-auto-submit>
                 </label>
                 <label class="dr-date"><span>To</span>
-                    <input type="date" id="f-to" name="to" value="{{ $to ?? '' }}">
+                    <input type="date" id="f-to" name="to" value="{{ $to ?? '' }}" data-auto-submit>
                 </label>
             </div>
             <button type="button" class="dr-reset">Reset</button>

@@ -296,6 +296,11 @@ class ReportingTest extends TestCase
         }
         $this->assertStringContainsString('id="f-from" name="from"', $html, 'Input From ada');
         $this->assertStringContainsString('id="f-to" name="to"', $html, 'Input To ada');
+        // Kedua input wajib memakai data-auto-submit — satu-satunya selector yang
+        // dicocokkan hook auto-submit (delegasi document + listener langsung);
+        // tanpa ini preset/date-range tidak pernah tersubmit otomatis.
+        $this->assertMatchesRegularExpression('/<input[^>]*id="f-from"[^>]*data-auto-submit/', $html, 'Input From punya data-auto-submit');
+        $this->assertMatchesRegularExpression('/<input[^>]*id="f-to"[^>]*data-auto-submit/', $html, 'Input To punya data-auto-submit');
         $this->assertStringContainsString('class="dr-reset">Reset</button>', $html, 'Tombol Reset ada');
 
         // Aset Selectize dimuat layout (CSS bootstrap5 + JS) dan Select2 dilepas.
@@ -311,6 +316,9 @@ class ReportingTest extends TestCase
         $this->assertStringContainsString("jQuery('[data-selectize]').each", $js);
         $this->assertStringContainsString('.selectize(', $js);
         $this->assertStringContainsString("jQuery(document).on('change', '[data-auto-submit]'", $js);
+        // Preset date-range mengisi from/to lalu memicu change via jQuery →
+        // delegasi di atas menangkapnya (input harus punya data-auto-submit).
+        $this->assertStringContainsString("jQuery(drFrom).trigger('change')", $js, 'Preset memicu change pada input From');
         $this->assertStringContainsString('$input.replaceWith()', $js, 'Komentar dokumentasi penyebab bug');
         $this->assertStringNotContainsString('select2', $js, 'app.js bebas referensi select2');
 
