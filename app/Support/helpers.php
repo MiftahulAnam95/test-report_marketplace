@@ -90,6 +90,16 @@ if (! function_exists('period_label_id')) {
     }
 }
 
+if (! function_exists('month_label_id')) {
+    /** Oktober — label bulan tanpa tahun (dropdown Bulan di filter bar). */
+    function month_label_id(int $month): string
+    {
+        static $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        return $months[$month] ?? (string) $month;
+    }
+}
+
 if (! function_exists('period_label_short')) {
     /** Nov 2026 */
     function period_label_short(int $year, int $month): string

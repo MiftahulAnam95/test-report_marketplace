@@ -11,13 +11,6 @@
         <p class="page-sub">Merangkum performa customer berdasarkan username</p>
     </div>
     <div class="page-head-actions">
-        <label class="visually-hidden" for="f-shop">Toko</label>
-        <select class="form-select form-select-sm" id="f-shop" name="shop" form="custFilter" data-auto-submit style="width:auto" aria-label="Filter toko">
-            <option value="">Semua Toko</option>
-            @foreach ($shops as $s)
-                <option value="{{ $s['code'] }}" @selected($shopCode === $s['code'])>{{ $s['name'] }}</option>
-            @endforeach
-        </select>
         <label class="visually-hidden" for="f-marketplace">Marketplace</label>
         <select class="form-select form-select-sm" id="f-marketplace" name="marketplace" form="custFilter" data-auto-submit style="width:auto" aria-label="Filter marketplace">
             <option value="">Semua Marketplace</option>
@@ -28,16 +21,26 @@
     </div>
 </div>
 
-{{-- Filter desain: Periode, Provinsi, Metode Pengiriman, Metode Pembayaran — auto-submit.
-     Satu <form> untuk semua kontrol: select Toko/Marketplace (page-head) & input Cari
-     (panel-head) terhubung lewat atribut `form`. --}}
+{{-- Filter desain: Bulan, Tahun, Provinsi, Metode Pengiriman, Metode Pembayaran — auto-submit.
+     Satu <form> untuk semua kontrol: select Marketplace (page-head) & input Cari
+     (panel-head) terhubung lewat atribut `form`. Dropdown Toko dihapus dari page-head
+     (pemilihan toko lewat sidebar Rekap CS {Toko}). --}}
 <form class="filter-bar filter-plain" id="custFilter" method="get" action="{{ route('recap.customer') }}">
     <div class="f-item">
-        <label for="f-period">Periode Transaksi</label>
-        <select class="form-select form-select-sm" id="f-period" name="period" data-auto-submit data-selectize data-placeholder="Pilih bulan...">
+        <label for="f-month">Bulan</label>
+        <select class="form-select form-select-sm" id="f-month" name="month" data-auto-submit data-selectize data-placeholder="Pilih bulan...">
             <option value="">Semua Bulan</option>
-            @foreach ($periodOptions as $po)
-                <option value="{{ $po['value'] }}" @selected($period === $po['value'])>{{ $po['label'] }}</option>
+            @for ($m = 1; $m <= 12; $m++)
+                <option value="{{ $m }}" @selected($month !== null && $m === $month)>{{ month_label_id($m) }}</option>
+            @endfor
+        </select>
+    </div>
+    <div class="f-item">
+        <label for="f-year">Tahun</label>
+        <select class="form-select form-select-sm" id="f-year" name="year" data-auto-submit data-selectize data-placeholder="Pilih tahun...">
+            <option value="">Semua Tahun</option>
+            @foreach ($years as $y)
+                <option value="{{ $y }}" @selected($year !== null && (int) $y === $year)>{{ $y }}</option>
             @endforeach
         </select>
     </div>
@@ -177,7 +180,7 @@
                             <td class="num">{{ format_rupiah($row['subtotal']) }}</td>
                             <td>{{ $row['last_order'] !== null ? \Carbon\Carbon::parse($row['last_order'])->format('d M Y') : '-' }}</td>
                             <td>
-                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'year' => $year, 'month' => $month, 'period' => $period, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}"><x-icon name="eye" /> Detail</a>
+                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'year' => $year, 'month' => $month, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}"><x-icon name="eye" /> Detail</a>
                             </td>
                         </tr>
                     @empty

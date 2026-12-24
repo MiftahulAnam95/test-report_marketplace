@@ -68,15 +68,13 @@ class RecapCustomerController extends Controller
             $options = ['provinces' => [], 'shippings' => [], 'payments' => []];
         }
 
-        // Opsi Periode Transaksi: "YYYY-MM" per bulan, dari data yang tersedia.
-        $years = $this->recap->availableYears($shopId, $marketplace);
-        rsort($years);
-        $periodOptions = [];
-        foreach ($years as $y) {
-            for ($m = 12; $m >= 1; $m--) {
-                $periodOptions[] = ['value' => sprintf('%04d-%02d', $y, $m), 'label' => period_label_id((int) $y, $m)];
-            }
+        // Opsi filter Tahun: tahun dari data yang tersedia; tahun terpilih dari
+        // URL ikut disertakan agar selected-state tetap tampil walau tanpa data.
+        $years = array_values(array_unique(array_map('intval', $this->recap->availableYears($shopId, $marketplace))));
+        if ($year !== null && !in_array($year, $years, true)) {
+            $years[] = $year;
         }
+        rsort($years);
 
         // Link lama ?customer=… (panel inline lama) dialihkan ke halaman detail baru.
         $selected = (string) $request->query('customer', '');
@@ -98,8 +96,6 @@ class RecapCustomerController extends Controller
             'marketplaces' => $this->recap->marketplaceOptions(),
             'year' => $year,
             'month' => $month,
-            'period' => ($year !== null && $month !== null) ? sprintf('%04d-%02d', $year, $month) : '',
-            'periodOptions' => $periodOptions,
             'province' => $province,
             'shipping' => $shipping,
             'payment' => $payment,

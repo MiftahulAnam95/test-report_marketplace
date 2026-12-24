@@ -86,13 +86,17 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
 
     public function test_filter_toko_di_halaman_laporan_ikut_terisi_walau_seeder_belum_jalan(): void
     {
-        // Catatan: /rekap-file tidak lagi punya dropdown filter toko (dihapus dari
-        // pojok kanan atas — pilih toko lewat sidebar Rekap Data …), jadi opsi
-        // <option value="…"> tidak dirender di halaman itu; nama toko tetap tampil.
-        foreach (['/', '/rekap-customer', '/transaksi', '/laporan-pajak'] as $url) {
+        // Catatan: /rekap-file & /rekap-customer tidak lagi punya dropdown filter
+        // toko (dihapus dari pojok kanan atas — pilih toko lewat sidebar Rekap …),
+        // jadi opsi <option value="…"> tidak dirender di halaman itu; nama toko
+        // tetap tampil di judul saat sidebar membawa ?shop=….
+        foreach (['/', '/transaksi', '/laporan-pajak'] as $url) {
             $this->get($url)->assertOk()->assertSee('<option value="bertamed"', false)->assertSee('Saimed');
         }
         $this->get('/rekap-file')->assertOk()->assertSee('Rekap Data Saimed');
+        $rc = $this->get('/rekap-customer?shop=bertamed')->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="f-shop"', $rc, 'Dropdown Toko dihapus dari rekap-customer');
+        $this->assertStringContainsString('Rekapan Transaksi Per Customer Bertamed', $rc, 'Nama toko tetap tampil di judul');
         $this->assertSame(2, Shop::count());
     }
 
