@@ -259,10 +259,12 @@ class ReportingTest extends TestCase
     {
         $html = $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10')->assertOk()->getContent();
 
-        // Empat dropdown di filter bar ter-init Selectize (bisa search — ketik
+        // Lima dropdown di filter bar ter-init Selectize (bisa search — ketik
         // langsung di dalam field) dan tiap-tiap filter punya placeholder.
+        // Periode diganti dua select terpisah: Bulan + Tahun.
         $placeholders = [
-            'f-period' => 'Pilih bulan...',
+            'f-month' => 'Pilih bulan...',
+            'f-year' => 'Pilih tahun...',
             'f-province' => 'Pilih provinsi...',
             'f-shipping' => 'Pilih metode pengiriman...',
             'f-payment' => 'Pilih metode pembayaran...',
@@ -279,8 +281,10 @@ class ReportingTest extends TestCase
                 'Select '.$id.' harus punya placeholder "'.$ph.'"',
             );
         }
-        $this->assertSame(4, substr_count($html, 'data-selectize'), 'Hanya 4 select filter-bar yang di-selectize-kan');
+        $this->assertSame(5, substr_count($html, 'data-selectize'), 'Hanya 5 select filter-bar yang di-selectize-kan');
         $this->assertStringNotContainsString('data-select2', $html, 'Select2 sudah diganti total oleh Selectize');
+        $this->assertStringNotContainsString('id="f-period"', $html, 'Select periode gabungan sudah diganti Bulan + Tahun');
+        $this->assertStringNotContainsString('id="f-shop"', $html, 'Dropdown Toko dihapus dari page-head (pemilihan toko lewat sidebar)');
 
         // Aset Selectize dimuat layout (CSS bootstrap5 + JS) dan Select2 dilepas.
         $this->assertStringContainsString('assets/vendor/selectize/css/selectize.bootstrap5.css', $html);
