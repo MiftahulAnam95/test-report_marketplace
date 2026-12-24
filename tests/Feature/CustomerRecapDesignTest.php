@@ -52,13 +52,15 @@ class CustomerRecapDesignTest extends TestCase
             // Judul + subtitle desain.
             'Rekapan Transaksi Per Customer Bertamed',
             'Merangkum performa customer berdasarkan username',
-            // Filter bar desain (auto-submit, tanpa tombol Terapkan): Bulan & Tahun
-            // kini terpisah (bukan satu select Periode gabungan); selected-state
-            // terisi dari ?period=2026-10 (parameter lama tetap diterima).
-            '<label for="f-month">Bulan</label>', '<label for="f-year">Tahun</label>',
+            // Filter bar desain (auto-submit, tanpa tombol Terapkan): periode kini
+            // date-range preset (default Minggu ini); ?period=2026-10 (parameter
+            // lama) tetap diterima → label tombol "Oktober 2026".
+            '<label for="dateRangeBtn">Periode Transaksi</label>',
+            'id="dateRangeLabel">Oktober 2026</span>',
+            'data-preset="week"', 'Minggu ini', 'Bulan Kemarin', 'Pilih Tanggal',
+            'id="f-from"', 'id="f-to"', 'dr-reset',
             'Semua Provinsi', 'Metode Pengiriman', 'Semua Pengiriman',
             'Metode Pembayaran', 'Semua Pembayaran',
-            'value="10" selected', 'value="2026" selected',
             // 5 kartu ringkasan.
             'Total Customer Aktif', 'Total Transaksi', 'Total Nominal Transaksi',
             'Transaksi Customer Tertinggi', 'Provinsi Terbanyak',

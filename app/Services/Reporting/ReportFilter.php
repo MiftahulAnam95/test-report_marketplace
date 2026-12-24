@@ -105,7 +105,7 @@ class ReportFilter
         return preg_match('/^[a-z0-9_-]{1,50}$/', $value) === 1 ? $value : null;
     }
 
-    private static function cleanDate(mixed $value): ?string
+    public static function cleanDate(mixed $value): ?string
     {
         if (! is_string($value) || $value === '') {
             return null;

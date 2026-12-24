@@ -9,6 +9,7 @@ use App\Services\Reporting\ExcelExporter;
 use App\Services\Reporting\FileRecapService;
 use App\Services\Reporting\ReportFilter;
 use App\Support\ActivityLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,7 +42,10 @@ class RecapCustomerController extends Controller
         }
 
         $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
-        [$year, $month] = $this->parsePeriod($request);
+        [$from, $to, $year, $month] = $this->resolveRange($request);
+        $weekStart = CarbonImmutable::now()->startOfWeek(CarbonImmutable::MONDAY);
+        $weekFrom = $weekStart->toDateString();
+        $weekTo = $weekStart->addDays(6)->toDateString();
         $province = trim((string) $request->query('province', ''));
         $shipping = trim((string) $request->query('shipping', ''));
         $payment = trim((string) $request->query('payment', ''));
@@ -49,7 +53,7 @@ class RecapCustomerController extends Controller
         $sort = (string) $request->query('sort', 'orders');
         $dir = strtolower((string) $request->query('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
+        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, $from, $to, $marketplace);
         $rowOpts = ['province' => $province, 'shipping' => $shipping, 'payment' => $payment];
 
         try {
@@ -68,20 +72,13 @@ class RecapCustomerController extends Controller
             $options = ['provinces' => [], 'shippings' => [], 'payments' => []];
         }
 
-        // Opsi filter Tahun: tahun dari data yang tersedia; tahun terpilih dari
-        // URL ikut disertakan agar selected-state tetap tampil walau tanpa data.
-        $years = array_values(array_unique(array_map('intval', $this->recap->availableYears($shopId, $marketplace))));
-        if ($year !== null && !in_array($year, $years, true)) {
-            $years[] = $year;
-        }
-        rsort($years);
-
         // Link lama ?customer=… (panel inline lama) dialihkan ke halaman detail baru.
         $selected = (string) $request->query('customer', '');
         if ($selected !== '') {
             return redirect()->route('recap.customer.detail', array_filter([
                 'customer' => $selected,
                 'shop' => $shopCode, 'marketplace' => $marketplace,
+                'from' => $from, 'to' => $to,
                 'year' => $year, 'month' => $month,
                 'province' => $province, 'shipping' => $shipping, 'payment' => $payment,
                 'q' => $search,
@@ -96,6 +93,11 @@ class RecapCustomerController extends Controller
             'marketplaces' => $this->recap->marketplaceOptions(),
             'year' => $year,
             'month' => $month,
+            'from' => $from,
+            'to' => $to,
+            'weekFrom' => $weekFrom,
+            'weekTo' => $weekTo,
+            'rangeLabel' => $this->rangeLabel($from, $to, $year, $month),
             'province' => $province,
             'shipping' => $shipping,
             'payment' => $payment,
@@ -103,7 +105,6 @@ class RecapCustomerController extends Controller
             'shippings' => $options['shippings'],
             'payments' => $options['payments'],
             'summary' => $summary,
-            'years' => $years,
             'q' => $search,
             'sort' => $sort,
             'dir' => $dir,
@@ -130,7 +131,7 @@ class RecapCustomerController extends Controller
         }
 
         $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
-        [$year, $month] = $this->parsePeriod($request);
+        [$from, $to, $year, $month] = $this->resolveRange($request);
         $province = trim((string) $request->query('province', ''));
         $shipping = trim((string) $request->query('shipping', ''));
         $payment = trim((string) $request->query('payment', ''));
@@ -139,6 +140,7 @@ class RecapCustomerController extends Controller
 
         $backParams = array_filter([
             'shop' => $shopCode, 'marketplace' => $marketplace,
+            'from' => $from, 'to' => $to,
             'year' => $year, 'month' => $month,
             'province' => $province, 'shipping' => $shipping, 'payment' => $payment,
             'q' => $search,
@@ -148,7 +150,7 @@ class RecapCustomerController extends Controller
             return redirect()->route('recap.customer', $backParams);
         }
 
-        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, null, null, $marketplace);
+        $filter = new ReportFilter($shopId, $shopCode ?: null, $year, $month, $from, $to, $marketplace);
         $rowOpts = ['province' => $province, 'shipping' => $shipping, 'payment' => $payment];
         try {
             $detail = $this->customers->detail($filter, $selected, 50, $rowOpts);
@@ -178,8 +180,8 @@ class RecapCustomerController extends Controller
         $shopCode = (string) $request->query('shop', '');
         $shopId = Shop::query()->where('code', $shopCode)->value('id');
         $marketplace = ReportFilter::cleanMarketplace($request->query('marketplace'));
-        [$year, $month] = $this->parsePeriod($request);
-        $filter = new ReportFilter($shopId ? (int) $shopId : null, $shopCode ?: null, $year, $month, null, null, $marketplace);
+        [$from, $to, $year, $month] = $this->resolveRange($request);
+        $filter = new ReportFilter($shopId ? (int) $shopId : null, $shopCode ?: null, $year, $month, $from, $to, $marketplace);
 
         $rows = $this->customers->all($filter, 20000, [
             'province' => trim((string) $request->query('province', '')),
@@ -208,6 +210,75 @@ class RecapCustomerController extends Controller
      *
      * @return array{0: ?int, 1: ?int}
      */
+    /**
+     * Rentang filter halaman Rekap Customer: `from`/`to` (prioritas; year/month
+     * diabaikan bila rentang ada) → parameter lama `year`/`month`/`period` →
+     * default **Minggu ini** (Senin–Minggu, ISO-8601) sesuai desain filter tanggal.
+     *
+     * @return array{0: ?string, 1: ?string, 2: ?int, 3: ?int} [from, to, year, month]
+     */
+    private function resolveRange(Request $request): array
+    {
+        $from = ReportFilter::cleanDate($request->query('from'));
+        $to = ReportFilter::cleanDate($request->query('to'));
+        if ($from !== null || $to !== null) {
+            $from ??= $to;
+            $to ??= $from;
+            if ($from > $to) {
+                [$from, $to] = [$to, $from];
+            }
+
+            return [$from, $to, null, null];
+        }
+
+        [$year, $month] = $this->parsePeriod($request);
+        if ($year !== null || $month !== null) {
+            return [null, null, $year, $month];
+        }
+
+        $monday = CarbonImmutable::now()->startOfWeek(CarbonImmutable::MONDAY);
+
+        return [$monday->toDateString(), $monday->addDays(6)->toDateString(), null, null];
+    }
+
+    /**
+     * Label tombol date-range: cocokkan from/to dengan preset (Hari ini … Tahun
+     * Lalu); bila memakai parameter lama, tampilkan label periode bulan/tahun.
+     */
+    private function rangeLabel(?string $from, ?string $to, ?int $year, ?int $month): string
+    {
+        if ($from !== null && $to !== null) {
+            $today = CarbonImmutable::today();
+            $weekStart = $today->startOfWeek(CarbonImmutable::MONDAY);
+            $presets = [
+                'Hari ini' => [$today->toDateString(), $today->toDateString()],
+                'Minggu ini' => [$weekStart->toDateString(), $weekStart->addDays(6)->toDateString()],
+                'Bulan ini' => [$today->startOfMonth()->toDateString(), $today->endOfMonth()->toDateString()],
+                'Bulan Kemarin' => [$today->subMonthNoOverflow()->startOfMonth()->toDateString(), $today->subMonthNoOverflow()->endOfMonth()->toDateString()],
+                'Tahun ini' => [$today->startOfYear()->toDateString(), $today->endOfYear()->toDateString()],
+                'Tahun Lalu' => [$today->subYear()->startOfYear()->toDateString(), $today->subYear()->endOfYear()->toDateString()],
+            ];
+            foreach ($presets as $label => $range) {
+                if ($range[0] === $from && $range[1] === $to) {
+                    return $label;
+                }
+            }
+
+            return 'Pilih Tanggal';
+        }
+        if ($year !== null && $month !== null) {
+            return period_label_id($year, $month);
+        }
+        if ($year !== null) {
+            return (string) $year;
+        }
+        if ($month !== null) {
+            return 'Bulan '.$month;
+        }
+
+        return 'Semua Tanggal';
+    }
+
     private function parsePeriod(Request $request): array
     {
         $year = null;
