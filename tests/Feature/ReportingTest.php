@@ -259,12 +259,9 @@ class ReportingTest extends TestCase
     {
         $html = $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10')->assertOk()->getContent();
 
-        // Lima dropdown di filter bar ter-init Selectize (bisa search — ketik
-        // langsung di dalam field) dan tiap-tiap filter punya placeholder.
-        // Periode diganti dua select terpisah: Bulan + Tahun.
+        // Tiga dropdown filter (Provinsi/Pengiriman/Pembayaran) ter-init Selectize
+        // (bisa search — ketik langsung di dalam field) + placeholder masing-masing.
         $placeholders = [
-            'f-month' => 'Pilih bulan...',
-            'f-year' => 'Pilih tahun...',
             'f-province' => 'Pilih provinsi...',
             'f-shipping' => 'Pilih metode pengiriman...',
             'f-payment' => 'Pilih metode pembayaran...',
@@ -281,10 +278,25 @@ class ReportingTest extends TestCase
                 'Select '.$id.' harus punya placeholder "'.$ph.'"',
             );
         }
-        $this->assertSame(5, substr_count($html, 'data-selectize'), 'Hanya 5 select filter-bar yang di-selectize-kan');
+        $this->assertSame(3, substr_count($html, 'data-selectize'), 'Hanya 3 select filter-bar yang di-selectize-kan');
         $this->assertStringNotContainsString('data-select2', $html, 'Select2 sudah diganti total oleh Selectize');
-        $this->assertStringNotContainsString('id="f-period"', $html, 'Select periode gabungan sudah diganti Bulan + Tahun');
+        $this->assertStringNotContainsString('id="f-period"', $html, 'Select periode gabungan sudah diganti date-range');
+        $this->assertStringNotContainsString('id="f-month"', $html, 'Select Bulan sudah diganti date-range preset');
+        $this->assertStringNotContainsString('id="f-year"', $html, 'Select Tahun sudah diganti date-range preset');
         $this->assertStringNotContainsString('id="f-shop"', $html, 'Dropdown Toko dihapus dari page-head (pemilihan toko lewat sidebar)');
+
+        // Komponen date-range preset (desain filter tanggal): tombol label +
+        // panel preset + From/To + Reset. URL memakai parameter lama
+        // ?year=&month= → label periode "Oktober 2026".
+        $this->assertStringContainsString('id="dateRange"', $html, 'Komponen date-range ada di filter bar');
+        $this->assertStringContainsString('id="dateRangeLabel">Oktober 2026</span>', $html, 'Label dari parameter lama year/month');
+        foreach (['today' => 'Hari ini', 'week' => 'Minggu ini', 'month' => 'Bulan ini', 'lastMonth' => 'Bulan Kemarin', 'year' => 'Tahun ini', 'lastYear' => 'Tahun Lalu', 'custom' => 'Pilih Tanggal'] as $preset => $text) {
+            $this->assertStringContainsString('data-preset="'.$preset.'"', $html, 'Preset '.$preset.' ada');
+            $this->assertStringContainsString('>'.$text.'</button>', $html, 'Teks preset "'.$text.'" ada');
+        }
+        $this->assertStringContainsString('id="f-from" name="from"', $html, 'Input From ada');
+        $this->assertStringContainsString('id="f-to" name="to"', $html, 'Input To ada');
+        $this->assertStringContainsString('class="dr-reset">Reset</button>', $html, 'Tombol Reset ada');
 
         // Aset Selectize dimuat layout (CSS bootstrap5 + JS) dan Select2 dilepas.
         $this->assertStringContainsString('assets/vendor/selectize/css/selectize.bootstrap5.css', $html);
@@ -304,5 +316,22 @@ class ReportingTest extends TestCase
 
         $this->assertFileExists(public_path('assets/vendor/selectize/js/selectize.min.js'));
         $this->assertFileExists(public_path('assets/vendor/selectize/css/selectize.bootstrap5.css'));
+    }
+
+    public function test_rekap_customer_default_rentang_minggu_ini(): void
+    {
+        $html = $this->actingAs($this->admin)->get('/rekap-customer')->assertOk()->getContent();
+
+        // Tanpa parameter → default "Minggu ini" (Senin–Minggu) dihitung server
+        // dan dirender ke input from/to + atribut data-week-* untuk tombol Reset.
+        $monday = new \DateTimeImmutable('monday this week');
+        $sunday = $monday->modify('+6 days');
+        $from = $monday->format('Y-m-d');
+        $to = $sunday->format('Y-m-d');
+        $this->assertStringContainsString('name="from" value="'.$from.'"', $html, 'Input from default Senin minggu berjalan');
+        $this->assertStringContainsString('name="to" value="'.$to.'"', $html, 'Input to default Minggu minggu berjalan');
+        $this->assertStringContainsString('id="dateRangeLabel">Minggu ini</span>', $html, 'Label default "Minggu ini"');
+        $this->assertStringContainsString('data-week-from="'.$from.'"', $html, 'data-week-from untuk Reset');
+        $this->assertStringContainsString('data-week-to="'.$to.'"', $html, 'data-week-to untuk Reset');
     }
 }

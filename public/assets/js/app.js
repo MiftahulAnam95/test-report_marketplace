@@ -102,6 +102,82 @@
     });
   }
 
+  // Date-range preset (Hari ini … Tahun Lalu + From/To + Reset) — filter bar
+  // Rekap Customer. Default "Minggu ini" (Senin–Minggu) dihitung server dan
+  // dirender ke input dari/to; di sini hanya perilaku UI. Pemilihan preset
+  // mengisi input from/to lalu memicu change → auto-submit delegasi di atas
+  // ikut menangkap.
+  var dr = document.getElementById('dateRange');
+  if (dr) {
+    var drBtn = document.getElementById('dateRangeBtn');
+    var drPanel = document.getElementById('dateRangePanel');
+    var drLabel = document.getElementById('dateRangeLabel');
+    var drFrom = document.getElementById('f-from');
+    var drTo = document.getElementById('f-to');
+    var drPad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var drIso = function (d) { return d.getFullYear() + '-' + drPad(d.getMonth() + 1) + '-' + drPad(d.getDate()); };
+    var drPresets = {
+      today: function () { var d = new Date(); return [drIso(d), drIso(d)]; },
+      week: function () {
+        var d = new Date();
+        var start = new Date(d); start.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        var end = new Date(start); end.setDate(start.getDate() + 6);
+        return [drIso(start), drIso(end)];
+      },
+      month: function () { var d = new Date(); return [drIso(new Date(d.getFullYear(), d.getMonth(), 1)), drIso(new Date(d.getFullYear(), d.getMonth() + 1, 0))]; },
+      lastMonth: function () { var d = new Date(); return [drIso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), drIso(new Date(d.getFullYear(), d.getMonth(), 0))]; },
+      year: function () { var y = new Date().getFullYear(); return [y + '-01-01', y + '-12-31']; },
+      lastYear: function () { var y = new Date().getFullYear() - 1; return [y + '-01-01', y + '-12-31']; },
+    };
+    var drLabels = { today: 'Hari ini', week: 'Minggu ini', month: 'Bulan ini', lastMonth: 'Bulan Kemarin', year: 'Tahun ini', lastYear: 'Tahun Lalu', custom: 'Pilih Tanggal' };
+    var drMatch = function (from, to) {
+      if (!from || !to) return null;
+      for (var key in drPresets) {
+        var r = drPresets[key]();
+        if (r[0] === from && r[1] === to) return key;
+      }
+      return 'custom';
+    };
+    var drSync = function () {
+      var key = drMatch(drFrom.value, drTo.value);
+      if (!key && !drFrom.value && !drTo.value) return; // biarkan label server (parameter lama year/month/period)
+      drLabel.textContent = key ? drLabels[key] : drLabels.custom;
+      var actives = drPanel.querySelectorAll('.dr-preset.is-active');
+      for (var i = 0; i < actives.length; i++) actives[i].classList.remove('is-active');
+      if (key) {
+        var active = drPanel.querySelector('.dr-preset[data-preset="' + key + '"]');
+        if (active) active.classList.add('is-active');
+      }
+    };
+    var drClose = function () { drPanel.hidden = true; drBtn.setAttribute('aria-expanded', 'false'); };
+    var drOpen = function () { drPanel.hidden = false; drBtn.setAttribute('aria-expanded', 'true'); drSync(); };
+    var drApply = function (range) {
+      drFrom.value = range[0];
+      drTo.value = range[1];
+      drSync();
+      drClose();
+      if (window.jQuery) { jQuery(drFrom).trigger('change'); } // → auto-submit delegasi
+    };
+    drBtn.addEventListener('click', function () { if (drPanel.hidden) { drOpen(); } else { drClose(); } });
+    drPanel.addEventListener('click', function (e) {
+      var preset = e.target && e.target.closest ? e.target.closest('.dr-preset') : null;
+      if (!preset) return;
+      var key = preset.getAttribute('data-preset');
+      if (key === 'custom') { drClose(); drFrom.focus(); return; }
+      drApply(drPresets[key]());
+    });
+    drPanel.querySelector('.dr-reset').addEventListener('click', function () {
+      drApply([dr.getAttribute('data-week-from'), dr.getAttribute('data-week-to')]);
+    });
+    // Perubahan manual From/To: sinkronkan label; pengiriman tetap oleh
+    // auto-submit delegasi (change membuih ke document).
+    drFrom.addEventListener('change', drSync);
+    drTo.addEventListener('change', drSync);
+    document.addEventListener('mousedown', function (e) { if (!dr.contains(e.target)) drClose(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') drClose(); });
+    drSync();
+  }
+
   // CSRF helper untuk fetch
   window.mktFetch = function (url, options) {
     options = options || {};

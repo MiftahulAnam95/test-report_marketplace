@@ -557,3 +557,22 @@ table.dataTable { width: 100%; }
 table.dataTable thead th { overflow-wrap: anywhere; word-break: break-word; }
 table.dataTable thead th.dt-orderable-asc,
 table.dataTable thead th.dt-orderable-desc { cursor: pointer; }
+
+
+/* Date-range preset (filter bar Rekap Customer): tombol biru + panel
+   Hari ini … Tahun Lalu, From/To, Reset — meniru desain filter tanggal. */
+.filter-bar .f-item-date { position: relative; min-width: 240px; }
+.date-range-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: .42rem .75rem; font-size: .875rem; font-weight: 600; color: #fff; background: #1558d6; border: 1px solid #1558d6; border-radius: .375rem; cursor: pointer; }
+.date-range-btn:hover { background: #1149b0; border-color: #1149b0; }
+.date-range-btn .dr-caret { font-size: .75rem; opacity: .9; }
+.date-range-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 1040; width: 300px; max-width: calc(100vw - 32px); padding: 12px; background: #fff; border: 1px solid #d0d0d0; border-radius: .5rem; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); display: flex; flex-direction: column; gap: 8px; }
+.date-range-panel[hidden] { display: none; }
+.dr-preset { padding: .55rem .75rem; font-size: .875rem; color: #212529; background: #fff; border: 1px solid #d0d0d0; border-radius: .375rem; cursor: pointer; text-align: center; }
+.dr-preset:hover { background: #f1f5fb; }
+.dr-preset.is-active { color: #fff; background: #1558d6; border-color: #1558d6; }
+.dr-sep { height: 1px; background: #e5e7eb; margin: 2px 0; }
+.dr-dates { display: flex; gap: 8px; }
+.dr-date { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: .72rem; font-weight: 700; color: #51617a; text-transform: uppercase; letter-spacing: .03em; }
+.dr-date input { font-size: .8rem; font-weight: 400; text-transform: none; letter-spacing: normal; color: #212529; padding: .35rem .45rem; border: 1px solid #d0d0d0; border-radius: .375rem; background: #fff; }
+.dr-reset { margin-top: 2px; padding: .55rem; font-size: .875rem; font-weight: 600; color: #fff; background: #d64545; border: 0; border-radius: .375rem; cursor: pointer; }
+.dr-reset:hover { background: #c0392b; }

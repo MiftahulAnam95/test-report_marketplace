@@ -21,28 +21,37 @@
     </div>
 </div>
 
-{{-- Filter desain: Bulan, Tahun, Provinsi, Metode Pengiriman, Metode Pembayaran — auto-submit.
-     Satu <form> untuk semua kontrol: select Marketplace (page-head) & input Cari
-     (panel-head) terhubung lewat atribut `form`. Dropdown Toko dihapus dari page-head
-     (pemilihan toko lewat sidebar Rekap CS {Toko}). --}}
+{{-- Filter desain: Periode berupa date-range preset (Hari ini … Tahun Lalu +
+     From/To + Reset, default "Minggu ini"), Provinsi, Metode Pengiriman,
+     Metode Pembayaran — auto-submit. Satu <form> untuk semua kontrol: select
+     Marketplace (page-head) & input Cari (panel-head) terhubung lewat atribut
+     `form`. Dropdown Toko dihapus dari page-head (pemilihan toko lewat sidebar
+     Rekap CS {Toko}). --}}
 <form class="filter-bar filter-plain" id="custFilter" method="get" action="{{ route('recap.customer') }}">
-    <div class="f-item">
-        <label for="f-month">Bulan</label>
-        <select class="form-select form-select-sm" id="f-month" name="month" data-auto-submit data-selectize data-placeholder="Pilih bulan...">
-            <option value="">Semua Bulan</option>
-            @for ($m = 1; $m <= 12; $m++)
-                <option value="{{ $m }}" @selected($month !== null && $m === $month)>{{ month_label_id($m) }}</option>
-            @endfor
-        </select>
-    </div>
-    <div class="f-item">
-        <label for="f-year">Tahun</label>
-        <select class="form-select form-select-sm" id="f-year" name="year" data-auto-submit data-selectize data-placeholder="Pilih tahun...">
-            <option value="">Semua Tahun</option>
-            @foreach ($years as $y)
-                <option value="{{ $y }}" @selected($year !== null && (int) $y === $year)>{{ $y }}</option>
-            @endforeach
-        </select>
+    <div class="f-item f-item-date" id="dateRange" data-week-from="{{ $weekFrom }}" data-week-to="{{ $weekTo }}">
+        <label for="dateRangeBtn">Periode Transaksi</label>
+        <button type="button" class="date-range-btn" id="dateRangeBtn" aria-haspopup="dialog" aria-expanded="false">
+            <span id="dateRangeLabel">{{ $rangeLabel }}</span><span class="dr-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="date-range-panel" id="dateRangePanel" role="dialog" aria-label="Pilih rentang tanggal" hidden>
+            <button type="button" class="dr-preset" data-preset="today">Hari ini</button>
+            <button type="button" class="dr-preset" data-preset="week">Minggu ini</button>
+            <button type="button" class="dr-preset" data-preset="month">Bulan ini</button>
+            <button type="button" class="dr-preset" data-preset="lastMonth">Bulan Kemarin</button>
+            <button type="button" class="dr-preset" data-preset="year">Tahun ini</button>
+            <button type="button" class="dr-preset" data-preset="lastYear">Tahun Lalu</button>
+            <button type="button" class="dr-preset" data-preset="custom">Pilih Tanggal</button>
+            <div class="dr-sep"></div>
+            <div class="dr-dates">
+                <label class="dr-date"><span>From</span>
+                    <input type="date" id="f-from" name="from" value="{{ $from ?? '' }}">
+                </label>
+                <label class="dr-date"><span>To</span>
+                    <input type="date" id="f-to" name="to" value="{{ $to ?? '' }}">
+                </label>
+            </div>
+            <button type="button" class="dr-reset">Reset</button>
+        </div>
     </div>
     <div class="f-item">
         <label for="f-province">Provinsi</label>
@@ -180,7 +189,7 @@
                             <td class="num">{{ format_rupiah($row['subtotal']) }}</td>
                             <td>{{ $row['last_order'] !== null ? \Carbon\Carbon::parse($row['last_order'])->format('d M Y') : '-' }}</td>
                             <td>
-                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'year' => $year, 'month' => $month, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}"><x-icon name="eye" /> Detail</a>
+                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'from' => $from, 'to' => $to, 'year' => $year, 'month' => $month, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}"><x-icon name="eye" /> Detail</a>
                             </td>
                         </tr>
                     @empty
