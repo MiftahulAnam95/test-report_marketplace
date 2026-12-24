@@ -255,34 +255,47 @@ class ReportingTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^"]*\/rekap-customer\?[^"]*year=2026/', $detail, 'Tautan kembali membawa filter');
     }
 
-    public function test_filter_rekap_customer_memakai_select2_yang_bisa_search(): void
+    public function test_filter_rekap_customer_memakai_selectize_berplaceholder(): void
     {
         $html = $this->actingAs($this->admin)->get('/rekap-customer?year=2026&month=10')->assertOk()->getContent();
 
-        // Empat dropdown di filter bar ter-init Select2 (dropdown dengan kotak
-        // pencarian) lewat atribut data-select2 — diinisialisasi app.js.
-        foreach (['f-period', 'f-province', 'f-shipping', 'f-payment'] as $id) {
+        // Empat dropdown di filter bar ter-init Selectize (bisa search — ketik
+        // langsung di dalam field) dan tiap-tiap filter punya placeholder.
+        $placeholders = [
+            'f-period' => 'Pilih bulan...',
+            'f-province' => 'Pilih provinsi...',
+            'f-shipping' => 'Pilih metode pengiriman...',
+            'f-payment' => 'Pilih metode pembayaran...',
+        ];
+        foreach ($placeholders as $id => $ph) {
             $this->assertMatchesRegularExpression(
-                '/<select[^>]*id="'.$id.'"[^>]*data-select2/',
+                '/<select[^>]*id="'.$id.'"[^>]*data-selectize/',
                 $html,
-                'Select '.$id.' harus punya atribut data-select2',
+                'Select '.$id.' harus punya atribut data-selectize',
+            );
+            $this->assertStringContainsString(
+                'data-placeholder="'.$ph.'"',
+                $html,
+                'Select '.$id.' harus punya placeholder "'.$ph.'"',
             );
         }
-        $this->assertSame(4, substr_count($html, 'data-select2'), 'Hanya 4 select filter-bar yang di-select2-kan');
+        $this->assertSame(4, substr_count($html, 'data-selectize'), 'Hanya 4 select filter-bar yang di-selectize-kan');
+        $this->assertStringNotContainsString('data-select2', $html, 'Select2 sudah diganti total oleh Selectize');
 
-        // Auto-submit di-binding lewat jQuery: event "change" yang di-trigger
-        // Select2 (jQuery .trigger) tetap tersubmit — addEventListener biasa tidak menangkapnya.
+        // Aset Selectize dimuat layout (CSS bootstrap5 + JS) dan Select2 dilepas.
+        $this->assertStringContainsString('assets/vendor/selectize/css/selectize.bootstrap5.css', $html);
+        $this->assertStringContainsString('assets/vendor/selectize/js/selectize.min.js', $html);
+        $this->assertStringNotContainsString('vendor/select2', $html, 'Layout tidak lagi memuat Select2');
+
+        // Binding di app.js: helper selectize (placeholder dari data-placeholder,
+        // allowEmptyOption supaya opsi value="" tetap jadi nilai awal) + auto-submit.
         $js = (string) file_get_contents(public_path('assets/js/app.js'));
+        $this->assertStringContainsString("jQuery('[data-selectize]').each", $js);
+        $this->assertStringContainsString('.selectize(', $js);
         $this->assertStringContainsString("jQuery(el).on('change', submit)", $js);
+        $this->assertStringNotContainsString('select2', $js, 'app.js bebas referensi select2');
 
-        // Selectize-style: ketik di field (dropdown tertutup) → dropdown terbuka
-        // dan huruf masuk ke search field; search box selalu tampil (min=0).
-        $this->assertStringContainsString('minimumResultsForSearch: 0', $js);
-        $this->assertStringContainsString("jQuery(document).on('keydown', '.select2-selection'", $js);
-        $this->assertStringContainsString('$search.val(e.key)', $js);
-
-        // Aset Select2 tersedia di bundle (CSS dimuat layout sebelum app.js).
-        $this->assertFileExists(public_path('assets/vendor/select2/js/select2.min.js'));
-        $this->assertFileExists(public_path('assets/vendor/select2/css/select2.min.css'));
+        $this->assertFileExists(public_path('assets/vendor/selectize/js/selectize.min.js'));
+        $this->assertFileExists(public_path('assets/vendor/selectize/css/selectize.bootstrap5.css'));
     }
 }

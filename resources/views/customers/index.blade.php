@@ -34,7 +34,7 @@
 <form class="filter-bar filter-plain" id="custFilter" method="get" action="{{ route('recap.customer') }}">
     <div class="f-item">
         <label for="f-period">Periode Transaksi</label>
-        <select class="form-select form-select-sm" id="f-period" name="period" data-auto-submit data-select2>
+        <select class="form-select form-select-sm" id="f-period" name="period" data-auto-submit data-selectize data-placeholder="Pilih bulan...">
             <option value="">Semua Bulan</option>
             @foreach ($periodOptions as $po)
                 <option value="{{ $po['value'] }}" @selected($period === $po['value'])>{{ $po['label'] }}</option>
@@ -43,7 +43,7 @@
     </div>
     <div class="f-item">
         <label for="f-province">Provinsi</label>
-        <select class="form-select form-select-sm" id="f-province" name="province" data-auto-submit data-select2>
+        <select class="form-select form-select-sm" id="f-province" name="province" data-auto-submit data-selectize data-placeholder="Pilih provinsi...">
             <option value="">Semua Provinsi</option>
             @foreach ($provinces as $p)
                 <option value="{{ $p }}" @selected($province === $p)>{{ $p }}</option>
@@ -52,7 +52,7 @@
     </div>
     <div class="f-item">
         <label for="f-shipping">Metode Pengiriman</label>
-        <select class="form-select form-select-sm" id="f-shipping" name="shipping" data-auto-submit data-select2>
+        <select class="form-select form-select-sm" id="f-shipping" name="shipping" data-auto-submit data-selectize data-placeholder="Pilih metode pengiriman...">
             <option value="">Semua Pengiriman</option>
             @foreach ($shippings as $sp)
                 <option value="{{ $sp }}" @selected($shipping === $sp)>{{ $sp }}</option>
@@ -61,7 +61,7 @@
     </div>
     <div class="f-item">
         <label for="f-payment">Metode Pembayaran</label>
-        <select class="form-select form-select-sm" id="f-payment" name="payment" data-auto-submit data-select2>
+        <select class="form-select form-select-sm" id="f-payment" name="payment" data-auto-submit data-selectize data-placeholder="Pilih metode pembayaran...">
             <option value="">Semua Pembayaran</option>
             @foreach ($payments as $pay)
                 <option value="{{ $pay }}" @selected($payment === $pay)>{{ $pay }}</option>
