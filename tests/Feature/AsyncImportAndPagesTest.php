@@ -230,7 +230,7 @@ class AsyncImportAndPagesTest extends TestCase
         $this->assertStringNotContainsString('id="od-alasan"', $showOk);
     }
 
-    public function test_hapus_record_import_tidak_menghapus_transaksi_dan_ditolak_saat_masih_proses(): void
+    public function test_hapus_data_file_menghapus_transaksinya_dan_boleh_saat_masih_diproses(): void
     {
         $admin = $this->makeUser(User::ROLE_SUPER_ADMIN, 'admin@example.test');
 
@@ -242,18 +242,20 @@ class AsyncImportAndPagesTest extends TestCase
 
         $this->actingAs($admin)->delete('/hasil-parsing/'.$done->id)->assertRedirect('/hasil-parsing');
         $this->assertNull(ImportFile::find($done->id));
-        $this->assertSame(1, SalesOrder::count()); // transaksi tetap ada
-        $this->assertSame(1, ImportJob::where('import_file_id', $done->id)->count() === 0 ? 1 : 0);
+        // Pesanan D1 hanya berasal dari file ini — ikut terhapus bersama file-nya.
+        $this->assertSame(0, SalesOrder::count());
+        $this->assertSame(0, ImportJob::where('import_file_id', $done->id)->count());
 
-        // File yang masih queued tidak boleh dihapus.
+        // File yang masih queued pun boleh dihapus (prosesnya berhenti karena
+        // record & staging-nya dibuang).
         config(['queue.default' => 'database']);
         $queued = app(ImportService::class)->store(
             $this->makeXlsx($this->orderAllHeaders(), [$this->orderRow('D2')], 'Antre.xlsx'),
             ['shop' => 'bertamed', 'marketplace' => 'shopee', 'file_type' => 'order_all', 'period_start' => '2026-10-01', 'period_end' => '2026-10-31'],
             $this->operator,
         );
-        $this->actingAs($admin)->delete('/hasil-parsing/'.$queued->id)->assertSessionHasErrors('file');
-        $this->assertNotNull(ImportFile::find($queued->id));
+        $this->actingAs($admin)->delete('/hasil-parsing/'.$queued->id)->assertRedirect('/hasil-parsing');
+        $this->assertNull(ImportFile::find($queued->id));
     }
 
     public function test_semua_halaman_utama_render_dengan_dan_tanpa_data(): void

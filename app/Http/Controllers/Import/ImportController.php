@@ -363,15 +363,11 @@ class ImportController extends Controller
         return $exporter->csv(['Baris', 'Kolom', 'Tingkat', 'Kode', 'Pesan', 'Nilai'], $rows, $name);
     }
 
-    /** Hapus record import (tidak menghapus transaksi yang sudah masuk). */
+    /** Hapus data file beserta transaksi yang berasal darinya (boleh juga saat masih diproses). */
     public function destroy(Request $request, ImportFile $importFile, ImportFileDeleter $deleter): RedirectResponse
     {
-        if (in_array($importFile->status, [ImportFile::STATUS_QUEUED, ImportFile::STATUS_PROCESSING], true)) {
-            return back()->withErrors(['file' => 'File masih diproses, tidak bisa dihapus.']);
-        }
-
         $deleter->delete($importFile);
 
-        return redirect()->route('imports.index')->with('status', 'Record import dihapus. Data transaksi yang sudah masuk tidak ikut terhapus.');
+        return redirect()->route('imports.index')->with('status', 'Data file dihapus beserta data transaksi yang berasal darinya.');
     }
 }

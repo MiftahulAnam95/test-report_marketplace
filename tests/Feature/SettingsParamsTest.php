@@ -82,13 +82,13 @@ class SettingsParamsTest extends TestCase
 
         $html = $this->actingAs($this->admin)->get('/hasil-parsing/'.$file->id)->assertOk()->getContent();
         $this->assertStringContainsString('data-confirm=', $html);
-        $this->assertStringContainsString('Hapus Record', $html);
+        $this->assertStringContainsString('Hapus Data', $html);
         $this->assertStringNotContainsString('onclick=', $html);
         $this->assertStringNotContainsString('<script>', $html);
 
         // Staff tidak melihat tombol hapus.
         $staff = $this->makeUser(User::ROLE_STAFF, 'staff@example.test');
-        $this->actingAs($staff)->get('/hasil-parsing/'.$file->id)->assertOk()->assertDontSee('Hapus Record');
+        $this->actingAs($staff)->get('/hasil-parsing/'.$file->id)->assertOk()->assertDontSee('Hapus Data');
     }
 
     public function test_modal_mapping_punya_tombol_cari_adapter(): void
