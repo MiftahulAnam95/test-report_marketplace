@@ -61,14 +61,10 @@
                         <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}"><x-icon name="eye" /> Detail</a>
                         <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli"><x-icon name="download" /></a>
                         @if (auth()->user()->canManage())
-                            @if (! in_array($f->status, ['queued', 'processing'], true))
-                                <form method="post" action="{{ route('recap.file.destroy', $f) }}" class="d-inline" data-confirm="Hapus data file ini dari rekap? Record import, staging, dan berkas file akan dihapus. Data transaksi yang sudah masuk TIDAK ikut terhapus.">
-                                    @csrf @method('DELETE')
-                                    <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus data file dari rekap"><x-icon name="trash" /> Hapus</button>
-                                </form>
-                            @else
-                                <button class="btn btn-mkt-outline btn-sm text-danger" type="button" disabled title="File masih diproses, tidak bisa dihapus"><x-icon name="trash" /> Hapus</button>
-                            @endif
+                            <form method="post" action="{{ route('recap.file.destroy', $f) }}" class="d-inline" data-confirm="Hapus data file ini? Record import, staging, berkas file, dan data transaksi yang berasal dari file ini akan dihapus. Data yang juga berasal dari file lain tetap ada. File yang masih diproses akan berhenti.">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus data file dari rekap"><x-icon name="trash" /> Hapus</button>
+                            </form>
                         @endif
                     </td>
                 </tr>

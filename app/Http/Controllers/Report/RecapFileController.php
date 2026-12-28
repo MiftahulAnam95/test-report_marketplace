@@ -130,22 +130,18 @@ class RecapFileController extends Controller
     }
 
     /**
-     * Hapus data satu file dari rekap: record import + staging + error + job
-     * + berkas fisik dihapus (lewat ImportFileDeleter yang sama dengan
-     * halaman Hasil Parsing). Data transaksi yang sudah masuk dari file
-     * tersebut TIDAK ikut terhapus, sesuai konfirmasi pada tombolnya.
+     * Hapus data satu file dari rekap beserta data transaksi yang berasal
+     * darinya (lewat ImportFileDeleter yang sama dengan halaman Hasil
+     * Parsing). File yang masih diproses pun boleh dihapus — record dan
+     * staging-nya dibuang sehingga proses antreannya berhenti.
      */
     public function destroy(Request $request, ImportFile $file, ImportFileDeleter $deleter): RedirectResponse
     {
-        if (in_array($file->status, [ImportFile::STATUS_QUEUED, ImportFile::STATUS_PROCESSING], true)) {
-            return back()->withErrors(['file' => 'File masih diproses, tidak bisa dihapus.']);
-        }
-
         $name = $file->original_name;
         $deleter->delete($file);
 
         return redirect()->back(fallback: route('recap.file'))
-            ->with('status', 'Data file "'.$name.'" dihapus dari rekap. Data transaksi yang sudah masuk tidak ikut terhapus.');
+            ->with('status', 'Data file "'.$name.'" dihapus dari rekap beserta data transaksi yang berasal darinya.');
     }
 
     /** Daftar transaksi (detail) untuk tombol "Details Rekap File": filter periode/toko + cari + kategori + file. */

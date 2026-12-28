@@ -21,10 +21,10 @@
         @if ($file->status === 'completed' || $file->status === 'partial')
             <a class="btn btn-mkt-soft btn-sm" href="{{ route('recap.file', ['year' => $file->period?->year, 'month' => $file->period?->month, 'shop' => $file->shop?->code]) }}">Rekap Periode</a>
         @endif
-        @if (auth()->user()->canManage() && ! in_array($file->status, ['queued', 'processing'], true))
-            <form method="post" action="{{ route('imports.destroy', $file) }}" data-confirm="Hapus record import ini? Data transaksi yang sudah masuk TIDAK ikut terhapus.">
+        @if (auth()->user()->canManage())
+            <form method="post" action="{{ route('imports.destroy', $file) }}" data-confirm="Hapus data file ini? Record import, staging, berkas file, dan data transaksi yang berasal dari file ini akan dihapus. Data yang juga berasal dari file lain tetap ada. File yang masih diproses akan berhenti.">
                 @csrf @method('DELETE')
-                <button class="btn btn-mkt-outline btn-sm text-danger" type="submit"><x-icon name="trash" /> Hapus Record</button>
+                <button class="btn btn-mkt-outline btn-sm text-danger" type="submit"><x-icon name="trash" /> Hapus Data</button>
             </form>
         @endif
     </div>
