@@ -18,9 +18,7 @@
             <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.errors', $file) }}"><x-icon name="alert" /> Lihat {{ format_angka($errorCount) }} Error</a>
             <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.errors.export', $file) }}"><x-icon name="download" /> Unduh Error (CSV)</a>
         @endif
-        @if ($file->status === 'completed' || $file->status === 'partial')
-            <a class="btn btn-mkt-soft btn-sm" href="{{ route('recap.file', ['year' => $file->period?->year, 'month' => $file->period?->month, 'shop' => $file->shop?->code]) }}">Rekap Periode</a>
-        @endif
+        <a class="btn btn-mkt-soft btn-sm" href="{{ route('recap.file', array_filter(['year' => $file->period?->year, 'month' => $file->period?->month, 'shop' => $file->shop?->code, 'marketplace' => $file->account?->marketplace])) }}">← Kembali ke Rekap Per File</a>
         @if (auth()->user()->canManage())
             <form method="post" action="{{ route('imports.destroy', $file) }}" data-confirm="Hapus data file ini? Record import, staging, berkas file, dan data transaksi yang berasal dari file ini akan dihapus. Data yang juga berasal dari file lain tetap ada. File yang masih diproses akan berhenti.">
                 @csrf @method('DELETE')
