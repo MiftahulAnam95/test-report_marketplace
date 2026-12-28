@@ -20,9 +20,10 @@
   var months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var palette = { primary: '#0D83FD', secondary: '#007BFF', ok: '#12B76A', warn: '#F79009', bad: '#F04438', purple: '#7A5AF8', neutral: '#98A2B3' };
 
+  var isMobile = window.innerWidth <= 760;
   Chart.defaults.font.family = "'Roboto', sans-serif";
   Chart.defaults.color = '#51617a';
-  Chart.defaults.font.size = 11;
+  Chart.defaults.font.size = isMobile ? 10 : 11;
 
   function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 0 }); }
   function num(n) { return Number(n || 0).toLocaleString('id-ID'); }
@@ -83,7 +84,7 @@
       data: { labels: sLabels, datasets: [{ data: sValues, backgroundColor: sColors, borderWidth: 2, borderColor: '#fff' }] },
       options: {
         responsive: true, maintainAspectRatio: false, cutout: '62%',
-        plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: function (c) { var total = sValues.reduce(function (a, b) { return a + b; }, 0); return c.label + ': ' + num(c.raw) + ' (' + (total ? (c.raw / total * 100).toFixed(1).replace('.', ',') : '0') + '%)'; } } } }
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: isMobile ? 10 : 14, padding: isMobile ? 8 : 10 } }, tooltip: { callbacks: { label: function (c) { var total = sValues.reduce(function (a, b) { return a + b; }, 0); return c.label + ': ' + num(c.raw) + ' (' + (total ? (c.raw / total * 100).toFixed(1).replace('.', ',') : '0') + '%)'; } } } }
       }
     });
   }

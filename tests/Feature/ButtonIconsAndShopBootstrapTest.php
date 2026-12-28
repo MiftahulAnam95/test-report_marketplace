@@ -270,4 +270,30 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.chart-grid .panel > .panel-body > .chart-box { flex: 1; height: auto;', $css);
         $this->assertStringContainsString('.chart-grid .panel > .panel-body > .chart-box.sm { min-height: 220px; }', $css);
     }
+
+    public function test_dashboard_mobile_stat_grid_filter_dan_tabel(): void
+    {
+        // Mobile (<=760px): 5 kartu statistik tidak boleh dipaksa 5 kolom oleh
+        // inline style (inline mengalahkan media query) — grid 2 kolom + kartu
+        // terakhir selebar penuh, kartu dipadatkan.
+        $stats = (string) file_get_contents(resource_path('views/dashboard/partials/stats.blade.php'));
+        $this->assertStringContainsString('class="stat-grid cols-5"', $stats);
+        $this->assertStringNotContainsString('grid-template-columns:repeat(5', $stats, 'Inline 5 kolom dihapus dari partial stats');
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('.stat-grid.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }', $css);
+        $this->assertStringContainsString('.stat-grid, .stat-grid.cols-4, .stat-grid.cols-5, .stat-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }', $css);
+        $this->assertStringContainsString('.stat-grid.cols-5 .stat-card:last-child { grid-column: span 2; }', $css);
+        // Filter dashboard di mobile: 2 kolom + baris tombol selebar penuh.
+        $this->assertStringContainsString('.filter-bar.filter-fill .f-item { flex: 1 1 calc(50% - 5px); min-width: 0; }', $css);
+        $this->assertStringContainsString('.filter-bar.filter-fill > .d-flex { flex: 1 1 100%; }', $css);
+        // Tabel lebar dashboard boleh digeser horizontal di mobile (bukan terjepit).
+        $this->assertStringContainsString('.table-scroll-mobile { overflow-x: auto;', $css);
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt { min-width: 520px; }', $css);
+        $blade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
+        $this->assertStringContainsString('table-wrap table-scroll-mobile', $blade);
+        // Chart mobile: font & legend lebih kecil (dashboard.js).
+        $js = (string) file_get_contents(public_path('assets/js/dashboard.js'));
+        $this->assertStringContainsString('var isMobile = window.innerWidth <= 760;', $js);
+        $this->assertStringContainsString('boxWidth: isMobile ? 10 : 14', $js);
+    }
 }

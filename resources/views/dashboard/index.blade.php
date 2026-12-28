@@ -134,7 +134,7 @@
             <div class="panel-actions"><a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.index') }}">Semua Hasil Parsing</a></div>
         </div>
         <div class="panel-body pt-2">
-            <div class="table-wrap">
+            <div class="table-wrap table-scroll-mobile">
                 <table class="table-mkt">
                     <thead><tr><th>No.</th><th>Waktu</th><th>Toko</th><th>Jenis</th><th>Nama File</th><th>Periode</th><th>Status</th><th class="num">Baris</th></tr></thead>
                     <tbody>
