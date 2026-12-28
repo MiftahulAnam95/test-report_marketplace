@@ -83,6 +83,14 @@ class ProcessImportChunk implements ShouldQueue
             });
             $applier->beginChunk($file, $normalizedRows);
 
+            // Fase 3: satu transaksi untuk seluruh chunk; transaksi per baris
+            // di bawah menjadi savepoint. Satu commit per 500 baris alih-alih
+            // 500 commit (sangat terasa di MySQL/InnoDB). Baris yang gagal
+            // tetap di-rollback ke savepoint-nya sendiri lalu proses lanjut;
+            // bila chunk gagal total, seluruh chunk ter-rollback dan baris
+            // staging tetap pending untuk diulang worker berikutnya.
+            DB::beginTransaction();
+            try {
             foreach ($rows as $idx => $staging) {
                 $processed++;
                 try {
@@ -140,11 +148,21 @@ class ProcessImportChunk implements ShouldQueue
                 }
             }
             $flushApplied();
-        } catch (Throwable $e) {
-            try {
-                $flushApplied();
-            } catch (Throwable) {
+            // Keuangan transaksi disinkronkan massal sebelum commit, agar
+            // kegagalannya ikut membatalkan chunk secara utuh.
+            $applier->flushFinances();
+            DB::commit();
+            // Event transaksi ditulis setelah commit chunk (bulk insert);
+            // bila chunk di-rollback, event ikut dibuang di endChunk().
+            $applier->flushEvents();
+            } catch (Throwable $inner) {
+                if (DB::transactionLevel() > 0) {
+                    DB::rollBack();
+                }
+
+                throw $inner;
             }
+        } catch (Throwable $e) {
             $job->update(['status' => 'failed', 'finished_at' => now(), 'error_message' => mb_substr($e->getMessage(), 0, 60000)]);
             throw $e;
         } finally {

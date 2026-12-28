@@ -84,26 +84,9 @@ class ProcessImportFile implements ShouldQueue
         ImportStagingRow::where('import_file_id', $file->id)->delete();
         DB::table('import_errors')->where('import_file_id', $file->id)->delete();
 
-        // Cari baris header pada beberapa baris pertama.
+        // Fase 3 (single-pass): header dicari dalam iterasi yang sama dengan
+        // parsing data — file tidak lagi dibaca dua kali di tahap ini.
         $header = null;
-        $headerIndex = null;
-        foreach ($reader->rows() as $i => $row) {
-            if ($i >= $scanLimit) {
-                break;
-            }
-            if (! is_array($row) || $row === []) {
-                continue;
-            }
-            $match = BaseImportParser::findHeaderRow($file->file_type, [$i => $row]);
-            if ($match !== null) {
-                $header = $match['map'];
-                $headerIndex = $i;
-                break;
-            }
-        }
-        if ($header === null) {
-            throw new \RuntimeException('Baris header kolom tidak ditemukan pada file yang tersimpan.');
-        }
 
         $now = now()->format('Y-m-d H:i:s');
         $occurrences = [];
@@ -123,10 +106,10 @@ class ProcessImportFile implements ShouldQueue
             $errs = $errors;
             $bufCount = $bufferCount;
             DB::transaction(function () use ($rows, $errs, $file, $now, $ci, $bufCount, &$chunkTotals): void {
-                foreach (array_chunk($rows, 200) as $batch) {
+                foreach (array_chunk($rows, 500) as $batch) {
                     ImportStagingRow::insert($batch);
                 }
-                foreach (array_chunk($errs, 200) as $batch) {
+                foreach (array_chunk($errs, 500) as $batch) {
                     DB::table('import_errors')->insert($batch);
                 }
                 $stat = $chunkTotals[$ci] ?? ['rows' => 0, 'invalid' => 0];
@@ -150,7 +133,18 @@ class ProcessImportFile implements ShouldQueue
         };
 
         foreach ($reader->rows() as $i => $raw) {
-            if ($i <= $headerIndex) {
+            if ($header === null) {
+                if ($i >= $scanLimit) {
+                    break;
+                }
+                if (! is_array($raw) || $raw === []) {
+                    continue;
+                }
+                $match = BaseImportParser::findHeaderRow($file->file_type, [$i => $raw]);
+                if ($match !== null) {
+                    $header = $match['map'];
+                }
+
                 continue;
             }
             if (! is_array($raw) || $parser->isEmptyRow($raw)) {
@@ -226,6 +220,9 @@ class ProcessImportFile implements ShouldQueue
             if ($bufferCount >= $chunkSize) {
                 $flush();
             }
+        }
+        if ($header === null) {
+            throw new \RuntimeException('Baris header kolom tidak ditemukan pada file yang tersimpan.');
         }
         $flush();
 

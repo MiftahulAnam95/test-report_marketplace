@@ -143,15 +143,14 @@ class ImportOrderAllTest extends TestCase
         ];
         $file1 = $this->upload($rows);
 
-        // Semua baris gagal KARENA tabel pajak hilang — bukan FK 1452. Tanpa
-        // invalidasi cache, baris kedua pesanan sama memakai model basi hasil
-        // rollback dan memicu "foreign key constraint fails" yang menyesatkan.
-        $errors = ImportError::where('import_file_id', $file1->id)->get();
-        $this->assertCount(2, $errors);
-        foreach ($errors as $error) {
-            $this->assertStringContainsString('tax_configurations', $error->message);
-            $this->assertStringNotContainsString('foreign key', strtolower($error->message));
-        }
+        // Fase 3: keuangan disinkronkan massal sebelum commit chunk, jadi
+        // chunk gagal utuh KARENA tabel pajak hilang — bukan FK 1452 yang
+        // menyesatkan. Pesan kegagalan tercatat jelas di job chunk.
+        $chunkJob = ImportJob::where('import_file_id', $file1->id)->where('job_type', 'chunk')->first();
+        $this->assertNotNull($chunkJob);
+        $this->assertSame('failed', $chunkJob->status);
+        $this->assertStringContainsString('tax_configurations', (string) $chunkJob->error_message);
+        $this->assertStringNotContainsString('foreign key', strtolower((string) $chunkJob->error_message));
         $this->assertSame(0, SalesOrder::count());
         $this->assertNotSame(ImportFile::STATUS_COMPLETED, $file1->fresh()->status);
 

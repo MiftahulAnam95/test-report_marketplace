@@ -94,6 +94,78 @@ class FinanceService
         );
     }
 
+    /**
+     * Varian massal dari sync() untuk banyak pesanan sekaligus (Fase 3):
+     * agregat item & return dimuat dengan query grup per chunk, lalu semua
+     * baris transaction_financials ditulis dengan satu upsert per batch —
+     * menggantikan puluhan query per pesanan saat dipakai di akhir chunk.
+     *
+     * @param  array<int, SalesOrder>  $orders
+     */
+    public function syncMany(array $orders): void
+    {
+        $orders = array_values(array_filter($orders, static fn (SalesOrder $o): bool => (bool) $o->id));
+        if ($orders === []) {
+            return;
+        }
+
+        $ids = array_map(static fn (SalesOrder $o): int => (int) $o->id, $orders);
+
+        $salesByOrder = DB::table('sales_order_items')
+            ->whereIn('sales_order_id', $ids)
+            ->selectRaw('sales_order_id, SUM(subtotal) as total')
+            ->groupBy('sales_order_id')
+            ->pluck('total', 'sales_order_id');
+        $refundByOrder = DB::table('sales_returns')
+            ->whereIn('sales_order_id', $ids)
+            ->selectRaw('sales_order_id, SUM(refund_total) as total')
+            ->groupBy('sales_order_id')
+            ->pluck('total', 'sales_order_id');
+
+        $taxConfig = $this->activeTaxConfiguration();
+        $rate = $taxConfig?->rate !== null ? (float) $taxConfig->rate : null;
+        $now = now()->toDateTimeString();
+
+        $rows = [];
+        foreach ($orders as $order) {
+            $sales = (float) ($salesByOrder[(int) $order->id] ?? 0);
+            $refund = (float) ($refundByOrder[(int) $order->id] ?? 0);
+            $cancelled = $order->status === 'cancelled' ? $sales : 0.0;
+            $compensation = (float) $order->compensation_amount;
+            $net = $sales - $cancelled - $refund;
+            $taxBase = $taxConfig ? $this->taxBase($taxConfig, [
+                'sales_amount' => $sales, 'cancelled_amount' => $cancelled,
+                'refund_amount' => $refund, 'compensation_amount' => $compensation, 'net_amount' => $net,
+            ]) : $net;
+            $taxPayable = ($taxConfig !== null && $rate !== null) ? round($taxBase * $rate / 100, 2) : null;
+
+            $rows[] = [
+                'sales_order_id' => (int) $order->id,
+                'sales_amount' => number_format($sales, 2, '.', ''),
+                'discount_amount' => null,
+                'cancelled_amount' => number_format($cancelled, 2, '.', ''),
+                'refund_amount' => number_format($refund, 2, '.', ''),
+                'marketplace_fee' => null,
+                'admin_fee' => null,
+                'compensation_amount' => number_format($compensation, 2, '.', ''),
+                'net_amount' => number_format($net, 2, '.', ''),
+                'tax_base' => number_format($taxBase, 2, '.', ''),
+                'tax_payable' => $taxPayable !== null ? number_format($taxPayable, 2, '.', '') : null,
+                'tax_configuration_id' => $taxConfig?->id,
+                'source' => 'calculated',
+                'partition_year' => $order->partition_year ?? $order->order_created_at?->year,
+                'partition_month' => $order->partition_month ?? $order->order_created_at?->month,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        $updateColumns = ['sales_amount', 'discount_amount', 'cancelled_amount', 'refund_amount', 'marketplace_fee', 'admin_fee', 'compensation_amount', 'net_amount', 'tax_base', 'tax_payable', 'tax_configuration_id', 'source', 'partition_year', 'partition_month', 'updated_at'];
+        foreach (array_chunk($rows, 500) as $batch) {
+            DB::table('transaction_financials')->upsert($batch, ['sales_order_id'], $updateColumns);
+        }
+    }
+
     public function activeTaxConfiguration(): ?TaxConfiguration
     {
         if ($this->batchActive && $this->taxCached) {

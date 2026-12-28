@@ -42,11 +42,8 @@ class ImportFileValidator
     {
         $reader = new SpreadsheetReader($absolutePath);
         $first = [];
-        foreach ($reader->rows() as $i => $row) {
+        foreach ($reader->rows(20) as $i => $row) {
             $first[$i] = $row;
-            if ($i + 1 >= 20) {
-                break;
-            }
         }
 
         $match = \App\Imports\BaseImportParser::findHeaderRow($fileType, $first);
