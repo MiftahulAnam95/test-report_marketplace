@@ -44,7 +44,12 @@ class ImportFileDeleter
 {
     public function __construct(private readonly FinanceService $finance) {}
 
-    public function delete(ImportFile $file): void
+    /**
+     * @param  bool  $deletePhysical  false bila berkas fisik akan dihapus
+     *                               pemanggil setelah transaksi luar commit
+     *                               (dipakai ImportPeriodDeleter)
+     */
+    public function delete(ImportFile $file, bool $deletePhysical = true): void
     {
         $diskName = $file->storageDiskName();
         $storedPath = $file->stored_path;
@@ -62,7 +67,7 @@ class ImportFileDeleter
             $file->delete();
         });
 
-        if ($storedPath) {
+        if ($deletePhysical && $storedPath) {
             $disk = Storage::disk($diskName);
             if ($disk->exists($storedPath)) {
                 $disk->delete($storedPath);
