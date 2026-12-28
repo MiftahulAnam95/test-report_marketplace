@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Report;
 use App\Http\Controllers\Controller;
 use App\Models\ImportFile;
 use App\Models\SalesOrder;
+use App\Services\Import\ImportFileDeleter;
 use App\Services\Reporting\ExcelExporter;
 use App\Services\Reporting\FileRecapService;
 use App\Services\Reporting\ReportFilter;
 use App\Services\Reporting\SalesReportService;
 use App\Support\ActivityLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -125,6 +127,25 @@ class RecapFileController extends Controller
             'fileStats' => $this->recap->fileStats($files),
             'currentFileId' => $file->id,
         ]);
+    }
+
+    /**
+     * Hapus data satu file dari rekap: record import + staging + error + job
+     * + berkas fisik dihapus (lewat ImportFileDeleter yang sama dengan
+     * halaman Hasil Parsing). Data transaksi yang sudah masuk dari file
+     * tersebut TIDAK ikut terhapus, sesuai konfirmasi pada tombolnya.
+     */
+    public function destroy(Request $request, ImportFile $file, ImportFileDeleter $deleter): RedirectResponse
+    {
+        if (in_array($file->status, [ImportFile::STATUS_QUEUED, ImportFile::STATUS_PROCESSING], true)) {
+            return back()->withErrors(['file' => 'File masih diproses, tidak bisa dihapus.']);
+        }
+
+        $name = $file->original_name;
+        $deleter->delete($file);
+
+        return redirect()->back(fallback: route('recap.file'))
+            ->with('status', 'Data file "'.$name.'" dihapus dari rekap. Data transaksi yang sudah masuk tidak ikut terhapus.');
     }
 
     /** Daftar transaksi (detail) untuk tombol "Details Rekap File": filter periode/toko + cari + kategori + file. */

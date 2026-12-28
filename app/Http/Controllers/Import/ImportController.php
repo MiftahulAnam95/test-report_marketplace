@@ -12,6 +12,7 @@ use App\Models\ImportStagingRow;
 use App\Models\MarketplaceAccount;
 use App\Models\Shop;
 use App\Services\Import\ImportService;
+use App\Services\Import\ImportFileDeleter;
 use App\Services\Import\ImportValidationException;
 use App\Services\Import\ProgressStream;
 use App\Services\Reporting\ExcelExporter;
@@ -363,24 +364,13 @@ class ImportController extends Controller
     }
 
     /** Hapus record import (tidak menghapus transaksi yang sudah masuk). */
-    public function destroy(Request $request, ImportFile $importFile): RedirectResponse
+    public function destroy(Request $request, ImportFile $importFile, ImportFileDeleter $deleter): RedirectResponse
     {
         if (in_array($importFile->status, [ImportFile::STATUS_QUEUED, ImportFile::STATUS_PROCESSING], true)) {
             return back()->withErrors(['file' => 'File masih diproses, tidak bisa dihapus.']);
         }
 
-        // Jangan hapus data transaksi; hanya record import + staging + error + berkas.
-        DB::transaction(function () use ($importFile): void {
-            $importFile->errors()->delete();
-            $importFile->stagingRows()->delete();
-            $importFile->jobs()->delete();
-            $importFile->delete();
-        });
-        $disk = Storage::disk($importFile->storageDiskName());
-        if ($importFile->stored_path && $disk->exists($importFile->stored_path)) {
-            $disk->delete($importFile->stored_path);
-        }
-        ActivityLogger::log('data_change', 'Menghapus record import #'.$importFile->id.' ('.$importFile->original_name.'). Data transaksi tidak dihapus.', ImportFile::class, $importFile->id);
+        $deleter->delete($importFile);
 
         return redirect()->route('imports.index')->with('status', 'Record import dihapus. Data transaksi yang sudah masuk tidak ikut terhapus.');
     }
