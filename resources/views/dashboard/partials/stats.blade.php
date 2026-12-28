@@ -8,7 +8,7 @@
         return ($d >= 0 ? '+' : '') . number_format($d, 1, ',', '.') . '% vs '.$prevLabel;
     };
 @endphp
-<div class="stat-grid cols-5" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+<div class="stat-grid cols-5">
     <div class="stat-card total">
         <span class="stat-ico"><x-icon name="layers" /></span>
         <div class="min-w-0">

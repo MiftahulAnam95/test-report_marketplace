@@ -231,6 +231,7 @@ a:hover { color: var(--mkt-primary-dark); }
 .stat-grid { display: grid; gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 18px; }
 .stat-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stat-grid.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat-grid.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stat-card {
   border-radius: var(--mkt-radius);
   padding: 16px 18px;
@@ -513,12 +514,41 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .chart-grid .span-2 { grid-column: auto; }
 }
 @media (max-width: 760px) {
-  .stat-grid, .stat-grid.cols-4, .stat-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-grid, .stat-grid.cols-4, .stat-grid.cols-5, .stat-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 5 kartu statistik Dashboard: 2 kolom + kartu terakhir selebar penuh
+     (2+2+1) agar tidak ada cell kosong setengah baris. */
+  .stat-grid.cols-5 .stat-card:last-child { grid-column: span 2; }
+  /* Kartu statistik dipadatkan di mobile (ikon & angka lebih kecil). */
+  .stat-card { padding: 12px; gap: 10px; min-height: 0; }
+  .stat-card .stat-ico { width: 38px; height: 38px; flex-basis: 38px; }
+  .stat-card .stat-ico svg { width: 20px; height: 20px; }
+  .stat-card .stat-label { font-size: .75rem; }
+  .stat-card .stat-value { font-size: 1.2rem; }
   .months-track .month-card { flex-basis: calc((100% - 12px) / 2); }
   .app-content { padding: 16px 14px 32px; }
+  .app-topbar { padding: 0 14px; gap: 10px; }
   .topbar-search { display: none; }
   .topbar-user-name, .topbar-user-role { display: none; }
   .page-title { font-size: 1.3rem; }
+  /* Aksi page-head (mis. tombol Upload File) selebar penuh di bawah judul. */
+  .page-head-actions { margin-left: 0; width: 100%; }
+  .page-head-actions .btn { flex: 1; }
+  /* Padding panel dipadatkan agar konten lebih lega di layar kecil. */
+  .panel-head { padding: 14px 16px 0; }
+  .panel-body { padding: 14px 16px 16px; }
+  .panel-pad { padding: 16px; }
+  /* Filter bar Dashboard (filter-fill): 2 kolom + baris tombol selebar penuh. */
+  .filter-bar { padding: 12px 14px; }
+  .filter-bar.filter-fill .f-item { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .filter-bar.filter-fill > .d-flex { flex: 1 1 100%; }
+  .filter-bar.filter-fill > .d-flex .btn { flex: 1; }
+  /* Tabel lebar Dashboard (Penjualan per Toko, File Terbaru): boleh digeser
+     horizontal di dalam panel pada mobile — lebih terbaca daripada teks
+     terjepit/pecah per huruf. Di desktop tetap tanpa scroll (wrap). */
+  .table-scroll-mobile { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-scroll-mobile .table-mkt { min-width: 520px; }
+  /* Empty-state: tombol selebar penuh agar mudah di-tap. */
+  .empty-actions .btn { flex: 1 1 100%; }
   .chart-box { height: 230px; }
   .chart-grid .panel > .panel-body > .chart-box { min-height: 230px; }
 }
