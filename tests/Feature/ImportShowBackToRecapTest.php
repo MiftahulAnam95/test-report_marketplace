@@ -40,6 +40,7 @@ class ImportShowBackToRecapTest extends TestCase
                 ->get(route('imports.show', $file))
                 ->assertOk()
                 ->assertSee('Kembali ke Rekap Per File')
+                ->assertSee('class="page-back"', false)
                 ->assertSee($expectedUrl);
         }
     }
