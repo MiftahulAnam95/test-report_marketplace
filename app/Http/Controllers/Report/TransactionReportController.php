@@ -89,16 +89,9 @@ class TransactionReportController extends Controller
         }
         $orders = $query->orderBy($sortCol, $dir)->orderByDesc('id')->get();
 
-        if ($request->expectsJson()) {
-            return response()->json([
-                'rows' => $orders->getCollection()->map(fn (SalesOrder $o) => $this->rowPayload($o))->values(),
-                'total' => $orders->total(),
-                'page' => $orders->currentPage(),
-                'last_page' => $orders->lastPage(),
-                'per_page' => $orders->perPage(),
-            ]);
-        }
-
+        // Halaman ini server-rendered penuh (tanpa AJAX) — tidak ada cabang JSON.
+        // (Dulu ada cabang expectsJson() yang mengembalikan JsonResponse padahal
+        // return type : View, plus memanggil method paginator di Collection.)
         return view('transactions.index', [
             'filter' => $filter,
             'shops' => $this->recap->shopOptions(),
