@@ -89,7 +89,7 @@
                                     <div class="small-mkt text-muted-mkt mt-1">{{ $pct }}% · {{ format_angka($f->processed_rows) }}/{{ format_angka($f->total_rows) }} baris</div>
                                 @endif
                             </td>
-                            <td>@include('imports.partials.status-badge', ['status' => $f->status]) @if ($f->is_reupload)<span class="badge-mkt info">Ulang</span>@endif</td>
+                            <td>@include('imports.partials.status-badge', ['status' => $f->status]) @if ($f->is_current)<span class="badge-mkt ok">Aktif</span>@elseif ($f->storage_state === 'history')<span class="badge-mkt neutral">History</span>@elseif ($f->storage_state === 'staging')<span class="badge-mkt warn">Staging</span>@endif @if ($f->is_reupload)<span class="badge-mkt info">Ulang</span>@endif</td>
                             <td class="num">{{ format_angka($f->total_rows) }}</td>
                             <td class="num">{{ format_angka($f->failed_rows) }}</td>
                             <td>{{ $f->uploaded_by_name ?? '-' }}</td>

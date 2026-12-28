@@ -113,6 +113,7 @@
                     <dt>Nama Standar</dt><dd class="mono">{{ $file->standard_name }}</dd>
                     <dt>Ukuran</dt><dd>{{ format_bytes((int) $file->size_bytes) }} ({{ $file->extension }})</dd>
                     <dt>Checksum SHA-256</dt><dd class="mono small" style="word-break:break-all">{{ $file->checksum_sha256 }}</dd>
+                    <dt>Posisi Storage</dt><dd>{{ $file->storageLabel() }}@if ($file->is_current) (versi aktif periode ini)@endif</dd>
                     <dt>Upload Ulang?</dt><dd>{{ $file->is_reupload ? 'Ya' : 'Tidak' }}</dd>
                     <dt>Diunggah Oleh</dt><dd>{{ $file->uploaded_by_name ?? '-' }}</dd>
                     <dt>Waktu Upload</dt><dd>{{ $file->created_at?->format('d M Y H:i:s') }}</dd>

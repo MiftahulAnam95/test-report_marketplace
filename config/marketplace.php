@@ -152,7 +152,7 @@ return [
     | Import: batas file, chunk, dan antrean.
     */
     'import' => [
-        'disk' => 'local',                   // storage/app/private (disk 'local' Laravel)
+        'disk' => 'local',                   // storage/app/private; path periode/active/history tetap sama bila diganti s3 (MinIO/S3)
         'max_file_bytes' => (int) env('IMPORT_MAX_BYTES', 100 * 1024 * 1024),
         'allowed_extensions' => ['xlsx', 'xls', 'csv'],
         'chunk_size' => (int) env('IMPORT_CHUNK_SIZE', 500),

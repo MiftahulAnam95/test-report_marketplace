@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ImportFile;
 use App\Models\ImportJob;
+use App\Services\Import\ImportStorageService;
 use App\Services\Import\ProgressStream;
 use App\Services\Transaction\FinanceService;
 use App\Support\ActivityLogger;
@@ -26,7 +27,7 @@ class FinalizeImport implements ShouldQueue
 
     public function __construct(public int $importFileId) {}
 
-    public function handle(): void
+    public function handle(ImportStorageService $storage): void
     {
         $file = ImportFile::find($this->importFileId);
         if ($file === null || in_array($file->status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_PARTIAL, ImportFile::STATUS_FAILED], true)) {
@@ -84,6 +85,15 @@ class FinalizeImport implements ShouldQueue
                 : ($file->total_rows === 0 ? 'Tidak ada baris data yang bisa diproses di dalam file.' : $failed.' baris gagal dan tidak ada baris yang berhasil diproses.');
         } elseif ($status === ImportFile::STATUS_PARTIAL) {
             $summary = $failed.' dari '.$file->total_rows.' baris gagal; baris valid tetap diproses. Lihat daftar error untuk detail.';
+        }
+
+        // Lifecycle storage mengikuti hasil akhir. Transisi dilakukan
+        // sebelum status terminal ditulis agar kegagalan pemindahan file
+        // tidak menyisakan record sukses yang masih berada di staging.
+        if (in_array($status, [ImportFile::STATUS_COMPLETED, ImportFile::STATUS_PARTIAL], true)) {
+            $storage->transitionToActive($file);
+        } else {
+            $storage->transitionToFailed($file);
         }
 
         $file->update([

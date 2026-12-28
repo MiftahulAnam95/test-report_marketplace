@@ -7,6 +7,7 @@ use App\Models\ImportFile;
 use App\Models\ImportJob;
 use App\Models\ImportStagingRow;
 use App\Services\Import\Fingerprint;
+use App\Services\Import\ImportStorageService;
 use App\Services\Import\ParserRegistry;
 use App\Services\Import\ProgressStream;
 use App\Services\Import\RowInvalidException;
@@ -18,7 +19,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -37,7 +37,7 @@ class ProcessImportFile implements ShouldQueue
 
     public function __construct(public int $importFileId) {}
 
-    public function handle(ParserRegistry $registry): void
+    public function handle(ParserRegistry $registry, ImportStorageService $storage): void
     {
         $file = ImportFile::find($this->importFileId);
         if ($file === null) {
@@ -62,19 +62,19 @@ class ProcessImportFile implements ShouldQueue
         $file->update(['status' => ImportFile::STATUS_PROCESSING, 'started_at' => $file->started_at ?? now()]);
 
         try {
-            $this->parse($file, $registry);
+            $this->parse($file, $registry, $storage);
             $job->update(['status' => 'completed', 'finished_at' => now()]);
             $this->dispatchChunks($file);
         } catch (Throwable $e) {
             $job->update(['status' => 'failed', 'finished_at' => now(), 'error_message' => mb_substr($e->getMessage(), 0, 60000)]);
-            $this->markFailed($file, $e);
+            $this->markFailed($file, $e, $storage);
         }
     }
 
-    private function parse(ImportFile $file, ParserRegistry $registry): void
+    private function parse(ImportFile $file, ParserRegistry $registry, ImportStorageService $storage): void
     {
         $parser = $registry->for($file->file_type);
-        $path = Storage::disk('local')->path($file->stored_path);
+        $path = $storage->diskFor($file)->path($file->stored_path);
         $reader = new SpreadsheetReader($path);
         $chunkSize = $this->chunkSize();
         $maxRows = (int) config('marketplace.import.max_rows', 250000);
@@ -322,14 +322,21 @@ class ProcessImportFile implements ShouldQueue
         return $out;
     }
 
-    private function markFailed(ImportFile $file, Throwable $e): void
+    private function markFailed(ImportFile $file, Throwable $e, ImportStorageService $storage): void
     {
         $file->update([
             'status' => ImportFile::STATUS_FAILED,
             'finished_at' => now(),
             'error_summary' => mb_substr($e->getMessage(), 0, 60000),
         ]);
-        ProgressStream::emit($file);
+
+        try {
+            $storage->transitionToFailed($file->fresh() ?? $file);
+        } catch (Throwable $storageError) {
+            report($storageError);
+        }
+
+        ProgressStream::emit($file->fresh() ?? $file);
         ActivityLogger::log('import_failed', 'Import file "'.$file->original_name.'" gagal: '.$e->getMessage(), ImportFile::class, $file->id);
     }
 }

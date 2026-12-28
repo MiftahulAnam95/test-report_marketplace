@@ -318,9 +318,10 @@ class ImportController extends Controller
     /** Unduh file asli hasil upload. */
     public function download(ImportFile $importFile): StreamedResponse
     {
-        abort_unless(Storage::disk('local')->exists($importFile->stored_path), 404);
+        $disk = Storage::disk($importFile->storageDiskName());
+        abort_unless($disk->exists($importFile->stored_path), 404);
 
-        return Storage::disk('local')->download($importFile->stored_path, $importFile->original_name);
+        return $disk->download($importFile->stored_path, $importFile->original_name);
     }
 
     public function errors(Request $request, ImportFile $importFile): View
@@ -375,8 +376,9 @@ class ImportController extends Controller
             $importFile->jobs()->delete();
             $importFile->delete();
         });
-        if ($importFile->stored_path && Storage::disk('local')->exists($importFile->stored_path)) {
-            Storage::disk('local')->delete($importFile->stored_path);
+        $disk = Storage::disk($importFile->storageDiskName());
+        if ($importFile->stored_path && $disk->exists($importFile->stored_path)) {
+            $disk->delete($importFile->stored_path);
         }
         ActivityLogger::log('data_change', 'Menghapus record import #'.$importFile->id.' ('.$importFile->original_name.'). Data transaksi tidak dihapus.', ImportFile::class, $importFile->id);
 

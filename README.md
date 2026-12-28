@@ -98,9 +98,17 @@ NULL dengan nama "Miftahul Anam"). Pembatasan `role` per rute tetap aktif dan te
 ## Mesin Import
 
 Pipeline: `ImportService::store` (validasi) → simpan file dengan nama standar
-`{prefix}_{YYYYMMDD}_{YYYYMMDD}.{ext}` di `storage/app/private/imports/YYYY/MM/`
-→ job `ProcessImportFile` (baca header, staging per chunk) → `ProcessImportChunk`
-(upsert transaksi per chunk 500 baris, dapat diatur) → `FinalizeImport`.
+`{prefix}_{YYYYMMDD}_{YYYYMMDD}.{ext}` di storage berdasarkan **periode laporan**:
+`imports/{YYYY}/{YYYY-MM}/staging/{marketplace}/{toko}/` → job `ProcessImportFile`
+(baca header, staging per chunk) → `ProcessImportChunk` (upsert transaksi per
+chunk 500 baris, dapat diatur) → `FinalizeImport`. Setelah selesai, file
+`completed`/`partial` menjadi satu-satunya versi **active** untuk kombinasi
+toko + akun + periode + jenis file; versi aktif lama dipindahkan ke
+`history` dan ditandai `superseded_by_id`, sedangkan file gagal masuk
+`history/failed` tanpa menggantikan versi aktif. Registry database menyimpan
+`storage_disk`, `storage_state`, `is_current`, `period_year`, dan
+`period_month`. File lama dapat ditata dengan `imports:organize-storage`
+(cek dulu dengan `--dry-run`), tanpa langsung memecah database per bulan.
 
 - Identitas pesanan: `shop_id + marketplace_account_id + marketplace_order_no`.
   Identitas item: `sales_order_id + source_line_key` (fingerprint identitas item
@@ -128,7 +136,7 @@ Pipeline: `ImportService::store` (validasi) → simpan file dengan nama standar
 `transaction_financials`, `tax_configurations`, `settlement_entries`, `settings`,
 `jobs`, `failed_jobs`, `cache`, `sessions`.
 
-Migrasi: `database/migrations/2026_01_01_000001..000006_*.php`.
+Migrasi: `database/migrations/2026_01_01_000001..000007_*.php` + `2026_12_28_000008_add_storage_lifecycle_to_import_files.php` (kolom lifecycle storage + backfill versi aktif per kunci alami; pemindahan fisik file lama lewat `imports:organize-storage`).
 Seeder: `ShopMarketplaceSeeder` (toko/akun dari config, idempoten), `UserSeeder`.
 
 ## Pengujian
@@ -148,7 +156,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **137 tes, 1270 assertion — OK** (±32 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **141 tes, 1326 assertion — OK** (±32 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -158,6 +166,7 @@ perbandingan periode, ETA progress.
 | `tests/Unit/HeaderMatcherTest.php` | pencocokan header longgar + alias + header di baris judul |
 | `tests/Unit/FingerprintStatusTest.php` | fingerprint identitas baris + prioritas status |
 | `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON, + skenario DB lama tanpa `tax_configurations` (gagal rapi tanpa FK kaskade → migrasi upgrade → upload ulang pulih) |
+| `tests/Feature/ImportStorageLifecycleTest.php` | lifecycle storage Fase 1: file sukses masuk `active` berdasarkan periode, upload ulang memindahkan versi lama ke `history` dengan `superseded_by_id`, file gagal masuk `history/failed` tanpa menggantikan aktif, file `partial` tetap aktif, badge Aktif/History di UI, serta perintah `imports:organize-storage` (`--dry-run` tidak mengubah apa pun, run nyata memindahkan file lama) |
 | `tests/Feature/ImportWorkerAutostartTest.php` | self-healing worker antrean: `import:work` singleton (flock `storage/framework/import-worker.lock` — keluar bila sudah ada yang hidup) + endpoint progress menyalakan ulang worker otomatis, agar komputer yang servernya dimulai tanpa `serve.bat` tidak macet di "Menunggu antrean worker..." |
 | `tests/Feature/DataTablesUiTest.php` | layout memuat aset DataTables (core + Bootstrap 5 + `datatables.js`) dengan hook `table-mkt`, dan daftar Hasil Parsing tanpa paginasi server (`pagination-mkt`/`partials.pagination` sudah dihapus) |
 | `tests/Feature/TaxConfigUpgradeTest.php` | migrasi `000007` idempoten: membuat `tax_configurations`/`transaction_financials` bila hilang, menambah kolom `tax_configuration_id`/`source` pada `transaction_financials` versi lama, aman dijalankan berulang |
@@ -285,12 +294,12 @@ diperlukan, tambahkan indeks komposit `(shop_id, order_created_at, status)`.
 
 ```
 app/Imports/              OrdersImport, CancelledImport, FailedDeliveryImport, ReturnsImport
-app/Services/Import/      ImportService, ImportFileValidator, SpreadsheetReader, ValueNormalizer, HeaderMatcher, Fingerprint
+app/Services/Import/      ImportService, ImportStorageService (path periode staging/active/history/failed), ImportFileValidator, SpreadsheetReader, ValueNormalizer, HeaderMatcher, Fingerprint
 app/Services/Transaction/ RowApplier, StatusResolver, FinanceService
 app/Services/Reporting/   ReportFilter, SalesReportService, CustomerReportService, FileRecapService, ExcelExporter
 app/Services/ProductMapping/ ProductMappingService, WebsiteProductAdapter, NullWebsiteProductAdapter
 app/Jobs/                 ProcessImportFile, ProcessImportChunk, FinalizeImport
-app/Console/Commands/     WorkImportQueue (import:work)
+app/Console/Commands/     WorkImportQueue (import:work), OrganizeImportStorage (imports:organize-storage)
 app/Http/Middleware/      SecurityHeaders, EnsureRole (role), UseLocalUser (pengguna lokal sementara, mode auth 'none')
 config/marketplace.php    brand, auth (mode none/sso), toko, jenis file, header, status, pajak, import
 ```

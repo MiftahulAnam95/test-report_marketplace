@@ -10,7 +10,7 @@ use App\Models\Shop;
 use App\Support\ActivityLogger;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -23,6 +23,7 @@ class ImportService
     public function __construct(
         private readonly ImportFileValidator $validator,
         private readonly ParserRegistry $parsers,
+        private readonly ImportStorageService $storage,
     ) {}
 
     /**
@@ -100,17 +101,18 @@ class ImportService
         $checksum = hash_file('sha256', (string) $upload->getRealPath()) ?: null;
 
         // Simpan file sementara dulu untuk validasi header.
-        $tempPath = $upload->storeAs('imports/tmp', uniqid('chk_', true).'.'.$ext, 'local');
-        $absTemp = Storage::disk('local')->path($tempPath);
+        $disk = $this->storage->disk();
+        $tempPath = $upload->storeAs('imports/tmp', uniqid('chk_', true).'.'.$ext, $this->storage->diskName());
+        $absTemp = $disk->path($tempPath);
 
         try {
             $header = $this->validator->validateHeader($absTemp, $fileType);
         } catch (\Throwable $e) {
-            Storage::disk('local')->delete($tempPath);
+            $disk->delete($tempPath);
             throw new ImportValidationException(['File tidak bisa dibaca sebagai laporan '.$fileType.': '.$e->getMessage()]);
         }
         if (! $header['ok']) {
-            Storage::disk('local')->delete($tempPath);
+            $disk->delete($tempPath);
             throw new ImportValidationException([$header['message'] ?? 'Header file tidak sesuai.']);
         }
 
@@ -118,15 +120,17 @@ class ImportService
         $prefix = (string) config('marketplace.file_types.'.$fileType.'.prefix', $fileType);
         $standardName = $prefix.'_'.str_replace('-', '', $periodStart).'_'.str_replace('-', '', $periodEnd).'.'.$ext;
 
-        $finalDir = 'imports/'.date('Y').'/'.date('m');
-        $finalPath = $finalDir.'/'.uniqid('imp_', true).'_'.$standardName;
-        Storage::disk('local')->makeDirectory($finalDir);
-        Storage::disk('local')->move($tempPath, $finalPath);
-        $absFinal = Storage::disk('local')->path($finalPath);
-
         [$year, $month] = [(int) substr($periodStart, 0, 4), (int) substr($periodStart, 5, 2)];
 
-        return DB::transaction(function () use ($shop, $account, $fileType, $upload, $standardName, $finalPath, $absFinal, $ext, $checksum, $periodStart, $periodEnd, $year, $month, $user): ImportFile {
+        // Path staging mengikuti periode laporan, bukan tanggal upload.
+        // Pemindahan ke active/history dilakukan setelah hasil akhir diketahui.
+        $filename = Str::uuid()->toString().'_'.$standardName;
+        $finalPath = $this->storage->stagingPath($shop, $account, $periodStart, $filename);
+        $disk->makeDirectory(dirname($finalPath));
+        $disk->move($tempPath, $finalPath);
+        $fileSize = (int) ($disk->size($finalPath) ?: $upload->getSize());
+
+        return DB::transaction(function () use ($shop, $account, $fileType, $upload, $standardName, $finalPath, $fileSize, $disk, $ext, $checksum, $periodStart, $periodEnd, $year, $month, $user): ImportFile {
             $period = ImportPeriod::query()
                 ->where('shop_id', $shop->id)
                 ->whereDate('period_start', $periodStart)
@@ -159,7 +163,7 @@ class ImportService
                 ->where('status', '!=', ImportFile::STATUS_FAILED)
                 ->exists();
             if ($sameHash) {
-                Storage::disk('local')->delete($finalPath);
+                $disk->delete($finalPath);
                 throw new ImportValidationException(['File ini sudah pernah diunggah (isi file identik dengan upload sebelumnya).']);
             }
 
@@ -171,8 +175,13 @@ class ImportService
                 'original_name' => mb_substr($upload->getClientOriginalName(), 0, 255),
                 'standard_name' => mb_substr($standardName, 0, 191),
                 'stored_path' => $finalPath,
+                'storage_disk' => $this->storage->diskName(),
+                'storage_state' => ImportFile::STORAGE_STAGING,
+                'is_current' => false,
+                'period_year' => $year,
+                'period_month' => $month,
                 'extension' => $ext,
-                'size_bytes' => (int) filesize($absFinal),
+                'size_bytes' => $fileSize,
                 'checksum_sha256' => $checksum,
                 'status' => ImportFile::STATUS_QUEUED,
                 'is_reupload' => $previous !== null,
@@ -186,7 +195,7 @@ class ImportService
                 ($file->is_reupload ? 'Upload ulang ' : 'Upload ').$file->fileTypeLabel().' "'.$file->original_name.'" untuk '.$shop->name.' periode '.$periodStart.' s.d. '.$periodEnd,
                 ImportFile::class,
                 $file->id,
-                ['shop' => $shop->code, 'file_type' => $fileType, 'standard_name' => $standardName, 'reupload' => $file->is_reupload],
+                ['shop' => $shop->code, 'file_type' => $fileType, 'standard_name' => $standardName, 'reupload' => $file->is_reupload, 'storage_state' => $file->storage_state, 'stored_path' => $file->stored_path],
             );
 
             return $file->refresh();
