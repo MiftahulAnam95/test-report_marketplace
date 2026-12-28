@@ -9,10 +9,14 @@ class SalesOrderEvent extends Model
 {
     protected $fillable = [
         'sales_order_id', 'import_file_id', 'event_type', 'source', 'old_status',
-        'new_status', 'notes', 'occurred_at',
+        'new_status', 'notes', 'occurred_at', 'partition_year', 'partition_month',
     ];
 
-    protected $casts = ['occurred_at' => 'datetime'];
+    protected $casts = [
+        'occurred_at' => 'datetime',
+        'partition_year' => 'integer',
+        'partition_month' => 'integer',
+    ];
 
     public function order(): BelongsTo
     {

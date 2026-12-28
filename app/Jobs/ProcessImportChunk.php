@@ -39,7 +39,7 @@ class ProcessImportChunk implements ShouldQueue
         }
         $job = ImportJob::firstOrCreate(
             ['import_file_id' => $file->id, 'job_type' => 'chunk', 'chunk_index' => $this->chunkIndex],
-            ['status' => 'pending'],
+            ['status' => 'pending', 'partition_year' => $file->period_year, 'partition_month' => $file->period_month],
         );
         if ($job->status === 'completed') {
             return;
@@ -111,6 +111,8 @@ class ProcessImportChunk implements ShouldQueue
                     $staging->update(['status' => 'invalid', 'error_text' => $e->getMessage()]);
                     DB::table('import_errors')->insert([
                         'import_file_id' => $file->id,
+                        'partition_year' => $file->period_year,
+                        'partition_month' => $file->period_month,
                         'row_number' => $staging->row_number,
                         'column_name' => $e->columnName !== null ? mb_substr($e->columnName, 0, 150) : null,
                         'severity' => 'error',
@@ -125,6 +127,8 @@ class ProcessImportChunk implements ShouldQueue
                     $staging->update(['status' => 'invalid', 'error_text' => mb_substr($e->getMessage(), 0, 60000)]);
                     DB::table('import_errors')->insert([
                         'import_file_id' => $file->id,
+                        'partition_year' => $file->period_year,
+                        'partition_month' => $file->period_month,
                         'row_number' => $staging->row_number,
                         'column_name' => null,
                         'severity' => 'error',

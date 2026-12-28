@@ -9,12 +9,14 @@ class SalesOrderItem extends Model
 {
     protected $fillable = [
         'sales_order_id', 'source_line_key', 'product_name', 'sku', 'variation',
-        'price_after_discount', 'quantity', 'subtotal', 'last_import_file_id',
+        'price_after_discount', 'quantity', 'subtotal', 'last_import_file_id', 'partition_year', 'partition_month',
     ];
 
     protected $casts = [
         'price_after_discount' => 'decimal:2',
         'quantity' => 'decimal:2',
+        'partition_year' => 'integer',
+        'partition_month' => 'integer',
         'subtotal' => 'decimal:2',
     ];
 

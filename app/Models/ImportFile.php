@@ -26,7 +26,7 @@ class ImportFile extends Model
         'is_current', 'period_year', 'period_month', 'extension', 'size_bytes',
         'checksum_sha256', 'status', 'total_rows', 'processed_rows', 'success_rows',
         'failed_rows', 'new_rows', 'updated_rows', 'unchanged_rows', 'is_reupload',
-        'previous_file_id', 'superseded_by_id', 'superseded_at',
+        'previous_file_id', 'superseded_by_id', 'superseded_at', 'archived_at',
         'uploaded_by', 'uploaded_by_name', 'error_summary',
         'started_at', 'finished_at',
     ];
@@ -39,6 +39,7 @@ class ImportFile extends Model
         'started_at' => 'datetime',
         'finished_at' => 'datetime',
         'superseded_at' => 'datetime',
+        'archived_at' => 'datetime',
     ];
 
     public function period(): BelongsTo
