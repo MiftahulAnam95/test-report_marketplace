@@ -4,9 +4,10 @@ namespace App\Services\Transaction;
 
 use App\Models\ImportFile;
 use App\Models\SalesOrder;
-use App\Models\SalesOrderEvent;
+use App\Models\SalesOrderItem;
 use App\Models\SalesReturn;
 use App\Services\Import\RowInvalidException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Menerapkan satu baris ternormalisasi ke tabel transaksi utama.
@@ -28,6 +29,34 @@ class RowApplier
     /** @var array<string, true> */
     private array $orderMissing = [];
 
+    /**
+     * Cache item pesanan per chunk: [sales_order_id][source_line_key] => item.
+     * Fase 3: item dimuat sekali per chunk (batch) alih-alih satu query per
+     * baris, dan ringkasan pesanan dihitung dari cache yang selalu mutakhir.
+     *
+     * @var array<int, array<string, SalesOrderItem>>
+     */
+    private array $itemCache = [];
+
+    /** @var array<int, true> pesanan yang seluruh itemnya sudah ada di $itemCache */
+    private array $itemsLoadedFor = [];
+
+    /**
+     * Cache item return per chunk: [sales_return_id][source_line_key] => item.
+     *
+     * @var array<int, array<string, \App\Models\SalesReturnItem>>
+     */
+    private array $returnItemCache = [];
+
+    /** @var array<int, true> */
+    private array $returnItemsLoadedFor = [];
+
+    /** @var array<int, true> pesanan yang keuangan transaksinya disinkronkan ulang di akhir chunk */
+    private array $financePending = [];
+
+    /** @var array<int, array<string, mixed>> event yang ditulis massal setelah transaksi chunk commit */
+    private array $pendingEvents = [];
+
     private bool $chunkActive = false;
 
     public function __construct(
@@ -47,6 +76,12 @@ class RowApplier
     {
         $this->orderCache = [];
         $this->orderMissing = [];
+        $this->itemCache = [];
+        $this->itemsLoadedFor = [];
+        $this->returnItemCache = [];
+        $this->returnItemsLoadedFor = [];
+        $this->financePending = [];
+        $this->pendingEvents = [];
         $this->chunkActive = true;
 
         $orderNos = [];
@@ -77,6 +112,20 @@ class RowApplier
             }
         }
 
+        // Fase 3: muat seluruh item pesanan dalam chunk sekaligus (batch),
+        // sehingga tidak ada query item per baris.
+        if ($this->orderCache !== []) {
+            $orderIds = array_map(static fn (SalesOrder $o): int => (int) $o->id, array_values($this->orderCache));
+            foreach (array_chunk($orderIds, 500) as $batch) {
+                foreach (SalesOrderItem::query()->whereIn('sales_order_id', $batch)->get() as $item) {
+                    $this->itemCache[(int) $item->sales_order_id][(string) $item->source_line_key] = $item;
+                }
+            }
+            foreach ($orderIds as $oid) {
+                $this->itemsLoadedFor[$oid] = true;
+            }
+        }
+
         $this->mappings->beginBatch($file->marketplace_account_id, $products);
         $this->finance->beginBatch();
     }
@@ -91,6 +140,10 @@ class RowApplier
     {
         $this->orderCache = [];
         $this->orderMissing = [];
+        $this->itemCache = [];
+        $this->itemsLoadedFor = [];
+        $this->returnItemCache = [];
+        $this->returnItemsLoadedFor = [];
     }
 
     /** Akhiri chunk: tulis produk baru hasil discover secara massal + buang cache. */
@@ -102,8 +155,63 @@ class RowApplier
             $this->finance->endBatch();
             $this->orderCache = [];
             $this->orderMissing = [];
+            $this->itemCache = [];
+            $this->itemsLoadedFor = [];
+            $this->returnItemCache = [];
+            $this->returnItemsLoadedFor = [];
+            $this->financePending = [];
+            $this->pendingEvents = [];
             $this->chunkActive = false;
         }
+    }
+
+    private function markFinancePending(SalesOrder $order): void
+    {
+        if ($order->id) {
+            $this->financePending[(int) $order->id] = true;
+        }
+    }
+
+    /**
+     * Sinkronkan keuangan seluruh pesanan yang tersentuh chunk ini.
+     * Dipanggil ProcessImportChunk SEBELUM commit transaksi chunk: bila
+     * sinkronisasi gagal (mis. skema belum lengkap), chunk ikut ter-rollback
+     * dan job gagal dengan pesan jelas — bukan data setengah jadi.
+     */
+    public function flushFinances(): void
+    {
+        if ($this->financePending === []) {
+            return;
+        }
+        $ids = array_keys($this->financePending);
+        $this->financePending = [];
+        $orders = SalesOrder::query()->whereIn('id', $ids)->get()->all();
+        $this->finance->syncMany($orders);
+    }
+
+    /** Muat seluruh item pesanan ke cache bila belum lengkap (mis. setelah invalidasi cache). */
+    private function ensureItemsLoaded(SalesOrder $order): void
+    {
+        $oid = (int) $order->id;
+        if ($oid === 0 || isset($this->itemsLoadedFor[$oid])) {
+            return;
+        }
+        foreach ($order->items()->get() as $item) {
+            $this->itemCache[$oid][(string) $item->source_line_key] = $item;
+        }
+        $this->itemsLoadedFor[$oid] = true;
+    }
+
+    private function ensureReturnItemsLoaded(SalesReturn $return): void
+    {
+        $rid = (int) $return->id;
+        if ($rid === 0 || isset($this->returnItemsLoadedFor[$rid])) {
+            return;
+        }
+        foreach ($return->items()->get() as $item) {
+            $this->returnItemCache[$rid][(string) $item->source_line_key] = $item;
+        }
+        $this->returnItemsLoadedFor[$rid] = true;
     }
 
     /**
@@ -196,7 +304,11 @@ class RowApplier
         // Hitung ulang ringkasan pesanan dari seluruh item (setelah upsert item).
         $existingItem = null;
         if ($outcome !== 'new') {
-            $existingItem = $order->items()->where('source_line_key', $lineKey)->first();
+            $this->ensureItemsLoaded($order);
+            $existingItem = $this->itemCache[(int) $order->id][$lineKey] ?? null;
+        } else {
+            $this->itemsLoadedFor[(int) $order->id] = true;
+            $this->itemCache[(int) $order->id] ??= [];
         }
 
         $itemData = [
@@ -212,7 +324,8 @@ class RowApplier
         ];
 
         if ($existingItem === null) {
-            $order->items()->create(array_merge($itemData, ['source_line_key' => $lineKey]));
+            $created = $order->items()->create(array_merge($itemData, ['source_line_key' => $lineKey]));
+            $this->itemCache[(int) $order->id][$lineKey] = $created;
             if ($outcome === 'unchanged') {
                 $outcome = 'updated';
                 $notes = 'item baru pada pesanan yang sudah ada';
@@ -242,7 +355,7 @@ class RowApplier
         if ($summary['changed'] && $outcome === 'unchanged') {
             $outcome = 'updated';
         }
-        $this->finance->sync($order, (float) $summary['subtotal']);
+        $this->markFinancePending($order);
 
         if ($outcome === 'new') {
             $this->event($order->id, $file->id, 'created', 'order_all', null, $order->status, 'Pesanan dibuat dari file Order.all baris '.$lineNo);
@@ -298,7 +411,7 @@ class RowApplier
             $order->last_import_file_id = $file->id;
             $order->last_imported_at = now();
             $order->save();
-            $this->finance->sync($order);
+            $this->markFinancePending($order);
         }
 
         return ['outcome' => $outcome, 'order_id' => $order->id, 'notes' => $before !== $resolved ? 'status '.$before.' → '.$resolved : ''];
@@ -348,7 +461,7 @@ class RowApplier
             $order->last_import_file_id = $file->id;
             $order->last_imported_at = now();
             $order->save();
-            $this->finance->sync($order);
+            $this->markFinancePending($order);
         }
 
         return ['outcome' => $outcome, 'order_id' => $order->id, 'notes' => $before !== $resolved ? 'status '.$before.' → '.$resolved : ''];
@@ -409,7 +522,8 @@ class RowApplier
         $return->last_import_file_id = $file->id;
         $return->save();
 
-        $item = $return->items()->where('source_line_key', $lineKey)->first();
+        $this->ensureReturnItemsLoaded($return);
+        $item = $this->returnItemCache[(int) $return->id][$lineKey] ?? null;
         $itemData = [
             'partition_year' => $return->partition_year,
             'partition_month' => $return->partition_month,
@@ -420,7 +534,9 @@ class RowApplier
         ];
         $outcome = $isNew ? 'new' : 'unchanged';
         if ($item === null) {
-            $return->items()->create(array_merge($itemData, ['source_line_key' => $lineKey]));
+            $createdReturnItem = $return->items()->create(array_merge($itemData, ['source_line_key' => $lineKey]));
+            $this->returnItemCache[(int) $return->id][$lineKey] = $createdReturnItem;
+            $this->returnItemsLoadedFor[(int) $return->id] = true;
             $itemChanged = true;
             if (! $isNew) {
                 $outcome = 'updated';
@@ -453,8 +569,7 @@ class RowApplier
         }
 
         if ($order !== null) {
-            $order->refresh();
-            $this->finance->sync($order);
+            $this->markFinancePending($order);
         }
 
         if ($isNew) {
@@ -527,8 +642,10 @@ class RowApplier
     /** @return array{changed: bool, subtotal: string, product_count: string, sales: float} */
     private function recalculateOrderSummary(SalesOrder $order): array
     {
-        // Query segar (bukan relasi ter-cache) agar selalu memakai item terbaru di chunk ini.
-        $items = $order->items()->get(['quantity', 'subtotal']);
+        // Fase 3: jumlah dari cache item chunk yang selalu mutakhir (setiap
+        // upsert memperbaruinya) — tanpa query ulang per baris.
+        $this->ensureItemsLoaded($order);
+        $items = array_values($this->itemCache[(int) $order->id] ?? []);
         $subtotal = 0.0;
         $qty = 0.0;
         foreach ($items as $item) {
@@ -558,7 +675,9 @@ class RowApplier
         if ($orderId === null) {
             return;
         }
-        SalesOrderEvent::create([
+        // Fase 3: event dikumpulkan dan ditulis massal oleh flushEvents()
+        // setelah transaksi chunk commit — bukan satu INSERT per baris.
+        $this->pendingEvents[] = [
             'sales_order_id' => $orderId,
             'import_file_id' => $fileId,
             'event_type' => $type,
@@ -566,9 +685,28 @@ class RowApplier
             'old_status' => $old,
             'new_status' => $new,
             'notes' => $notes,
-            'occurred_at' => now(),
+            'occurred_at' => now()->toDateTimeString(),
             'partition_year' => (int) now()->format('Y'),
             'partition_month' => (int) now()->format('n'),
-        ]);
+            'created_at' => now()->toDateTimeString(),
+            'updated_at' => now()->toDateTimeString(),
+        ];
+    }
+
+    /** Tulis seluruh event chunk yang tertunda secara massal (batch insert). */
+    public function flushEvents(): void
+    {
+        if ($this->pendingEvents === []) {
+            return;
+        }
+        $events = $this->pendingEvents;
+        $this->pendingEvents = [];
+        try {
+            foreach (array_chunk($events, 500) as $batch) {
+                DB::table('sales_order_events')->insert($batch);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

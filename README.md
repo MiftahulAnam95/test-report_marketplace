@@ -144,6 +144,19 @@ aplikasi utama.
 - **Partition & arsip (Fase 2)**: lihat paragraf di atas. Return lintas tahun
   tetap tercatat di tahun pesanannya; laporan lintas periode dan pengaitan
   cancel/return ke pesanan lama tidak berubah karena database panas tetap satu.
+- **Kecepatan import (Fase 3)**: XLSX dibaca secara **streaming**
+  (`ZipArchive` + `XMLReader` di `SpreadsheetReader`, PhpSpreadsheet hanya
+  fallback/format lain) sehingga file tidak lagi dimuat utuh berulang kali:
+  validasi header berhenti di 20 baris pertama, dan tahap parse memakai
+  **single-pass** (pencarian header + parsing dalam satu iterasi). Penerapan
+  baris juga dibuat massal per chunk: item pesanan/return dimuat sekali,
+  ringkasan pesanan dihitung dari cache item, keuangan transaksi
+  disinkronkan sekali per pesanan (`FinanceService::syncMany`) **sebelum**
+  commit chunk, event ditulis bulk-insert setelah commit, dan satu chunk
+  berjalan dalam satu transaksi (baris gagal di-rollback ke savepoint-nya).
+  Benchmark sandbox (8000 baris Order.all, SQLite in-memory): ±60 detik →
+  ±30 detik. Angka di mesin nyata (MySQL/XAMPP) berbeda, tetapi arah dan
+  urutan besarnya sama; keuntungan transaksi chunk terutama terasa di MySQL.
 
 ## Skema database (MySQL `test_report_marketplace`)
 
@@ -174,7 +187,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **146 tes, 1380 assertion — OK** (±32 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **149 tes, 1391 assertion — OK** (±32 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -186,6 +199,7 @@ perbandingan periode, ETA progress.
 | `tests/Feature/ImportOrderAllTest.php` | pipeline Order.all 15 kolom, upload ulang idempoten (baru/diperbarui/tidak berubah), tidak menghapus data lama, baris identik, error per baris → `partial`, header salah, ekstensi, duplikat SHA-256, toko/periode salah, jenis file tidak cocok, CSV, upload HTTP JSON, + skenario DB lama tanpa `tax_configurations` (gagal rapi tanpa FK kaskade → migrasi upgrade → upload ulang pulih) |
 | `tests/Feature/ImportStorageLifecycleTest.php` | lifecycle storage Fase 1: file sukses masuk `active` berdasarkan periode, upload ulang memindahkan versi lama ke `history` dengan `superseded_by_id`, file gagal masuk `history/failed` tanpa menggantikan aktif, file `partial` tetap aktif, badge Aktif/History di UI, serta perintah `imports:organize-storage` (`--dry-run` tidak mengubah apa pun, run nyata memindahkan file lama) |
 | `tests/Feature/ImportArchiveYearTest.php` | partition & arsip Fase 2: partition pesanan/item/keuangan mengikuti `order_created_at` (termasuk pesanan November dalam file periode Oktober), return mengikuti bulan pesanan, `imports:archive-year` menyalin snapshot ke `*_archive` dengan count & checksum yang sama saat dijalankan ulang (idempoten, tanpa duplikat dan tanpa menghapus data panas), return lintas tahun tetap diarsipkan pada tahun pesanannya, serta mode `--dry-run` perintah tidak menyalin apa pun |
+| `tests/Unit/SpreadsheetReaderStreamingTest.php` | pembaca XLSX streaming Fase 3: shared strings, angka, serial tanggal, boolean, baris kosong di tengah, sel sparse, karakter khusus XML, dan batas jumlah baris (`rows(limit)`) untuk validasi header |
 | `tests/Feature/ImportWorkerAutostartTest.php` | self-healing worker antrean: `import:work` singleton (flock `storage/framework/import-worker.lock` — keluar bila sudah ada yang hidup) + endpoint progress menyalakan ulang worker otomatis, agar komputer yang servernya dimulai tanpa `serve.bat` tidak macet di "Menunggu antrean worker..." |
 | `tests/Feature/DataTablesUiTest.php` | layout memuat aset DataTables (core + Bootstrap 5 + `datatables.js`) dengan hook `table-mkt`, dan daftar Hasil Parsing tanpa paginasi server (`pagination-mkt`/`partials.pagination` sudah dihapus) |
 | `tests/Feature/TaxConfigUpgradeTest.php` | migrasi `000007` idempoten: membuat `tax_configurations`/`transaction_financials` bila hilang, menambah kolom `tax_configuration_id`/`source` pada `transaction_financials` versi lama, aman dijalankan berulang |
@@ -313,7 +327,7 @@ diperlukan, tambahkan indeks komposit `(shop_id, order_created_at, status)`.
 
 ```
 app/Imports/              OrdersImport, CancelledImport, FailedDeliveryImport, ReturnsImport
-app/Services/Import/      ImportService, ImportStorageService (path periode staging/active/history/failed), ImportFileValidator, SpreadsheetReader, ValueNormalizer, HeaderMatcher, Fingerprint
+app/Services/Import/      ImportService, ImportStorageService (path periode staging/active/history/failed), ImportFileValidator, SpreadsheetReader (streaming XLSX Fase 3), ValueNormalizer, HeaderMatcher, Fingerprint
 app/Services/Transaction/ RowApplier, StatusResolver, FinanceService
 app/Services/Archive/     ArchiveYearService (snapshot tahunan count+checksum ke tabel *_archive)
 app/Services/Reporting/   ReportFilter, SalesReportService, CustomerReportService, FileRecapService, ExcelExporter
