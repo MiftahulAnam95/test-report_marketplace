@@ -88,6 +88,8 @@ class FinanceService
                 'tax_payable' => $taxPayable !== null ? number_format($taxPayable, 2, '.', '') : null,
                 'tax_configuration_id' => $taxConfig?->id,
                 'source' => 'calculated',
+                'partition_year' => $order->partition_year ?? $order->order_created_at?->year,
+                'partition_month' => $order->partition_month ?? $order->order_created_at?->month,
             ],
         );
     }

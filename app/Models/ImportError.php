@@ -9,9 +9,13 @@ class ImportError extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['import_file_id', 'row_number', 'column_name', 'severity', 'error_code', 'message', 'raw_value', 'created_at'];
+    protected $fillable = ['import_file_id', 'row_number', 'column_name', 'severity', 'error_code', 'message', 'raw_value', 'created_at', 'partition_year', 'partition_month'];
 
-    protected $casts = ['created_at' => 'datetime'];
+    protected $casts = [
+        'created_at' => 'datetime',
+        'partition_year' => 'integer',
+        'partition_month' => 'integer',
+    ];
 
     public function file(): BelongsTo
     {

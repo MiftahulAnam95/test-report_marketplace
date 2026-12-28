@@ -13,7 +13,7 @@ class SalesOrder extends Model
         'shop_id', 'marketplace_account_id', 'marketplace_order_no', 'tracking_no',
         'shipping_option', 'order_created_at', 'payment_method', 'buyer_username',
         'city', 'province', 'order_completed_at', 'status', 'subtotal', 'product_count',
-        'cancelled_at', 'cancel_reason', 'cancel_status', 'failed_delivery_at',
+        'cancelled_at', 'cancel_reason', 'cancel_status', 'failed_delivery_at', 'partition_year', 'partition_month',
         'failed_delivery_status', 'compensation_amount', 'first_import_file_id',
         'last_import_file_id', 'last_imported_at',
     ];
@@ -24,6 +24,8 @@ class SalesOrder extends Model
         'cancelled_at' => 'datetime',
         'failed_delivery_at' => 'datetime',
         'last_imported_at' => 'datetime',
+        'partition_year' => 'integer',
+        'partition_month' => 'integer',
         'subtotal' => 'decimal:2',
         'product_count' => 'decimal:2',
         'compensation_amount' => 'decimal:2',

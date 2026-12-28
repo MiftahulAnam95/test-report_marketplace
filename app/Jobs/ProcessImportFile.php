@@ -46,7 +46,7 @@ class ProcessImportFile implements ShouldQueue
 
         $job = ImportJob::firstOrCreate(
             ['import_file_id' => $file->id, 'job_type' => 'parse', 'chunk_index' => 0],
-            ['status' => 'pending'],
+            ['status' => 'pending', 'partition_year' => $file->period_year, 'partition_month' => $file->period_month],
         );
         if ($job->status === 'completed') {
             // Parse sudah pernah selesai (mis. job diulang oleh worker) → lanjutkan chunk.
@@ -134,6 +134,8 @@ class ProcessImportFile implements ShouldQueue
                     ['import_file_id' => $file->id, 'job_type' => 'chunk', 'chunk_index' => $ci],
                     [
                         'status' => 'pending',
+                        'partition_year' => $file->period_year,
+                        'partition_month' => $file->period_month,
                         'row_start' => $ci * $this->chunkSize() + 1,
                         'row_end' => $ci * $this->chunkSize() + $bufCount,
                         'total_rows' => (int) ($stat['rows'] ?? 0),
@@ -167,6 +169,8 @@ class ProcessImportFile implements ShouldQueue
                 $lineKey = Fingerprint::lineKey($fingerprint, $occurrences[$fingerprint]);
                 $staging = [
                     'import_file_id' => $file->id,
+                    'partition_year' => $file->period_year,
+                    'partition_month' => $file->period_month,
                     'row_number' => $lineNo,
                     'chunk_index' => $chunkIndex,
                     'status' => 'pending',
@@ -182,6 +186,8 @@ class ProcessImportFile implements ShouldQueue
             } catch (RowInvalidException $e) {
                 $staging = [
                     'import_file_id' => $file->id,
+                    'partition_year' => $file->period_year,
+                    'partition_month' => $file->period_month,
                     'row_number' => $lineNo,
                     'chunk_index' => $chunkIndex,
                     'status' => 'invalid',
@@ -193,11 +199,13 @@ class ProcessImportFile implements ShouldQueue
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
-                $errors[] = $this->errorRow($file->id, $lineNo, $e->columnName, $e->errorCode, $e->getMessage(), $e->rawValue, $now);
+                $errors[] = $this->errorRow($file->id, $lineNo, $e->columnName, $e->errorCode, $e->getMessage(), $e->rawValue, $now, $file->period_year !== null ? (int) $file->period_year : null, $file->period_month !== null ? (int) $file->period_month : null);
                 $chunkTotals[$chunkIndex]['invalid'] = ($chunkTotals[$chunkIndex]['invalid'] ?? 0) + 1;
             } catch (Throwable $e) {
                 $staging = [
                     'import_file_id' => $file->id,
+                    'partition_year' => $file->period_year,
+                    'partition_month' => $file->period_month,
                     'row_number' => $lineNo,
                     'chunk_index' => $chunkIndex,
                     'status' => 'invalid',
@@ -209,7 +217,7 @@ class ProcessImportFile implements ShouldQueue
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
-                $errors[] = $this->errorRow($file->id, $lineNo, null, 'KESALAHAN_BARIS', 'Kesalahan tak terduga saat membaca baris: '.$e->getMessage(), null, $now);
+                $errors[] = $this->errorRow($file->id, $lineNo, null, 'KESALAHAN_BARIS', 'Kesalahan tak terduga saat membaca baris: '.$e->getMessage(), null, $now, $file->period_year !== null ? (int) $file->period_year : null, $file->period_month !== null ? (int) $file->period_month : null);
                 $chunkTotals[$chunkIndex]['invalid'] = ($chunkTotals[$chunkIndex]['invalid'] ?? 0) + 1;
             }
 
@@ -239,7 +247,7 @@ class ProcessImportFile implements ShouldQueue
         foreach ($validChunks as $ci => $count) {
             ImportJob::updateOrCreate(
                 ['import_file_id' => $file->id, 'job_type' => 'chunk', 'chunk_index' => (int) $ci],
-                ['total_rows' => (int) $count, 'status' => 'pending'],
+                ['total_rows' => (int) $count, 'status' => 'pending', 'partition_year' => $file->period_year, 'partition_month' => $file->period_month],
             );
         }
 
@@ -297,10 +305,12 @@ class ProcessImportFile implements ShouldQueue
         );
     }
 
-    private function errorRow(int $fileId, int $rowNumber, ?string $column, string $code, string $message, ?string $rawValue, string $now): array
+    private function errorRow(int $fileId, int $rowNumber, ?string $column, string $code, string $message, ?string $rawValue, string $now, ?int $year = null, ?int $month = null): array
     {
         return [
             'import_file_id' => $fileId,
+            'partition_year' => $year,
+            'partition_month' => $month,
             'row_number' => $rowNumber,
             'column_name' => $column !== null ? mb_substr($column, 0, 150) : null,
             'severity' => 'error',

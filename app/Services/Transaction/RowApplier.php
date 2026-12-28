@@ -131,11 +131,18 @@ class RowApplier
         $notes = '';
 
         if ($order === null) {
+            [$initYear, $initMonth] = $this->partitionFromDate($row['order_created_at'] ?? null);
+            if ($initYear === null) {
+                $initYear = $file->period_year !== null ? (int) $file->period_year : null;
+                $initMonth = $file->period_month !== null ? (int) $file->period_month : null;
+            }
             $order = new SalesOrder([
                 'shop_id' => $file->shop_id,
                 'marketplace_account_id' => $file->marketplace_account_id,
                 'marketplace_order_no' => $row['order_no'],
                 'first_import_file_id' => $file->id,
+                'partition_year' => $initYear,
+                'partition_month' => $initMonth,
             ]);
             $this->rememberOrder($order);
             $statusBefore = null;
@@ -170,6 +177,12 @@ class RowApplier
             }
         }
 
+        [$partitionYear, $partitionMonth] = $this->partitionFromDate($row['order_created_at'] ?? null);
+        if ($partitionYear !== null) {
+            $order->partition_year = $partitionYear;
+            $order->partition_month = $partitionMonth;
+        }
+
         // Status hanya boleh naik prioritas (cancel/failed_delivery tidak ditimpa completed).
         $resolved = $this->statuses->resolve($statusBefore, $targetStatus);
         if ($resolved !== $statusBefore) {
@@ -187,6 +200,8 @@ class RowApplier
         }
 
         $itemData = [
+            'partition_year' => $order->partition_year,
+            'partition_month' => $order->partition_month,
             'product_name' => $row['product_name'],
             'sku' => $row['sku'] ?? null,
             'variation' => $row['variation'] ?? null,
@@ -352,11 +367,18 @@ class RowApplier
             ->first();
         $isNew = $return === null;
         if ($isNew) {
+            [$initYear, $initMonth] = $this->partitionFromDate($row['order_created_at'] ?? $row['refund_completed_at'] ?? null);
+            if ($initYear === null) {
+                $initYear = $file->period_year !== null ? (int) $file->period_year : null;
+                $initMonth = $file->period_month !== null ? (int) $file->period_month : null;
+            }
             $return = new SalesReturn([
                 'shop_id' => $file->shop_id,
                 'marketplace_account_id' => $file->marketplace_account_id,
                 'marketplace_return_no' => $row['return_no'],
                 'first_import_file_id' => $file->id,
+                'partition_year' => $initYear,
+                'partition_month' => $initMonth,
             ]);
         }
         $changes = [];
@@ -379,11 +401,18 @@ class RowApplier
                 $return->{$field} = $value;
             }
         }
+        [$returnYear, $returnMonth] = $this->partitionFromDate($row['order_created_at'] ?? $row['refund_completed_at'] ?? null);
+        if ($returnYear !== null) {
+            $return->partition_year = $returnYear;
+            $return->partition_month = $returnMonth;
+        }
         $return->last_import_file_id = $file->id;
         $return->save();
 
         $item = $return->items()->where('source_line_key', $lineKey)->first();
         $itemData = [
+            'partition_year' => $return->partition_year,
+            'partition_month' => $return->partition_month,
             'product_name' => $row['product_name'],
             'variation' => $row['variation'] ?? null,
             'quantity' => $row['quantity'] ?? '0.00',
@@ -441,6 +470,21 @@ class RowApplier
     }
 
     // ----------------------------------------------------------------- helpers
+
+    /** @return array{0:?int,1:?int} */
+    private function partitionFromDate(mixed $value): array
+    {
+        if ($value === null || $value === '') {
+            return [null, null];
+        }
+
+        $timestamp = $value instanceof \DateTimeInterface ? $value->getTimestamp() : (is_numeric($value) ? (int) $value : strtotime((string) $value));
+        if ($timestamp === false) {
+            return [null, null];
+        }
+
+        return [(int) date('Y', $timestamp), (int) date('n', $timestamp)];
+    }
 
     private function findOrder(ImportFile $file, string $orderNo): ?SalesOrder
     {
@@ -523,6 +567,8 @@ class RowApplier
             'new_status' => $new,
             'notes' => $notes,
             'occurred_at' => now(),
+            'partition_year' => (int) now()->format('Y'),
+            'partition_month' => (int) now()->format('n'),
         ]);
     }
 }
