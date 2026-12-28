@@ -61,9 +61,9 @@
                         <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}"><x-icon name="eye" /> Detail</a>
                         <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli"><x-icon name="download" /></a>
                         @if (auth()->user()->canManage())
-                            <form method="post" action="{{ route('recap.file.destroy', $f) }}" class="d-inline" data-confirm="Hapus data file ini? Record import, staging, berkas file, dan data transaksi yang berasal dari file ini akan dihapus. Data yang juga berasal dari file lain tetap ada. File yang masih diproses akan berhenti.">
+                            <form method="post" action="{{ route('recap.file.destroy', $f) }}" class="d-inline" data-confirm="Hapus seluruh periode file ini? Semua file pada periode yang sama (Order All, Cancel, Failed Delivery, Return) beserta data transaksi pesanan dan return pada bulan ini akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.">
                                 @csrf @method('DELETE')
-                                <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus data file dari rekap"><x-icon name="trash" /> Hapus</button>
+                                <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus seluruh periode ini dari rekap"><x-icon name="trash" /> Hapus Periode</button>
                             </form>
                         @endif
                     </td>

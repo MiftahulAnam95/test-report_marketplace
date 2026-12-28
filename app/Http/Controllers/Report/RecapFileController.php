@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Report;
 use App\Http\Controllers\Controller;
 use App\Models\ImportFile;
 use App\Models\SalesOrder;
-use App\Services\Import\ImportFileDeleter;
+use App\Services\Import\ImportPeriodDeleter;
 use App\Services\Reporting\ExcelExporter;
 use App\Services\Reporting\FileRecapService;
 use App\Services\Reporting\ReportFilter;
@@ -130,18 +130,19 @@ class RecapFileController extends Controller
     }
 
     /**
-     * Hapus data satu file dari rekap beserta data transaksi yang berasal
-     * darinya (lewat ImportFileDeleter yang sama dengan halaman Hasil
-     * Parsing). File yang masih diproses pun boleh dihapus — record dan
-     * staging-nya dibuang sehingga proses antreannya berhenti.
+     * Hapus satu periode penuh dari rekap: semua file pada periode
+     * (toko + akun + periode yang sama, semua jenis file) beserta data
+     * transaksinya, lalu disapu berdasarkan partition bulan pesanan/return.
+     * File yang masih diproses pun boleh dihapus.
      */
-    public function destroy(Request $request, ImportFile $file, ImportFileDeleter $deleter): RedirectResponse
+    public function destroy(Request $request, ImportFile $file, ImportPeriodDeleter $deleter): RedirectResponse
     {
-        $name = $file->original_name;
-        $deleter->delete($file);
+        $year = (int) ($file->period_year ?? $file->period?->year ?? now()->year);
+        $month = (int) ($file->period_month ?? $file->period?->month ?? now()->month);
+        $counts = $deleter->deleteForFile($file);
 
         return redirect()->back(fallback: route('recap.file'))
-            ->with('status', 'Data file "'.$name.'" dihapus dari rekap beserta data transaksi yang berasal darinya.');
+            ->with('status', 'Periode '.period_label_id($year, $month).' dihapus: '.$counts['files'].' file, '.$counts['orders'].' pesanan, '.$counts['returns'].' return beserta data terkaitnya.');
     }
 
     /** Daftar transaksi (detail) untuk tombol "Details Rekap File": filter periode/toko + cari + kategori + file. */
