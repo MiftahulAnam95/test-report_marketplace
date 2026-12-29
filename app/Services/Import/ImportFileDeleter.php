@@ -4,7 +4,6 @@ namespace App\Services\Import;
 
 use App\Models\ImportFile;
 use App\Models\SalesOrder;
-use App\Models\SalesOrderEvent;
 use App\Models\SalesReturn;
 use App\Services\Transaction\FinanceService;
 use App\Support\ActivityLogger;
@@ -39,9 +38,17 @@ use Illuminate\Support\Facades\Storage;
  * File yang masih berstatus queued/processing BOLEH dihapus: record dan
  * staging-nya dibuang tegas, sehingga job antrean yang tersisa akan
  * berhenti sendiri karena file tidak ditemukan lagi.
+ *
+ * Seluruh operasi diimplementasikan set-based (bulk): penghapusan per
+ * batch, pengembalian status pendukung dengan satu query join + UPDATE
+ * CASE, dan hitung ulang pesanan bertahan dengan agregat terkelompok +
+ * `FinanceService::syncMany()` — bukan lagi query per pesanan, yang
+ * membuat penghapusan file besar (puluhan ribu pesanan) sangat lambat.
  */
 class ImportFileDeleter
 {
+    use ChunkedDeletes;
+
     public function __construct(private readonly FinanceService $finance) {}
 
     /**
@@ -59,9 +66,9 @@ class ImportFileDeleter
         DB::transaction(function () use ($file): void {
             $this->deleteTransactionData($file);
 
-            $file->errors()->delete();
-            $file->stagingRows()->delete();
-            $file->jobs()->delete();
+            $this->deleteChunked('import_errors', fn ($q) => $q->where('import_file_id', $file->id));
+            $this->deleteChunked('import_staging_rows', fn ($q) => $q->where('import_file_id', $file->id));
+            $this->deleteChunked('import_jobs', fn ($q) => $q->where('import_file_id', $file->id));
             // Terakhir: FK nullOnDelete menormalkan sisa referensi ke file
             // ini (first/last_import_file_id) pada baris yang bertahan.
             $file->delete();
@@ -91,10 +98,9 @@ class ImportFileDeleter
         foreach ($returnOrderIds as $oid) {
             $affected[(int) $oid] = true;
         }
-        SalesReturn::query()
+        $this->deleteChunked('sales_returns', fn ($q) => $q
             ->where('first_import_file_id', $file->id)
-            ->where('last_import_file_id', $file->id)
-            ->delete();
+            ->where('last_import_file_id', $file->id));
 
         // Item yang terakhir disentuh file ini (termasuk pada pesanan bersama).
         $itemOrderIds = DB::table('sales_order_items')
@@ -104,77 +110,216 @@ class ImportFileDeleter
         foreach ($itemOrderIds as $oid) {
             $affected[(int) $oid] = true;
         }
-        DB::table('sales_order_items')->where('last_import_file_id', $file->id)->delete();
+        $this->deleteChunked('sales_order_items', fn ($q) => $q->where('last_import_file_id', $file->id));
 
-        // Pesanan eksklusif file ini.
+        // Pesanan eksklusif file ini (hanya untuk pengecualian pengembalian
+        // status pendukung; penghapusannya sendiri memakai kondisinya langsung).
         $exclusiveIds = SalesOrder::query()
             ->where('first_import_file_id', $file->id)
             ->where('last_import_file_id', $file->id)
-            ->pluck('id');
+            ->pluck('id')
+            ->map(fn ($v): int => (int) $v)
+            ->all();
 
         // File pendukung hanya mengubah pesanan lama: kembalikan statusnya
         // menurut event terakhir dari file ini (sebelum event ikut dihapus).
-        if (in_array($file->file_type, ['cancel', 'failed_delivery'], true)) {
-            $this->revertSupportingFileChanges($file, $exclusiveIds->all(), $affected);
+        if ($file->file_type === 'cancel') {
+            $affected += array_fill_keys($this->revertSupportingStatuses([$file->id], [], $exclusiveIds), true);
+        } elseif ($file->file_type === 'failed_delivery') {
+            $affected += array_fill_keys($this->revertSupportingStatuses([], [$file->id], $exclusiveIds), true);
         }
 
         // Event yang tercatat dari file ini tidak lagi relevan.
-        DB::table('sales_order_events')->where('import_file_id', $file->id)->delete();
+        $this->deleteChunked('sales_order_events', fn ($q) => $q->where('import_file_id', $file->id));
 
         // Hapus pesanan eksklusif beserta cascade item/keuangan/event.
-        if ($exclusiveIds->isNotEmpty()) {
-            SalesOrder::query()->whereIn('id', $exclusiveIds)->delete();
+        $this->deleteChunked('sales_orders', fn ($q) => $q
+            ->where('first_import_file_id', $file->id)
+            ->where('last_import_file_id', $file->id));
+
+        foreach ($exclusiveIds as $exclusiveId) {
+            unset($affected[$exclusiveId]);
         }
 
         // Pesanan bertahan yang terdampak: hitung ulang ringkasan + keuangan.
-        foreach (array_keys($affected) as $orderId) {
-            $order = SalesOrder::query()->find($orderId);
-            if ($order === null) {
-                continue; // termasuk pesanan eksklusif yang baru dihapus
+        $this->recomputeSurvivors(array_keys($affected));
+    }
+
+    /**
+     * Kembalikan status pesanan yang terakhir disentuh file pendukung
+     * (Cancel / Failed Delivery) menurut event terakhirnya dari file-file
+     * tersebut, sekaligus mengosongkan kolom khas jenis filenya.
+     *
+     * Dipakai bersama oleh ImportFileDeleter (satu file) dan
+     * ImportPeriodDeleter (seluruh file pendukung dalam satu periode).
+     *
+     * @param  array<int, int>  $cancelFileIds
+     * @param  array<int, int>  $failedFileIds
+     * @param  array<int, int>  $excludeOrderIds  pesanan yang akan dihapus (tidak ikut dikembalikan)
+     * @return array<int, int> id pesanan yang statusnya dikembalikan
+     */
+    public function revertSupportingStatuses(array $cancelFileIds, array $failedFileIds, array $excludeOrderIds = []): array
+    {
+        $changed = [];
+
+        foreach ([['cancel', $cancelFileIds], ['failed_delivery', $failedFileIds]] as [$fileType, $fileIds]) {
+            if ($fileIds === []) {
+                continue;
             }
-            $order->subtotal = number_format((float) DB::table('sales_order_items')->where('sales_order_id', $orderId)->sum('subtotal'), 2, '.', '');
-            $order->product_count = number_format((float) DB::table('sales_order_items')->where('sales_order_id', $orderId)->sum('quantity'), 2, '.', '');
-            $order->save();
-            $this->finance->sync($order);
+
+            $reverts = $this->fetchStatusReverts($fileIds, $excludeOrderIds);
+            if ($reverts === []) {
+                continue;
+            }
+
+            $this->applyStatusReverts($reverts, $fileType);
+            $changed = array_merge($changed, array_keys($reverts));
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Satu query untuk semua pesanan yang perlu dikembalikan statusnya:
+     * event terakhir (id terbesar) dari file-file pendukung untuk pesanan
+     * yang `new_status`-nya masih sama dengan status pesanan saat ini.
+     *
+     * @param  array<int, int>  $fileIds
+     * @param  array<int, int>  $excludeOrderIds
+     * @return array<int, string> id pesanan => status sebelumnya (old_status)
+     */
+    private function fetchStatusReverts(array $fileIds, array $excludeOrderIds): array
+    {
+        $idList = implode(',', array_map('intval', $fileIds));
+
+        $rows = DB::table('sales_orders as o')
+            ->select(['o.id as order_id', 'e.old_status as old_status'])
+            ->join('sales_order_events as e', 'e.id', '=', DB::raw(
+                "(SELECT MAX(e2.id) FROM sales_order_events e2
+                  WHERE e2.sales_order_id = o.id
+                    AND e2.import_file_id IN ({$idList})
+                    AND e2.old_status IS NOT NULL)"
+            ))
+            ->whereIn('o.last_import_file_id', $fileIds)
+            ->whereColumn('e.new_status', 'o.status')
+            ->when($excludeOrderIds !== [], fn ($q) => $q->whereNotIn('o.id', $excludeOrderIds))
+            ->get();
+
+        $reverts = [];
+        foreach ($rows as $row) {
+            $reverts[(int) $row->order_id] = (string) $row->old_status;
+        }
+
+        return $reverts;
+    }
+
+    /**
+     * Terapkan pengembalian status secara massal: satu UPDATE dengan
+     * `CASE id WHEN ... THEN ...` per batch 500 pesanan.
+     *
+     * @param  array<int, string>  $reverts  id pesanan => old_status
+     */
+    private function applyStatusReverts(array $reverts, string $fileType): void
+    {
+        $nulls = $fileType === 'cancel'
+            ? 'cancelled_at = NULL, cancel_reason = NULL, cancel_status = NULL'
+            : 'failed_delivery_at = NULL, failed_delivery_status = NULL';
+
+        foreach (array_chunk($reverts, 500, true) as $chunk) {
+            $cases = [];
+            $bindings = [];
+            foreach ($chunk as $orderId => $oldStatus) {
+                $cases[] = 'WHEN ? THEN ?';
+                $bindings[] = $orderId;
+                $bindings[] = $oldStatus;
+            }
+            $bindings[] = now()->toDateTimeString();
+            foreach (array_keys($chunk) as $orderId) {
+                $bindings[] = $orderId;
+            }
+
+            DB::update(
+                'UPDATE sales_orders SET status = CASE id '.implode(' ', $cases).' END, '.$nulls.', updated_at = ?'
+                .' WHERE id IN ('.implode(',', array_fill(0, count($chunk), '?')).')',
+                $bindings
+            );
         }
     }
 
     /**
-     * @param  array<int, int>  $exclusiveIds
-     * @param  array<int, true>  $affected  diisi pesanan yang statusnya dikembalikan
+     * Hitung ulang subtotal + jumlah produk dan keuangan seluruh pesanan
+     * yang masih ada dari daftar id yang diberikan (pesanan yang sudah
+     * terhapus dilewati). Agregat dibaca sekali per kelompok 1.000 id,
+     * subtotal ditulis massal, keuangan lewat `FinanceService::syncMany()`.
+     *
+     * @param  array<int, int|string>  $orderIds
      */
-    private function revertSupportingFileChanges(ImportFile $file, array $exclusiveIds, array &$affected): void
+    public function recomputeSurvivors(array $orderIds): void
     {
-        $orders = SalesOrder::query()
-            ->where('last_import_file_id', $file->id)
-            ->when($exclusiveIds !== [], fn ($q) => $q->whereNotIn('id', $exclusiveIds))
-            ->get();
+        $orderIds = array_values(array_unique(array_filter(
+            array_map('intval', $orderIds),
+            static fn (int $id): bool => $id > 0
+        )));
 
-        foreach ($orders as $order) {
-            $event = SalesOrderEvent::query()
-                ->where('sales_order_id', $order->id)
-                ->where('import_file_id', $file->id)
-                ->whereNotNull('old_status')
-                ->where('new_status', $order->status)
-                ->latest('id')
-                ->first();
-            if ($event === null) {
+        if ($orderIds === []) {
+            return;
+        }
+
+        foreach (array_chunk($orderIds, 1000) as $chunkIds) {
+            // Status & field keuangan dibaca segar dari database (sudah
+            // termasuk perubahan pengembalian status pendukung di atas).
+            $orders = SalesOrder::query()->whereIn('id', $chunkIds)->get();
+            if ($orders->isEmpty()) {
                 continue;
             }
 
-            $order->status = $event->old_status;
-            if ($file->file_type === 'cancel') {
-                $order->cancelled_at = null;
-                $order->cancel_reason = null;
-                $order->cancel_status = null;
-            } else {
-                $order->failed_delivery_at = null;
-                $order->failed_delivery_status = null;
-                // compensation_amount sengaja dibiarkan: nilai sebelumnya
-                // tidak tercatat cukup untuk membedakannya dari file lain.
+            $ids = $orders->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            $totals = DB::table('sales_order_items')
+                ->whereIn('sales_order_id', $ids)
+                ->selectRaw('sales_order_id, SUM(subtotal) as subtotal_sum, SUM(quantity) as quantity_sum')
+                ->groupBy('sales_order_id')
+                ->get();
+
+            /** @var array<int, array{0: string, 1: string}> $byOrder */
+            $byOrder = [];
+            foreach ($totals as $total) {
+                $byOrder[(int) $total->sales_order_id] = [
+                    number_format((float) $total->subtotal_sum, 2, '.', ''),
+                    number_format((float) $total->quantity_sum, 2, '.', ''),
+                ];
             }
-            $order->save();
-            $affected[(int) $order->id] = true;
+            foreach ($ids as $id) {
+                $byOrder[$id] ??= ['0.00', '0.00'];
+            }
+
+            foreach (array_chunk($byOrder, 500, true) as $chunk) {
+                $subtotalCases = [];
+                $quantityCases = [];
+                $bindings = [];
+                foreach ($chunk as $orderId => [$subtotal, $quantity]) {
+                    $subtotalCases[] = 'WHEN ? THEN ?';
+                    $quantityCases[] = 'WHEN ? THEN ?';
+                    $bindings[] = $orderId;
+                    $bindings[] = $subtotal;
+                }
+                foreach ($chunk as $orderId => [$subtotal, $quantity]) {
+                    $bindings[] = $orderId;
+                    $bindings[] = $quantity;
+                }
+                $bindings[] = now()->toDateTimeString();
+                foreach (array_keys($chunk) as $orderId) {
+                    $bindings[] = $orderId;
+                }
+
+                DB::update(
+                    'UPDATE sales_orders SET subtotal = CASE id '.implode(' ', $subtotalCases).' END,'
+                    .' product_count = CASE id '.implode(' ', $quantityCases).' END, updated_at = ?'
+                    .' WHERE id IN ('.implode(',', array_fill(0, count($chunk), '?')).')',
+                    $bindings
+                );
+            }
+
+            $this->finance->syncMany($orders->all());
         }
     }
 }
