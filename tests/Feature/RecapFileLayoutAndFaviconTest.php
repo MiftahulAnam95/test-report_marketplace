@@ -76,6 +76,7 @@ class RecapFileLayoutAndFaviconTest extends TestCase
             'shop_id' => Shop::first()->id,
             'marketplace_account_id' => MarketplaceAccount::first()->id,
             'marketplace_order_no' => 'ORD-1',
+            'order_created_at' => '2026-10-05 08:00:00',
         ]);
         SalesOrderItem::create(['sales_order_id' => $order->id, 'product_name' => 'P1', 'price_after_discount' => '10000.00', 'quantity' => '1.00', 'subtotal' => '10000.00', 'source_line_key' => 'k1', 'last_import_file_id' => $file->id]);
         SalesOrderItem::create(['sales_order_id' => $order->id, 'product_name' => 'P2', 'price_after_discount' => '5000.00', 'quantity' => '1.00', 'subtotal' => '5000.00', 'source_line_key' => 'k2', 'last_import_file_id' => $file->id]);
@@ -99,10 +100,9 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('href="'.route('imports.download', $file).'"', $html);
         $this->assertStringContainsString('>Total</', $html);               // baris footer Total
 
-        // Keterangan pembacaan data: legenda kartu bulan, supaya angka
-        // pesanan/persen tidak disalahartikan pengguna.
-        $this->assertStringContainsString('Angka besar = jumlah pesanan bulan itu', $html);
-        $this->assertStringContainsString('sisanya masih proses', $html);
+        // Angka kartu bulan diberi label satuan "pesanan" supaya jelas
+        // angka itu jumlah pesanan, bukan jumlah file/baris.
+        $this->assertStringContainsString('>pesanan</span>', $html);
         $this->assertStringContainsString('Rp 15.000', $html);              // Total Nilai footer
 
         // Tabel lama (dikelompokkan per jenis file) tidak dipakai lagi.
