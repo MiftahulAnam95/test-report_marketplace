@@ -79,15 +79,6 @@
                             <input class="form-control @error('file') is-invalid @enderror" type="file" id="file" name="file" accept="{{ collect($allowed)->map(fn ($e) => '.'.$e)->implode(',') }}" required>
                             <div class="form-text">Format: {{ strtoupper(implode(', ', $allowed)) }} · maksimal {{ format_bytes($maxBytes) }}. Nama standar otomatis: <code id="stdNamePreview">order_all_YYYYMMDD_YYYYMMDD.xlsx</code> (nama asli tetap disimpan).</div>
                         </div>
-                        <div class="col-12">
-                            <div class="alert-mkt info small-mkt">
-                                <strong>Cara kerja:</strong> file disimpan, divalidasi header-nya, lalu diproses bertahap di antrean (chunk {{ (int) config('marketplace.import.chunk_size', 500) }} baris) sehingga halaman tidak menunggu seluruh parsing.
-                                @if ($queueIsSync)
-                                    <br><strong>Catatan:</strong> QUEUE_CONNECTION=sync — proses berjalan saat upload selesai hingga tuntas. Untuk file besar gunakan <code>QUEUE_CONNECTION=database</code> dan jalankan worker (<code>php artisan import:work</code>, sudah dijalankan otomatis oleh serve.php).
-                                @endif
-                                Upload ulang untuk periode yang sama akan <strong>memperbarui</strong> pesanan yang ada, menambah yang baru, tanpa menghapus data lama.
-                            </div>
-                        </div>
                     </div>
                     <div class="d-flex gap-2 mt-3">
                         <button class="btn btn-mkt-primary" type="submit" id="uploadSubmit"><x-icon name="upload" /> Upload &amp; Proses</button>
