@@ -19,7 +19,7 @@
 @else
 <div class="row g-4">
     <div class="col-lg-7">
-        <div class="panel">
+        <div class="panel h-100">
             <div class="panel-head">
                 <span class="panel-ico"><x-icon name="file" /></span>
                 <div><h2 class="panel-title">Form Upload</h2><p class="panel-sub">Validasi: ekstensi, ukuran, header kolom, jenis file, periode, toko, duplikat hash</p></div>
@@ -90,7 +90,7 @@
     </div>
 
     <div class="col-lg-5">
-        <div class="panel mb-4" id="panduan">
+        <div class="panel h-100" id="panduan">
             <div class="panel-head">
                 <span class="panel-ico"><x-icon name="shield" /></span>
                 <div><h2 class="panel-title">Panduan Upload</h2><p class="panel-sub">Standar nama file &amp; aturan periode</p></div>
