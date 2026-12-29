@@ -98,6 +98,13 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('href="'.route('imports.show', $file).'"', $html);
         $this->assertStringContainsString('href="'.route('imports.download', $file).'"', $html);
         $this->assertStringContainsString('>Total</', $html);               // baris footer Total
+
+        // Keterangan pembacaan data: legenda kartu bulan + penjelasan kolom tabel,
+        // supaya angka pesanan/item/persen tidak disalahartikan pengguna.
+        $this->assertStringContainsString('Angka besar = jumlah pesanan bulan itu', $html);
+        $this->assertStringContainsString('sisanya masih proses', $html);
+        $this->assertStringContainsString('TOTAL DATA = baris di dalam file', $html);
+        $this->assertStringContainsString('1 pesanan bisa berisi beberapa item', $html);
         $this->assertStringContainsString('Rp 15.000', $html);              // Total Nilai footer
 
         // Tabel lama (dikelompokkan per jenis file) tidak dipakai lagi.
