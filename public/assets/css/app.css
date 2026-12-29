@@ -388,6 +388,12 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .table-mkt.table-recap-file th:nth-child(10),
 .table-mkt.table-recap-file td:nth-child(10) { text-align: center; }
 
+/* Kolom Total Pesanan (6) rata kanan — th, td, dan baris Total di tfoot.
+   Selektor nth-child lebih spesifik sehingga menimpa alignment bawaan
+   DataTables untuk kolom ini. */
+.table-mkt.table-recap-file th:nth-child(6),
+.table-mkt.table-recap-file td:nth-child(6) { text-align: right; }
+
 .badge-mkt { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .badge-mkt.ok { background: var(--mkt-ok-bg); color: #0a7a47; }
 .badge-mkt.warn { background: var(--mkt-warn-bg); color: #b54708; }
