@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ImportStagingRow extends Model
 {
-    protected $fillable = ['import_file_id', 'row_number', 'chunk_index', 'status', 'fingerprint', 'line_key', 'raw_json', 'normalized_json', 'error_text', 'partition_year', 'partition_month'];
+    protected $fillable = ['import_file_id', 'row_number', 'chunk_index', 'status', 'fingerprint', 'line_key', 'order_no', 'raw_json', 'normalized_json', 'error_text', 'partition_year', 'partition_month'];
 
     protected $casts = [
         'raw_json' => 'array',

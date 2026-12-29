@@ -13,6 +13,15 @@ use Illuminate\Support\Facades\DB;
 class SalesReportService
 {
     /**
+     * Cache per-request untuk tren bulanan per tahun: dashboard meminta tahun
+     * yang sama dua kali (tren filter + tren pembanding), dan instance service
+     * dibuat baru per request oleh container.
+     *
+     * @var array<string, array<int, array{month:int, orders:int, completed:int, omzet:float}>>
+     */
+    private array $trendCache = [];
+
+    /**
      * Ringkasan utama untuk kartu statistik & dashboard.
      *
      * @return array{orders:int, items:float, completed:int, cancelled:int, failed_delivery:int, processing:int, unknown:int, omzet:float, gross:float, returns:int, refund:float, success_pct:float}
@@ -81,6 +90,11 @@ class SalesReportService
      */
     public function monthlyTrendForYear(ReportFilter $filter, int $year): array
     {
+        $cacheKey = json_encode([$year, $filter->shopId, $filter->marketplace]);
+        if (isset($this->trendCache[$cacheKey])) {
+            return $this->trendCache[$cacheKey];
+        }
+
         $monthExpr = ReportFilter::monthSql('order_created_at');
         $rows = DB::table('sales_orders')
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
@@ -106,7 +120,7 @@ class SalesReportService
             $full[$m] = $out[$m] ?? ['month' => $m, 'orders' => 0, 'completed' => 0, 'omzet' => 0.0];
         }
 
-        return $full;
+        return $this->trendCache[$cacheKey] = $full;
     }
 
     /**
