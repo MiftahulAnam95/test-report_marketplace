@@ -66,7 +66,6 @@ class ImportController extends Controller
             'maxBytes' => (int) config('marketplace.import.max_file_bytes', 100 * 1024 * 1024),
             'allowed' => (array) config('marketplace.import.allowed_extensions', ['xlsx', 'xls', 'csv']),
             'recent' => ImportFile::query()->with(['shop:id,name', 'period:id,label'])->orderByDesc('id')->limit(5)->get(),
-            'queueIsSync' => config('queue.default') === 'sync',
         ]);
     }
 
@@ -204,7 +203,6 @@ class ImportController extends Controller
             'marketplaces' => $this->recap->marketplaceOptions(),
             'fileTypes' => config('marketplace.file_types', []),
             'filter' => ['shop' => $shop, 'type' => $type, 'status' => $status, 'marketplace' => $marketplace ?? ''],
-            'queueIsSync' => config('queue.default') === 'sync',
         ]);
     }
 
