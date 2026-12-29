@@ -169,7 +169,6 @@
         <div>
             <h2 class="panel-title">Rekap File Periode: {{ $monthLabel }}</h2>
             <p class="panel-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ $files->count() }} file &nbsp;|&nbsp; Total {{ format_angka($orders) }} transaksi &nbsp;|&nbsp; Subtotal {{ format_rupiah($r['subtotal']) }}</p>
-            <p class="panel-sub">TOTAL DATA = baris di dalam file · TOTAL PESANAN = pesanan unik yang disentuh file ini · TOTAL ITEM = jumlah produk/item dari pesanan-pesanan itu (1 pesanan bisa berisi beberapa item)</p>
         </div>
         <div class="panel-actions">
             @if ($files->isNotEmpty())
