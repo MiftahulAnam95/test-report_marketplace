@@ -301,6 +301,19 @@ Waktu render halaman setelah 5.200 pesanan (SQLite, 1 proses):
    untuk query opsi filter + urutan terbaru. Benchmark dataset sintetis
    240.000 pesanan (±360.000 item, SQLite): halaman Detail ±2,0 dtk → **±0,4 dtk**
    dengan bytes respons identik.
+7. Fungsi **hapus** (`ImportFileDeleter` & `ImportPeriodDeleter`): ditulis ulang
+   set-based. Cara lama memutar query per pesanan (`find` + 2× `SUM` + `save` +
+   `FinanceService::sync()` per pesanan, plus satu query event per pesanan saat
+   mengembalikan status file pendukung, dan Hapus Periode memanggil deleter
+   per file berurutan). Kini: penghapusan per batch 5.000 baris
+   (`ChunkedDeletes`), pengembalian status pendukung dengan satu query join +
+   `UPDATE ... CASE`, dan hitung ulang pesanan bertahan dengan agregat
+   terkelompok + `FinanceService::syncMany()`; Hapus Periode beroperasi atas
+   seluruh file periode sekaligus (bukan per file). Semantik penghapusan tidak
+   berubah (pesanan eksklusif, item terakhir disentuh, pengembalian status
+   Cancel/Failed, sapuan partition, pesan counts). Benchmark SQLite
+   (10.500 pesanan, sandbox): hapus periode 12,0 → **0,96 dtk**, hapus file
+   Cancel 4,2 → **0,27 dtk**, hapus file Order.all 7,9 → **1,85 dtk**.
 
 **Catatan kinerja di MySQL (dependensi lingkungan):** benchmark di atas berjalan
 di SQLite dalam sandbox tanpa MySQL, sehingga `EXPLAIN` MySQL belum dapat diukur.

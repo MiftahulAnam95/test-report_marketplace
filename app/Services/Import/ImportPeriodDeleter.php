@@ -5,7 +5,7 @@ namespace App\Services\Import;
 use App\Models\ImportFile;
 use App\Models\SalesOrder;
 use App\Models\SalesReturn;
-use App\Services\Transaction\FinanceService;
+use App\Support\ActivityLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -21,13 +21,20 @@ use Illuminate\Support\Facades\Storage;
  * termasuk yang sempat disentuh file pendukung periode yang sama atau
  * file periode lain. Inilah yang membuat "hapus 1 periode" benar-benar
  * bersih, bukan hanya file yang diklik.
+ *
+ * Implementasi: seluruh langkah dilakukan set-based untuk periode
+ * sebagai satu kesatuan (penghapusan per batch atas daftar id file
+ * periode, pengembalian status file pendukung secara massal, sapuan
+ * partition, lalu hitung ulang pesanan bertahan lewat
+ * `ImportFileDeleter::recomputeSurvivors()`). Cara lama — memanggil
+ * deleter per file yang di dalamnya berputar per pesanan — membuat
+ * hapus periode berisikan puluhan ribu query dan terasa sangat lama.
  */
 class ImportPeriodDeleter
 {
-    public function __construct(
-        private readonly ImportFileDeleter $fileDeleter,
-        private readonly FinanceService $finance,
-    ) {}
+    use ChunkedDeletes;
+
+    public function __construct(private readonly ImportFileDeleter $fileDeleter) {}
 
     /**
      * @return array{files:int, orders:int, returns:int}
@@ -51,65 +58,127 @@ class ImportPeriodDeleter
             ->orderBy('id')
             ->get();
 
-        $counts = ['files' => 0, 'orders' => 0, 'returns' => 0];
+        $scopeIds = $scopeFiles->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $cancelIds = $scopeFiles->where('file_type', 'cancel')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $failedIds = $scopeFiles->where('file_type', 'failed_delivery')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        $counts = ['files' => $scopeFiles->count(), 'orders' => 0, 'returns' => 0];
         $physical = []; // [disk, path] yang dihapus setelah commit
-
-        DB::transaction(function () use ($scopeFiles, $file, $year, $month, $periodStart, $periodEnd, &$counts, &$physical): void {
-            foreach ($scopeFiles as $scopeFile) {
-                if ($scopeFile->stored_path) {
-                    $physical[] = [$scopeFile->storageDiskName(), $scopeFile->stored_path];
-                }
-                // Hapus per file (termasuk data transaksinya) tanpa berkas
-                // fisik dulu — berkas dibuang setelah seluruh periode commit.
-                $this->fileDeleter->delete($scopeFile, deletePhysical: false);
-                $counts['files']++;
+        foreach ($scopeFiles as $scopeFile) {
+            if ($scopeFile->stored_path) {
+                $physical[] = [$scopeFile->storageDiskName(), $scopeFile->stored_path];
             }
+        }
 
-            // Sapu return berdasarkan partition periode (termasuk return yang
-            // file asalnya periode lain tetapi pesanannya masuk periode ini).
-            $linkedOrderIds = SalesReturn::query()
-                ->where('shop_id', $file->shop_id)
+        // Sapuan partition: return bulan periode (termasuk return yang
+        // file asalnya periode lain tetapi pesanannya masuk periode ini).
+        $returnSweep = function ($q) use ($file, $year, $month, $periodStart, $periodEnd) {
+            return $q->where('shop_id', $file->shop_id)
                 ->where('marketplace_account_id', $file->marketplace_account_id)
-                ->where(function ($q) use ($year, $month, $periodStart, $periodEnd): void {
-                    $q->where(fn ($q2) => $q2->where('partition_year', $year)->where('partition_month', $month))
+                ->where(function ($w) use ($year, $month, $periodStart, $periodEnd): void {
+                    $w->where(fn ($q2) => $q2->where('partition_year', $year)->where('partition_month', $month))
                         ->orWhere(fn ($q2) => $q2->whereNull('partition_year')
                             ->where(fn ($q3) => $q3->whereBetween('order_created_at', [$periodStart, $periodEnd])
                                 ->orWhere(fn ($q4) => $q4->whereNull('order_created_at')->whereBetween('refund_completed_at', [$periodStart, $periodEnd]))));
-                })
-                ->whereNotNull('sales_order_id')
-                ->pluck('sales_order_id');
+                });
+        };
 
-            $counts['returns'] = SalesReturn::query()
-                ->where('shop_id', $file->shop_id)
+        // Sapuan partition: pesanan bulan periode beserta cascade-nya
+        // (item, keuangan transaksi, event).
+        $orderSweep = function ($q) use ($file, $year, $month, $periodStart, $periodEnd) {
+            return $q->where('shop_id', $file->shop_id)
                 ->where('marketplace_account_id', $file->marketplace_account_id)
-                ->where(function ($q) use ($year, $month, $periodStart, $periodEnd): void {
-                    $q->where(fn ($q2) => $q2->where('partition_year', $year)->where('partition_month', $month))
-                        ->orWhere(fn ($q2) => $q2->whereNull('partition_year')
-                            ->where(fn ($q3) => $q3->whereBetween('order_created_at', [$periodStart, $periodEnd])
-                                ->orWhere(fn ($q4) => $q4->whereNull('order_created_at')->whereBetween('refund_completed_at', [$periodStart, $periodEnd]))));
-                })
-                ->delete();
-
-            // Sapu pesanan berdasarkan partition periode beserta cascade-nya
-            // (item, keuangan transaksi, event).
-            $counts['orders'] = SalesOrder::query()
-                ->where('shop_id', $file->shop_id)
-                ->where('marketplace_account_id', $file->marketplace_account_id)
-                ->where(function ($q) use ($year, $month, $periodStart, $periodEnd): void {
-                    $q->where(fn ($q2) => $q2->where('partition_year', $year)->where('partition_month', $month))
+                ->where(function ($w) use ($year, $month, $periodStart, $periodEnd): void {
+                    $w->where(fn ($q2) => $q2->where('partition_year', $year)->where('partition_month', $month))
                         ->orWhere(fn ($q2) => $q2->whereNull('partition_year')
                             ->whereBetween('order_created_at', [$periodStart, $periodEnd]));
-                })
-                ->delete();
+                });
+        };
 
-            // Pesanan bertahan yang sempat terhubung ke return yang disapu
-            // (partition berbeda) — keuangan dihitung ulang.
-            foreach ($linkedOrderIds->unique() as $orderId) {
-                $order = SalesOrder::query()->find($orderId);
-                if ($order !== null) {
-                    $this->finance->sync($order);
-                }
+        DB::transaction(function () use ($scopeFiles, $scopeIds, $cancelIds, $failedIds, $file, $returnSweep, $orderSweep, &$counts): void {
+            /** @var array<int, true> $affected pesanan yang perlu dihitung ulang bila bertahan */
+            $affected = [];
+
+            // Pesanan bertahan yang terhubung ke return partition periode
+            // (termasuk return dari file periode lain) — keuangan dihitung ulang.
+            $linkedQuery = SalesReturn::query()->whereNotNull('sales_order_id');
+            $returnSweep($linkedQuery);
+            $linkedOrderIds = $linkedQuery->pluck('sales_order_id');
+            foreach ($linkedOrderIds as $oid) {
+                $affected[(int) $oid] = true;
             }
+
+            // Return yang hanya berasal dari file-file periode ini.
+            $exclusiveReturnOrderIds = SalesReturn::query()
+                ->whereIn('first_import_file_id', $scopeIds)
+                ->whereIn('last_import_file_id', $scopeIds)
+                ->whereColumn('first_import_file_id', 'last_import_file_id')
+                ->whereNotNull('sales_order_id')
+                ->pluck('sales_order_id');
+            foreach ($exclusiveReturnOrderIds as $oid) {
+                $affected[(int) $oid] = true;
+            }
+            $this->deleteChunked('sales_returns', fn ($q) => $q
+                ->whereIn('first_import_file_id', $scopeIds)
+                ->whereIn('last_import_file_id', $scopeIds)
+                ->whereColumn('first_import_file_id', 'last_import_file_id'));
+
+            // Item yang terakhir disentuh file-file periode ini (termasuk
+            // pada pesanan bersama yang bertahan dari periode lain).
+            $itemOrderIds = DB::table('sales_order_items')
+                ->whereIn('last_import_file_id', $scopeIds)
+                ->distinct()
+                ->pluck('sales_order_id');
+            foreach ($itemOrderIds as $oid) {
+                $affected[(int) $oid] = true;
+            }
+            $this->deleteChunked('sales_order_items', fn ($q) => $q->whereIn('last_import_file_id', $scopeIds));
+
+            // Pesanan eksklusif file-file periode ini (hanya untuk
+            // pengecualian pengembalian status pendukung).
+            $exclusiveOrderIds = SalesOrder::query()
+                ->whereIn('first_import_file_id', $scopeIds)
+                ->whereIn('last_import_file_id', $scopeIds)
+                ->whereColumn('first_import_file_id', 'last_import_file_id')
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+
+            // File pendukung periode: kembalikan status pesanan yang
+            // terakhir disentuhnya (sebelum event periode ikut dihapus).
+            foreach ($this->fileDeleter->revertSupportingStatuses($cancelIds, $failedIds, $exclusiveOrderIds) as $oid) {
+                $affected[$oid] = true;
+            }
+
+            // Event yang tercatat dari file-file periode ini.
+            $this->deleteChunked('sales_order_events', fn ($q) => $q->whereIn('import_file_id', $scopeIds));
+
+            // Pesanan eksklusif file-file periode ini (cascade item/keuangan/event).
+            $this->deleteChunked('sales_orders', fn ($q) => $q
+                ->whereIn('first_import_file_id', $scopeIds)
+                ->whereIn('last_import_file_id', $scopeIds)
+                ->whereColumn('first_import_file_id', 'last_import_file_id'));
+
+            // Sapu return & pesanan berdasarkan partition periode.
+            // (Jumlah inilah yang dilaporkan pada pesan hasil hapus.)
+            $counts['returns'] = $this->deleteChunked('sales_returns', $returnSweep);
+            $counts['orders'] = $this->deleteChunked('sales_orders', $orderSweep);
+
+            // Record import periode: staging, error, job.
+            $this->deleteChunked('import_staging_rows', fn ($q) => $q->whereIn('import_file_id', $scopeIds));
+            $this->deleteChunked('import_errors', fn ($q) => $q->whereIn('import_file_id', $scopeIds));
+            $this->deleteChunked('import_jobs', fn ($q) => $q->whereIn('import_file_id', $scopeIds));
+
+            // Terakhir: file periode dihapus (FK nullOnDelete menormalkan
+            // sisa referensi first/last_import_file_id pada baris yang bertahan).
+            DB::table('import_files')->whereIn('id', $scopeIds)->delete();
+
+            foreach ($scopeFiles as $scopeFile) {
+                ActivityLogger::log('data_change', 'Menghapus record import #'.$scopeFile->id.' ('.$scopeFile->original_name.') beserta data transaksi yang berasal darinya.', ImportFile::class, $scopeFile->id);
+            }
+
+            // Pesanan bertahan yang terdampak: hitung ulang ringkasan + keuangan.
+            $this->fileDeleter->recomputeSurvivors(array_keys($affected));
         });
 
         foreach ($physical as [$diskName, $path]) {
