@@ -66,7 +66,6 @@
                 @endforeach
             </select>
         </form>
-        <p class="small-mkt text-muted-mkt mb-3">Angka besar = jumlah pesanan bulan itu · ✓ = pesanan selesai · ✕ = batal/gagal kirim · sisanya masih proses/belum final · (n file) = file terupload bulan itu</p>
         <div class="months-wrap">
             <button class="months-btn" type="button" id="monthsPrev" aria-label="Geser daftar bulan ke kiri" disabled>‹</button>
             <div class="months-track" id="monthsTrack">
@@ -80,7 +79,7 @@
                             @if ($d['has_orders'])
                                 <span class="month-line">
                                     <span class="month-dot ok"><x-icon name="check" /></span>
-                                    <span class="month-num">{{ format_angka($d['orders']) }}</span><span style="font-size:11px;font-weight:600;color:#6b7a90">pesanan</span>
+                                    <span class="month-num">{{ format_angka($d['orders']) }}</span><span style="font-size:13px;font-weight:600;color:#6b7a90">pesanan</span>
                                 </span>
                                 <span class="month-files">({{ $d['files'] }} file)</span>
                                 <span class="month-grid-2">
