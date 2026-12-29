@@ -288,6 +288,19 @@ Waktu render halaman setelah 5.200 pesanan (SQLite, 1 proses):
    200 baris (`whereIn(...)->update(...)`), bukan satu UPDATE per baris.
 5. Progress kini menyertakan **`eta_seconds`** (dihitung dari laju nyata
    `processed_rows / waktu berjalan`) dan ditampilkan di halaman detail import.
+6. Halaman **Detail Rekap File** (`RecapFileController::transactions()`): daftar
+   transaksi kini diambil lewat query builder (stdClass, bukan hidrasi model
+   Eloquent) dengan hanya kolom yang ditampilkan view; item tidak lagi
+   di-eager-load seluruhnya — view hanya butuh item pertama + jumlah item
+   ("+n item lain"), jadi keduanya diambil lewat agregat `COUNT(*)`/`MIN(id)`
+   per chunk 1.000 pesanan; tanggal diformat dengan operasi string (nama bulan
+   tetap mengikuti locale aplikasi); filter marketplace memakai daftar id akun
+   (`whereIn`) alih-alih `whereHas` berkorelasi. Migrasi `000011` menambah
+   covering index `(shop_id, order_created_at, shipping_option)`,
+   `(shop_id, order_created_at, payment_method)`, dan `(shop_id, order_created_at)`
+   untuk query opsi filter + urutan terbaru. Benchmark dataset sintetis
+   240.000 pesanan (±360.000 item, SQLite): halaman Detail ±2,0 dtk → **±0,4 dtk**
+   dengan bytes respons identik.
 
 **Catatan kinerja di MySQL (dependensi lingkungan):** benchmark di atas berjalan
 di SQLite dalam sandbox tanpa MySQL, sehingga `EXPLAIN` MySQL belum dapat diukur.

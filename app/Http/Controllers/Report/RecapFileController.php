@@ -14,6 +14,7 @@ use App\Support\ActivityLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -183,16 +184,33 @@ class RecapFileController extends Controller
         $fileId = $selectedFile !== null ? (int) $selectedFile->id : 0;
 
         $endExclusive = CarbonImmutable::parse($periodEnd)->addDay()->format('Y-m-d').' 00:00:00';
-        $query = SalesOrder::query()
-            ->with(['items:id,sales_order_id,product_name,sku,variation,quantity,subtotal,price_after_discount,last_import_file_id'])
+        // Filter marketplace memakai daftar id akun (ter-cache di ReportFilter)
+        // alih-alih whereHas berkorelasi per baris.
+        $reportFilter = new ReportFilter($shopId, $shopCode, $year, $month, null, null, $marketplace);
+
+        // Daftar transaksi diambil lewat query builder (stdClass, tanpa
+        // hidrasi model Eloquent) dan hanya kolom yang ditampilkan view.
+        // Item tidak di-eager-load seluruhnya — view hanya memakai item
+        // pertama + jumlah item per pesanan (agregat di bawah).
+        $query = DB::table('sales_orders')
+            ->select([
+                'id', 'marketplace_order_no', 'tracking_no', 'shipping_option',
+                'order_created_at', 'payment_method', 'product_count', 'subtotal',
+                'buyer_username', 'city', 'province', 'order_completed_at',
+            ])
             ->where('order_created_at', '>=', $periodStart.' 00:00:00')
             ->where('order_created_at', '<', $endExclusive)
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
-            ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)))
+            ->tap(fn ($q) => $reportFilter->applyMarketplace($q))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->when($shipping !== '', fn ($q) => $q->where('shipping_option', $shipping))
             ->when($payment !== '', fn ($q) => $q->where('payment_method', $payment))
-            ->when($fileId > 0, fn ($q) => $q->whereHas('items', fn ($i) => $i->where('last_import_file_id', $fileId)));
+            ->when($fileId > 0, fn ($q) => $q->whereExists(function ($sub) use ($fileId): void {
+                $sub->select(DB::raw(1))
+                    ->from('sales_order_items')
+                    ->whereColumn('sales_order_items.sales_order_id', 'sales_orders.id')
+                    ->where('sales_order_items.last_import_file_id', $fileId);
+            }));
 
         if ($search !== '') {
             $like = '%'.addcslashes($search, '%_\\').'%';
@@ -200,19 +218,68 @@ class RecapFileController extends Controller
                 $q->where('marketplace_order_no', 'like', $like)
                     ->orWhere('buyer_username', 'like', $like)
                     ->orWhere('tracking_no', 'like', $like)
-                    ->orWhereHas('items', fn ($i) => $i->where('product_name', 'like', $like)->orWhere('sku', 'like', $like));
+                    ->orWhereExists(function ($sub) use ($like): void {
+                        $sub->select(DB::raw(1))
+                            ->from('sales_order_items')
+                            ->whereColumn('sales_order_items.sales_order_id', 'sales_orders.id')
+                            ->where(function ($s) use ($like): void {
+                                $s->where('sales_order_items.product_name', 'like', $like)
+                                    ->orWhere('sales_order_items.sku', 'like', $like);
+                            });
+                    });
             });
         }
 
         $orders = $query->orderByDesc('order_created_at')->orderByDesc('id')->limit(5000)->get();
 
+        // View hanya menampilkan item pertama tiap pesanan beserta jumlah
+        // itemnya ("+n item lain"), jadi tidak perlu me-load seluruh item
+        // sebagai model. Ambil agregat jumlah + item pertama (MIN id) per
+        // pesanan lewat query builder ringan, per chunk 1.000 pesanan.
+        if ($orders->isNotEmpty()) {
+            $countsByOrder = [];
+            $firstByOrder = [];
+            foreach (array_chunk($orders->pluck('id')->all(), 1000) as $chunkIds) {
+                $counts = DB::table('sales_order_items')
+                    ->whereIn('sales_order_id', $chunkIds)
+                    ->selectRaw('sales_order_id, COUNT(*) as c')
+                    ->groupBy('sales_order_id')
+                    ->pluck('c', 'sales_order_id');
+                foreach ($counts as $orderId => $count) {
+                    $countsByOrder[(int) $orderId] = (int) $count;
+                }
+
+                $firstIds = DB::table('sales_order_items')
+                    ->whereIn('sales_order_id', $chunkIds)
+                    ->selectRaw('MIN(id) as fid, sales_order_id')
+                    ->groupBy('sales_order_id')
+                    ->pluck('fid');
+                if ($firstIds->isNotEmpty()) {
+                    $firstItems = DB::table('sales_order_items')
+                        ->whereIn('id', $firstIds->all())
+                        ->get(['sales_order_id', 'product_name', 'sku', 'variation', 'price_after_discount']);
+                    foreach ($firstItems as $firstItem) {
+                        $firstByOrder[(int) $firstItem->sales_order_id] = $firstItem;
+                    }
+                }
+            }
+
+            foreach ($orders as $order) {
+                $order->items_count = $countsByOrder[$order->id] ?? 0;
+                $first = $firstByOrder[$order->id] ?? null;
+                $order->items = collect($first !== null ? [$first] : []);
+                $order->order_created_at = $this->formatDetailDate($order->order_created_at);
+                $order->order_completed_at = $this->formatDetailDate($order->order_completed_at);
+            }
+        }
+
         // Opsi filter metode (scope periode+toko+marketplace saja, tanpa status/q/file
         // agar pilihan tetap stabil saat filter lain berubah).
-        $optionQuery = fn () => SalesOrder::query()
+        $optionQuery = fn () => DB::table('sales_orders')
             ->where('order_created_at', '>=', $periodStart.' 00:00:00')
             ->where('order_created_at', '<', $endExclusive)
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
-            ->when($marketplace !== null, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('marketplace', $marketplace)));
+            ->tap(fn ($q) => $reportFilter->applyMarketplace($q));
         $shippings = (clone $optionQuery())
             ->whereNotNull('shipping_option')->where('shipping_option', '!=', '')
             ->distinct()->orderBy('shipping_option')->pluck('shipping_option')
@@ -362,6 +429,34 @@ class RecapFileController extends Controller
         $filename = 'rekap_file_'.($shopCode ?: 'semua').'_'.($marketplace ?: 'semua').'_'.sprintf('%04d%02d', $year, $month).'_'.date('Ymd_His').'.xlsx';
 
         return $exporter->download([$summarySheet, $fileSheet, $orderSheet], $filename);
+    }
+
+    /**
+     * Format tanggal dari DB ('Y-m-d H:i:s') menjadi 'd M Y H:i'
+     * (persis seperti format Carbon sebelumnya, termasuk singkatan bulan
+     * sesuai locale aplikasi) memakai operasi string — menghindari
+     * pembuatan objek tanggal per baris untuk ribuan pesanan.
+     */
+    private function formatDetailDate(?string $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        // Nama bulan diambil dari Carbon sekali per proses agar singkatan
+        // mengikuti locale aplikasi persis seperti ->format('d M Y H:i').
+        static $months = null;
+        if ($months === null) {
+            $months = [];
+            for ($m = 1; $m <= 12; $m++) {
+                $months[$m] = CarbonImmutable::create(2000, $m, 1)->format('M');
+            }
+        }
+        $month = (int) substr($value, 5, 2);
+        if ($month < 1 || $month > 12) {
+            return null;
+        }
+
+        return substr($value, 8, 2).' '.$months[$month].' '.substr($value, 0, 4).' '.substr($value, 11, 5);
     }
 
     private function latestYearWithData(array $years, ?int $shopId, ?string $marketplace = null): ?int

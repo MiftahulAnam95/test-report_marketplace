@@ -122,13 +122,13 @@
                             <td class="mono">{{ $o->marketplace_order_no }}</td>
                             <td class="mono">{{ $o->tracking_no ?? '-' }}</td>
                             <td>{{ $o->shipping_option ?? '-' }}</td>
-                            <td>{{ $o->order_created_at?->format('d M Y H:i') ?? '-' }}</td>
+                            <td>{{ $o->order_created_at ?? '-' }}</td>
                             <td>{{ $o->payment_method ?? '-' }}</td>
                             <td class="small">
                                 @if ($firstItem !== null)
                                     <div>{{ \Illuminate\Support\Str::limit($firstItem->product_name, 46) }}</div>
-                                    @if ($o->items->count() > 1)
-                                        <div class="text-muted-mkt">+{{ $o->items->count() - 1 }} item lain</div>
+                                    @if ($o->items_count > 1)
+                                        <div class="text-muted-mkt">+{{ $o->items_count - 1 }} item lain</div>
                                     @endif
                                 @else
                                     -
@@ -142,7 +142,7 @@
                             <td>{{ $o->buyer_username ?? '-' }}</td>
                             <td>{{ $o->city ?? '-' }}</td>
                             <td>{{ $o->province ?? '-' }}</td>
-                            <td>{{ $o->order_completed_at?->format('d M Y H:i') ?? '-' }}</td>
+                            <td>{{ $o->order_completed_at ?? '-' }}</td>
                         </tr>
                     @empty
                         <tr class="empty-row"><td colspan="15">Tidak ada transaksi yang cocok dengan filter/pencarian.</td></tr>
