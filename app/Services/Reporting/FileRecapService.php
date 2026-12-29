@@ -3,11 +3,7 @@
 namespace App\Services\Reporting;
 
 use App\Models\ImportFile;
-use App\Models\ImportPeriod;
-use App\Models\ImportStagingRow;
 use App\Models\MarketplaceAccount;
-use App\Models\SalesOrder;
-use App\Models\SalesOrderItem;
 use App\Models\Shop;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +14,22 @@ use Illuminate\Support\Facades\DB;
  */
 class FileRecapService
 {
+    /**
+     * Cache per-request: satu halaman bisa meminta ringkasan/daftar tahun yang
+     * sama berkali-kali (mis. memilih tahun terbaru lalu mengisi overview).
+     * Instance service dibuat baru per request oleh container, jadi cache ini
+     * tidak pernah menyeberangi request.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private array $overviewCache = [];
+
+    /** @var array<string, array<int, int>> */
+    private array $yearsCache = [];
+
+    /** @var array<string, int|null> */
+    private array $latestMonthCache = [];
+
     public function __construct(private readonly SalesReportService $sales) {}
 
     /**
@@ -27,6 +39,11 @@ class FileRecapService
      */
     public function yearOverview(int $year, ?int $shopId = null, ?string $marketplace = null): array
     {
+        $cacheKey = json_encode([$year, $shopId, $marketplace]);
+        if (isset($this->overviewCache[$cacheKey])) {
+            return $this->overviewCache[$cacheKey];
+        }
+
         $monthExpr = ReportFilter::monthSql('order_created_at');
         $orderRows = DB::table('sales_orders')
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
@@ -114,16 +131,23 @@ class FileRecapService
         $totals['cancelled_pct'] = $totals['orders'] > 0 ? round($totals['cancelled'] / $totals['orders'] * 100, 1) : 0.0;
         $totals['failed_pct'] = $totals['orders'] > 0 ? round($totals['failed_delivery'] / $totals['orders'] * 100, 1) : 0.0;
 
-        return [
+        $result = [
             'months' => $months,
             'totals' => $totals,
             'years' => $this->availableYears($shopId, $marketplace),
         ];
+
+        return $this->overviewCache[$cacheKey] = $result;
     }
 
     /** @return array<int, int> */
     public function availableYears(?int $shopId = null, ?string $marketplace = null): array
     {
+        $cacheKey = json_encode([$shopId, $marketplace]);
+        if (isset($this->yearsCache[$cacheKey])) {
+            return $this->yearsCache[$cacheKey];
+        }
+
         $years = [];
         try {
             $accountIds = null;
@@ -151,7 +175,7 @@ class FileRecapService
         $years = array_values(array_unique(array_filter($years, fn ($y) => $y >= 2000 && $y <= 2100)));
         sort($years);
 
-        return $years;
+        return $this->yearsCache[$cacheKey] = $years;
     }
 
     /** Daftar file (semua jenis) pada periode satu bulan. */
@@ -172,57 +196,53 @@ class FileRecapService
      * pesanan yang disentuh file (dari baris staging yang diterapkan),
      * jumlah item pesanan-pesanan itu, dan total nilainya.
      *
+     * Dihitung murni di SQL: nomor pesanan diambil dari kolom
+     * import_staging_rows.order_no (diisi saat staging ditulis dan di-backfill
+     * oleh migrasi), dideduplikasi per file, lalu di-join ke pesanan & itemnya.
+     * Tidak ada normalized_json yang ditarik ke PHP, berapa pun barisnya.
+     *
      * @param  iterable<ImportFile>  $files
      * @return array<int, array{orders: int, items: int, amount: float}>
      */
     public function fileStats(iterable $files): array
     {
         $stats = [];
-        $byId = [];
+        $fileIds = [];
         foreach ($files as $file) {
             $stats[$file->id] = ['orders' => 0, 'items' => 0, 'amount' => 0.0];
-            $byId[$file->id] = $file;
+            $fileIds[] = $file->id;
         }
-        if ($byId === []) {
+        if ($fileIds === []) {
             return $stats;
         }
 
-        // Nomor pesanan per file dari baris staging yang berhasil diterapkan
-        // (berlaku untuk semua jenis file: order_all, cancel, return, failed).
-        $orderNos = [];
-        $staging = ImportStagingRow::query()
-            ->whereIn('import_file_id', array_keys($byId))
+        // Satu query untuk semua file: pasangan (file, order_no) unik dari
+        // staging applied → pesanan yang cocok (toko + akun + nomor) → itemnya.
+        $distinctTouched = DB::table('import_staging_rows')
+            ->select(['import_file_id', 'order_no'])
+            ->whereIn('import_file_id', $fileIds)
             ->where('status', 'applied')
-            ->get(['import_file_id', 'normalized_json']);
-        foreach ($staging as $row) {
-            $normalized = is_array($row->normalized_json)
-                ? $row->normalized_json
-                : json_decode((string) $row->normalized_json, true);
-            $no = is_array($normalized) ? ($normalized['order_no'] ?? null) : null;
-            if (is_string($no) && $no !== '') {
-                $orderNos[$row->import_file_id][$no] = true;
-            }
-        }
-        unset($staging);
+            ->whereNotNull('order_no')
+            ->where('order_no', '!=', '')
+            ->distinct();
 
-        foreach ($orderNos as $fileId => $nos) {
-            $file = $byId[$fileId] ?? null;
-            if ($file === null) {
-                continue;
-            }
-            $orderIds = SalesOrder::query()
-                ->where('shop_id', $file->shop_id)
-                ->where('marketplace_account_id', $file->marketplace_account_id)
-                ->whereIn('marketplace_order_no', array_keys($nos))
-                ->pluck('id');
-            if ($orderIds->isEmpty()) {
-                continue;
-            }
-            $items = SalesOrderItem::query()->whereIn('sales_order_id', $orderIds);
-            $stats[$fileId] = [
-                'orders' => $orderIds->count(),
-                'items' => (int) (clone $items)->count(),
-                'amount' => (float) (clone $items)->sum('subtotal'),
+        $rows = DB::table($distinctTouched, 'touched')
+            ->join('import_files as f', 'f.id', '=', 'touched.import_file_id')
+            ->join('sales_orders as o', function ($join): void {
+                $join->on('o.shop_id', '=', 'f.shop_id')
+                    ->on('o.marketplace_account_id', '=', 'f.marketplace_account_id')
+                    ->on('o.marketplace_order_no', '=', 'touched.order_no');
+            })
+            ->leftJoin('sales_order_items as i', 'i.sales_order_id', '=', 'o.id')
+            ->groupBy('touched.import_file_id')
+            ->selectRaw('touched.import_file_id as file_id, COUNT(DISTINCT o.id) as orders, COUNT(i.id) as items, COALESCE(SUM(i.subtotal), 0) as amount')
+            ->get();
+
+        foreach ($rows as $row) {
+            $stats[(int) $row->file_id] = [
+                'orders' => (int) $row->orders,
+                'items' => (int) $row->items,
+                'amount' => (float) $row->amount,
             ];
         }
 
@@ -246,15 +266,37 @@ class FileRecapService
     /** Bulan terakhir yang punya data (file atau transaksi) pada tahun tersebut; null bila tidak ada. */
     public function latestMonthWithData(int $year, ?int $shopId = null, ?string $marketplace = null): ?int
     {
-        $overview = $this->yearOverview($year, $shopId, $marketplace);
-        $latest = null;
-        foreach ($overview['months'] as $m => $data) {
-            if ($data['has_data']) {
-                $latest = $m;
-            }
+        $cacheKey = json_encode([$year, $shopId, $marketplace]);
+        if (array_key_exists($cacheKey, $this->latestMonthCache)) {
+            return $this->latestMonthCache[$cacheKey];
         }
 
-        return $latest;
+        $accountIds = null;
+        if ($marketplace !== null) {
+            $accountIds = MarketplaceAccount::query()->where('marketplace', $marketplace)->pluck('id')->map(fn ($i) => (int) $i)->all();
+        }
+
+        // Dua agregasi MAX ringan (bukan overview 12 bulan penuh): bulan
+        // pesanan terakhir dalam tahun itu dan bulan periode file terakhir.
+        $orderMonth = DB::table('sales_orders')
+            ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
+            ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
+            ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->when($accountIds !== null, fn ($q) => $q->whereIn('marketplace_account_id', $accountIds))
+            ->selectRaw('MAX('.ReportFilter::monthSql('order_created_at').') as m')
+            ->value('m');
+
+        $fileMonth = ImportFile::query()
+            ->join('import_periods as p', 'p.id', '=', 'import_files.import_period_id')
+            ->where('p.year', $year)
+            ->when($shopId !== null, fn ($q) => $q->where('import_files.shop_id', $shopId))
+            ->when($accountIds !== null, fn ($q) => $q->whereIn('import_files.marketplace_account_id', $accountIds))
+            ->max('p.month');
+
+        $candidates = array_filter([(int) ($orderMonth ?? 0), (int) ($fileMonth ?? 0)]);
+        $latest = $candidates !== [] ? max($candidates) : null;
+
+        return $this->latestMonthCache[$cacheKey] = $latest;
     }
 
     /**

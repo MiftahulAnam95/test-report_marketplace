@@ -157,6 +157,27 @@ aplikasi utama.
   Benchmark sandbox (8000 baris Order.all, SQLite in-memory): ±60 detik →
   ±30 detik. Angka di mesin nyata (MySQL/XAMPP) berbeda, tetapi arah dan
   urutan besarnya sama; keuntungan transaksi chunk terutama terasa di MySQL.
+- **Kecepatan load data (skema big data, migrasi `000010`)**: halaman laporan
+  tidak lagi menghitung ulang agregat yang sama dalam satu request, dan
+  statistik per file tidak lagi menarik `normalized_json` staging ke PHP:
+  - `import_staging_rows.order_no` disalin dari JSON saat baris ditulis
+    (backfill migrasi untuk baris lama). `fileStats()` menjadi **satu query
+    SQL** — pasangan `(file, order_no)` unik dari staging `applied` di-join ke
+    pesanan & itemnya — menggantikan pola muat-seluruh-staging + decode JSON
+    per baris + query terpisah per file.
+  - Covering index sesuai pola filter laporan:
+    `sales_orders(shop_id, marketplace_account_id, order_created_at, status, subtotal, product_count)`
+    dan pasangan terbaliknya (marketplace dulu), indeks sejenis di
+    `sales_returns`, `sales_order_items(last_import_file_id, sales_order_id, subtotal)`,
+    serta `import_files(shop_id, standard_name, created_at)` untuk modal History.
+    Agregasi dashboard/rekap cukup membaca index.
+  - `FileRecapService` meng-cache hasil `yearOverview`/`availableYears`/
+    `latestMonthWithData` per request, dan `latestMonthWithData` kini dua
+    query `MAX(...)` ringan (sebelumnya membangun overview 12 bulan penuh,
+    dipanggil berulang kali saat halaman memilih tahun/bulan terbaru).
+    `SalesReportService::monthlyTrendForYear` juga di-cache per request.
+  Benchmark sandbox (240.000 pesanan, SQLite in-memory): halaman Rekap Per
+  File ±2,6–3,0 detik → ±0,8 detik (request pertama) / ±0,12 detik (hangat).
 
 ## Skema database (MySQL `test_report_marketplace`)
 
@@ -167,7 +188,7 @@ aplikasi utama.
 `transaction_financials`, `tax_configurations`, `settlement_entries`, `settings`,
 `jobs`, `failed_jobs`, `cache`, `sessions`.
 
-Migrasi: `database/migrations/2026_01_01_000001..000007_*.php` + `2026_12_28_000008_add_storage_lifecycle_to_import_files.php` (kolom lifecycle storage + backfill versi aktif per kunci alami; pemindahan fisik file lama lewat `imports:organize-storage`) + `2026_12_28_000009_add_partition_routing_and_archive_tables.php` (kolom `partition_year/month` + backfill dari tanggal/relasi lama, tabel `*_archive` per entitas tanpa FK ke tabel panas, registry `archive_year_runs`, dan `import_files.archived_at`).
+Migrasi: `database/migrations/2026_01_01_000001..000007_*.php` + `2026_12_28_000008_add_storage_lifecycle_to_import_files.php` (kolom lifecycle storage + backfill versi aktif per kunci alami; pemindahan fisik file lama lewat `imports:organize-storage`) + `2026_12_28_000009_add_partition_routing_and_archive_tables.php` (kolom `partition_year/month` + backfill dari tanggal/relasi lama, tabel `*_archive` per entitas tanpa FK ke tabel panas, registry `archive_year_runs`, dan `import_files.archived_at`) + `2026_12_28_000010_add_bigdata_performance_indexes.php` (kolom `import_staging_rows.order_no` + backfill dari `normalized_json`, covering index pola laporan di `sales_orders`/`sales_returns`, index item per file asal, dan index history file).
 Seeder: `ShopMarketplaceSeeder` (toko/akun dari config, idempoten), `UserSeeder`.
 
 ## Pengujian
@@ -187,7 +208,7 @@ perbandingan periode, ETA progress.
 
 ### Hasil tes otomatis
 
-- **158 tes, 1464 assertion — OK** (±32 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
+- **159 tes, 1470 assertion — OK** (±40 detik), PHPUnit 11.5 / PHP 8.4 (runtime uji
   sandbox), SQLite in-memory. Di XAMPP (PHP 8.2) perintahnya sama: `php artisan test`.
 - Berkas tes & fokusnya:
 
@@ -207,6 +228,7 @@ perbandingan periode, ETA progress.
 | `tests/Feature/ReportingTest.php` | ringkasan status internal, filter toko & rentang tanggal, tren 12 bulan, status, produk, customer, rekap per customer (paginasi/sort/cari/detail), rekap per file, ekspor Excel/CSV |
 | `tests/Feature/RecapFileDeleteTest.php` | **Hapus Periode** di Rekap Per File: satu periode utuh (Order.all + Cancel + Return) terhapus bersih termasuk pesanan yang sempat disentuh file pendukung, periode/toko lain aman, tombol tampil untuk Admin Operasional dan Staff terlarang (403). Penghapusan satu file dari Hasil Parsing: pesanan eksklusif ikut hilang, pesanan bersama dipertahankan + subtotal terhitung ulang, hapus Return menghitung ulang refund, hapus Cancel mengembalikan status |
 | `tests/Feature/ImportShowBackToRecapTest.php` | link **Kembali ke Rekap Per File** (`page-back`, disamakan dengan halaman Detail Rekap File) di halaman detail Hasil Parsing selalu tampil di semua status file (completed/processing/queued/failed) dan mengarah ke rekap periode file tersebut dengan konteks tahun/bulan/toko/marketplace |
+| `tests/Feature/FileStatsOrderNoTest.php` | statistik per file dari kolom `staging.order_no` (migrasi `000010`): baris duplikat satu pesanan dihitung sekali, pesanan bersama dua file terhitung di keduanya, baris `pending`/nomor tak dikenal diabaikan, dan `normalized_json` kosong tetap terbaca lewat kolom |
 | `tests/Feature/ReportingFiltersAndComparisonTest.php` | **baru**: filter marketplace di semua laporan (order, item, return, file, customer), sanitasi parameter marketplace, rentang tanggal `from`/`to`, ringkasan & tren pembanding (bulan/tahun/rentang), halaman dengan filter baru, ETA progress |
 | `tests/Feature/CustomerRecapDesignTest.php` | **baru**: halaman Rekap Customer sesuai desain (judul, filter, 5 kartu, 13 kolom, footer DataTables kustom), kolom mayoritas provinsi/pengiriman/pembayaran per customer, filter level order provinsi/metode, kompatibilitas `year`/`month`, kartu ringkasan dihitung dari data |
 | `tests/Feature/AuthAndPagesTest.php` | tanpa login semua halaman terbuka (pengguna lokal tidak disimpan), rute `/login` & `/logout` sudah 404, topbar tanpa tombol Keluar, upload/pengaturan tercatat atas nama "Miftahul Anam", mode `sso` menolak akses, user nonaktif ditolak, matriks hak akses 3 role, hash password tidak bocor ke HTML, header keamanan, halaman Pengaturan |

@@ -70,8 +70,8 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         ]);
 
         // Dua baris staging (pesanan sama) + pesanan + 2 item → statistik file.
-        ImportStagingRow::create(['import_file_id' => $file->id, 'row_number' => 1, 'status' => 'applied', 'line_key' => 'k1', 'normalized_json' => ['order_no' => 'ORD-1']]);
-        ImportStagingRow::create(['import_file_id' => $file->id, 'row_number' => 2, 'status' => 'applied', 'line_key' => 'k2', 'normalized_json' => ['order_no' => 'ORD-1']]);
+        ImportStagingRow::create(['import_file_id' => $file->id, 'row_number' => 1, 'status' => 'applied', 'line_key' => 'k1', 'order_no' => 'ORD-1', 'normalized_json' => ['order_no' => 'ORD-1']]);
+        ImportStagingRow::create(['import_file_id' => $file->id, 'row_number' => 2, 'status' => 'applied', 'line_key' => 'k2', 'order_no' => 'ORD-1', 'normalized_json' => ['order_no' => 'ORD-1']]);
         $order = SalesOrder::create([
             'shop_id' => Shop::first()->id,
             'marketplace_account_id' => MarketplaceAccount::first()->id,
