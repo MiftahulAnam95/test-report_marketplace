@@ -58,7 +58,6 @@ class ImportController extends Controller
             'shops' => Shop::query()->where('is_active', true)->orderBy('name')->get(),
             'marketplaces' => MarketplaceAccount::options(),
             'fileTypes' => config('marketplace.file_types', []),
-            'headerSpecs' => config('marketplace.headers', []),
             'defaultStart' => $defaultStart,
             'defaultEnd' => $defaultEnd,
             'prefillShop' => $prefillShop,

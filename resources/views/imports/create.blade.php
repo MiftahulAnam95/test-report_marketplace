@@ -112,27 +112,6 @@
             </div>
         </div>
 
-        <div class="panel">
-            <div class="panel-head">
-                <span class="panel-ico"><x-icon name="database" /></span>
-                <div><h2 class="panel-title">Kolom Wajib per Jenis File</h2><p class="panel-sub">Header dicocokkan otomatis (tidak peka huruf besar/spasi)</p></div>
-            </div>
-            <div class="panel-body">
-                <div class="small-mkt">
-                    @foreach ($fileTypes as $key => $meta)
-                        <details class="mb-2" @if ($loop->first) open @endif>
-                            <summary class="fw-800" style="cursor:pointer">{{ $meta['label'] }}</summary>
-                            <div class="mt-1">
-                                <strong>Wajib:</strong> {{ implode(', ', $headerSpecs[$key]['required'] ?? []) }}
-                                @if (! empty($headerSpecs[$key]['optional']))
-                                    <br><strong>Opsional:</strong> {{ implode(', ', $headerSpecs[$key]['optional']) }}
-                                @endif
-                            </div>
-                        </details>
-                    @endforeach
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 @endif
