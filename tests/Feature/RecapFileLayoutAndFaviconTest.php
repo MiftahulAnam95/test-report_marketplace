@@ -219,6 +219,8 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('.month-num { font-size: 1.02rem; }', $css);
         $this->assertStringContainsString('.recap-actions { margin-left: 0; width: 100%; }', $css);
         $this->assertStringContainsString('#yearPeriodForm select { flex: 1; }', $css);
+        // Kartu terakhir (Failed) selebar penuh di mobile: isinya dipusatkan.
+        $this->assertStringContainsString('.stat-grid.cols-5 .stat-card:last-child { justify-content: center; }', $css);
     }
 
     public function test_favicon_memakai_logo_sistem(): void
