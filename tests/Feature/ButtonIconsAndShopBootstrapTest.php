@@ -296,4 +296,43 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('var isMobile = window.innerWidth <= 760;', $js);
         $this->assertStringContainsString('boxWidth: isMobile ? 10 : 14', $js);
     }
+
+    public function test_tampilan_mobile_semua_halaman(): void
+    {
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+
+        // Drawer sidebar mobile (<=1024px): lebar dibatasi viewport +
+        // backdrop redup yang menutup drawer saat diklik.
+        $this->assertStringContainsString('width: min(268px, 85vw);', $css);
+        $this->assertStringContainsString('.sidebar-backdrop.is-visible { opacity: 1; pointer-events: auto; }', $css);
+        $layout = (string) file_get_contents(resource_path('views/layouts/app.blade.php'));
+        $this->assertStringContainsString('class="sidebar-backdrop" id="sidebarBackdrop"', $layout);
+        $appJs = (string) file_get_contents(public_path('assets/js/app.js'));
+        $this->assertStringContainsString('sidebarBackdrop', $appJs);
+        $this->assertStringContainsString('setSidebarOpen', $appJs);
+
+        // Pencarian topbar tetap tampil & menyusut di mobile (bukan disembunyikan).
+        $this->assertStringContainsString('.topbar-search { display: block; flex: 1 1 auto; min-width: 0; max-width: none; }', $css);
+
+        // Input 16px di mobile mencegah zoom otomatis iOS saat fokus.
+        $this->assertStringContainsString('.date-range-btn, .dr-date input { font-size: 16px; }', $css);
+        // Target sentuh tombol utama lebih lega.
+        $this->assertStringContainsString('.btn:not(.btn-sm) { min-height: 42px; }', $css);
+
+        // Kartu filter Detail Rekap File bertumpuk satu kolom di mobile;
+        // filter bar umum 2 kolom + tombol selebar penuh; kv satu kolom.
+        $this->assertStringContainsString('.filter-card-row { grid-template-columns: 1fr; }', $css);
+        $this->assertStringContainsString('.filter-bar .f-item { flex: 1 1 calc(50% - 5px); min-width: 0; }', $css);
+        $this->assertStringContainsString('.kv { grid-template-columns: 1fr; }', $css);
+
+        // Tabel lebar semua halaman bisa digeser horizontal di mobile
+        // (kelas table-scroll-mobile; varian wide untuk 11–13 kolom).
+        $this->assertStringContainsString('.table-scroll-mobile.wide .table-mkt { min-width: 720px; }', $css);
+        $this->assertStringContainsString('table-wrap table-scroll-mobile wide', (string) file_get_contents(resource_path('views/customers/index.blade.php')));
+        $this->assertStringContainsString('table-wrap table-scroll-mobile wide', (string) file_get_contents(resource_path('views/imports/index.blade.php')));
+        $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/recap-file.blade.php')));
+        $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/partials/file-history-table.blade.php')));
+        $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
+        $this->assertStringContainsString('table-scroll-mobile', (string) file_get_contents(public_path('assets/js/transactions.js')));
+    }
 }

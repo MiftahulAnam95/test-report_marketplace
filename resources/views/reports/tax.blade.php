@@ -97,7 +97,7 @@
         <div><h2 class="panel-title">Konfigurasi Pajak Aktif</h2></div>
     </div>
     <div class="panel-body pt-2">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile">
             <table class="table-mkt">
                 <thead><tr><th>Nama</th><th>Jenis</th><th class="num">Tarif</th><th>Dasar Pengenaan</th><th>Berlaku</th><th>Status</th></tr></thead>
                 <tbody>

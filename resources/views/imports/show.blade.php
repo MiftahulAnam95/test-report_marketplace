@@ -147,7 +147,7 @@
                             @endforeach
                         </div>
                     @endif
-                    <div class="table-wrap">
+                    <div class="table-wrap table-scroll-mobile">
                         <table class="table-mkt">
                             <thead><tr><th class="num">Baris</th><th>Kolom</th><th>Kode</th><th>Pesan</th><th>Nilai</th></tr></thead>
                             <tbody>
@@ -175,7 +175,7 @@
         <div><h2 class="panel-title">Job Antrean</h2><p class="panel-sub">1 job parse + 1 job per chunk ({{ (int) config('marketplace.import.chunk_size', 500) }} baris)</p></div>
     </div>
     <div class="panel-body pt-2">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile wide">
             <table class="table-mkt">
                 <thead><tr><th>Jenis</th><th class="num">Chunk</th><th class="num">Baris</th><th>Status</th><th class="num">Diproses</th><th class="num">Berhasil</th><th class="num">Gagal</th><th class="num">Baru</th><th class="num">Diperbarui</th><th>Mulai</th><th>Selesai</th><th>Error</th></tr></thead>
                 <tbody>

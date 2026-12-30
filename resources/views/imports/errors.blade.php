@@ -18,7 +18,7 @@
 
 <div class="panel">
     <div class="panel-body pt-3">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile">
             <table class="table-mkt">
                 <thead><tr><th class="num">Baris</th><th>Kolom</th><th>Tingkat</th><th>Kode</th><th>Pesan</th><th>Nilai</th></tr></thead>
                 <tbody>

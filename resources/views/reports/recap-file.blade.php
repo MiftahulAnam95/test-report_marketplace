@@ -221,7 +221,7 @@
                 $totalItem = 0;
                 $totalNilai = 0.0;
             @endphp
-            <div class="table-wrap">
+            <div class="table-wrap table-scroll-mobile">
                 <table class="table-mkt table-recap-file">
                     <thead>
                         <tr>

@@ -51,7 +51,7 @@
 
 <div class="panel">
     <div class="panel-body pt-3">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile">
             <table class="table-mkt">
                 <thead>
                     <tr><th>Nama Produk Shopee</th><th>SKU Shopee</th><th>Variasi</th><th>Akun</th><th>ID Produk Website</th><th>Status</th><th>Diubah</th><th></th></tr>

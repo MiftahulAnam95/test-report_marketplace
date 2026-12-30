@@ -97,7 +97,7 @@
                 <a class="btn btn-mkt-outline btn-sm" href="{{ route('transactions.export.order', $order) }}"><x-icon name="download" /> Export Data</a>
                 <input class="form-control" type="search" id="itemSearch" placeholder="Cari Produk" aria-label="Cari Produk" style="max-width:300px">
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap table-scroll-mobile">
                 <table class="table-mkt" id="tbl-order-items" data-dt-search-input="#itemSearch">
                     <thead>
                         <tr>
