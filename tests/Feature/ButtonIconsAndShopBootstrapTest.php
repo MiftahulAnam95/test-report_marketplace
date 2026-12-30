@@ -344,5 +344,11 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.page-head.page-head-center { align-items: center; }', $css);
         $blade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
         $this->assertStringContainsString('class="page-head page-head-center"', $blade);
+        // Ikon + judul dikelompokkan satu flex row align-center agar ikon
+        // selalu di tengah terhadap blok judul (seperti tombol aksi di
+        // page-head-actions), bukan turun baris/menempel atas.
+        $this->assertStringContainsString('.page-head-main { display: flex; align-items: center; gap: 14px; min-width: 0; }', $css);
+        $this->assertStringContainsString('class="page-head-main"', $blade);
+        $this->assertStringContainsString('class="page-head-text"', $blade);
     }
 }
