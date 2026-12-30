@@ -225,6 +225,11 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('.recap-actions .btn { flex: 1 1 0; min-width: 0; white-space: normal; }', $css);
         // Kartu terakhir (Failed) selebar penuh di mobile: isinya dipusatkan.
         $this->assertStringContainsString('.stat-grid.cols-5 .stat-card:last-child { justify-content: center; }', $css);
+        // Tabel Rekap File bisa digeser horizontal di mobile: layout auto
+        // dipaksa menimpa lebar kolom inline DataTables + min-width per kolom.
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-recap-file { table-layout: auto !important; min-width: 720px !important; }', $css);
+        $this->assertStringContainsString('.table-recap-file th:nth-child(2), .table-recap-file td:nth-child(2) { min-width: 210px; overflow-wrap: break-word; }', $css);
+        $this->assertStringContainsString('.table-recap-file td:nth-child(10) { white-space: normal; }', $css);
     }
 
     public function test_favicon_memakai_logo_sistem(): void
