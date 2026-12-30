@@ -619,12 +619,16 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .month-pct { font-size: .7rem; }
   .months-nav .nav-btn { min-height: 40px; padding: 8px 12px; }
   /* Select tahun & marketplace selebar sisa baris agar mudah di-tap. */
-  #yearPeriodForm select { flex: 1; }
-  .page-head-actions form { flex: 1; }
-  .page-head-actions form select { flex: 1; }
+  #yearPeriodForm select { flex: 1 1 auto; min-width: 0; }
+  .page-head-actions form { flex: 1; min-width: 0; }
+  /* Dropdown marketplace: tidak boleh melebar keluar layar (min-width: 0 +
+     max-width: 100% memungkinkan select menyusut di bawah opsi terpanjang),
+     dan teks nilai terpilih ditengahkan. */
+  .page-head-actions form select { flex: 1 1 auto; min-width: 0; max-width: 100%; text-align: center; }
+  .page-head-actions form select option { text-align: center; }
   /* Tombol aksi panel Rekap (Details/Upload/Unduh) sebaris penuh di mobile. */
   .recap-actions { margin-left: 0; width: 100%; }
-  .recap-actions .btn { flex: 1; }
+  .recap-actions .btn { flex: 1 1 0; min-width: 0; white-space: normal; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */
