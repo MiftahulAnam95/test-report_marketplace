@@ -3,7 +3,7 @@
 @section('section', 'dashboard')
 
 @section('content')
-<div class="page-head">
+<div class="page-head page-head-center">
     <span class="page-head-icon"><x-icon name="home" /></span>
     <div>
         <h1 class="page-title">Dashboard</h1>
