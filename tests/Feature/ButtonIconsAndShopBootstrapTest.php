@@ -288,7 +288,7 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.filter-bar.filter-fill > .d-flex { flex: 1 1 100%; }', $css);
         // Tabel lebar dashboard boleh digeser horizontal di mobile (bukan terjepit).
         $this->assertStringContainsString('.table-scroll-mobile { overflow-x: auto;', $css);
-        $this->assertStringContainsString('.table-scroll-mobile .table-mkt { min-width: 520px; }', $css);
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt:not([data-dt-scroll-x]) { table-layout: auto !important; min-width: 640px !important; }', $css);
         $blade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', $blade);
         // Chart mobile: font & legend lebih kecil (dashboard.js).
@@ -327,13 +327,28 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
 
         // Tabel lebar semua halaman bisa digeser horizontal di mobile
         // (kelas table-scroll-mobile; varian wide untuk 11–13 kolom).
-        $this->assertStringContainsString('.table-scroll-mobile.wide .table-mkt { min-width: 720px; }', $css);
+        $this->assertStringContainsString('.table-scroll-mobile.wide .table-mkt:not([data-dt-scroll-x]) { min-width: 860px !important; }', $css);
         $this->assertStringContainsString('table-wrap table-scroll-mobile wide', (string) file_get_contents(resource_path('views/customers/index.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile wide', (string) file_get_contents(resource_path('views/imports/index.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/recap-file.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/partials/file-history-table.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
         $this->assertStringContainsString('table-scroll-mobile', (string) file_get_contents(public_path('assets/js/transactions.js')));
+
+        // Audit menyeluruh: tidak ada lagi kartu statistik inline-style di
+        // halaman lain (Customers & Detail Hasil Parsing).
+        $custBlade = (string) file_get_contents(resource_path('views/customers/index.blade.php'));
+        $this->assertStringContainsString('class="stat-grid cols-5"', $custBlade);
+        $this->assertStringNotContainsString('grid-template-columns:repeat(5', $custBlade);
+        $showBlade = (string) file_get_contents(resource_path('views/imports/show.blade.php'));
+        $this->assertStringNotContainsString('grid-template-columns:repeat(6', $showBlade);
+        $this->assertStringContainsString('class="stat-grid cols-6 mt-3 mb-0"', $showBlade);
+
+        // Wrapper tabel yang sebelumnya polos kini ikut bisa digeser di mobile.
+        $dashBlade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
+        $this->assertGreaterThanOrEqual(3, substr_count($dashBlade, 'table-wrap table-scroll-mobile'));
+        $this->assertGreaterThanOrEqual(2, substr_count((string) file_get_contents(resource_path('views/settings/index.blade.php')), 'table-wrap table-scroll-mobile'));
+        $this->assertGreaterThanOrEqual(2, substr_count((string) file_get_contents(resource_path('views/reports/tax.blade.php')), 'table-wrap table-scroll-mobile'));
     }
 
     public function test_page_head_dashboard_terpusat_vertikal(): void
@@ -342,6 +357,9 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         // (varian .page-head-center), bukan menempel di atas.
         $css = (string) file_get_contents(public_path('assets/css/app.css'));
         $this->assertStringContainsString('.page-head.page-head-center { align-items: center; }', $css);
+        // Semua halaman: blok teks page-head menyusut di baris yang sama
+        // dengan ikon (tidak turun baris di layar sempit).
+        $this->assertStringContainsString('.page-head > div:not(.page-head-actions) { flex: 1 1 0; min-width: 0; }', $css);
         $blade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
         $this->assertStringContainsString('class="page-head page-head-center"', $blade);
         // Ikon + judul dikelompokkan satu flex row align-center agar ikon

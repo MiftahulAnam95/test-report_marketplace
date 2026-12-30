@@ -62,7 +62,7 @@
         <div><h2 class="panel-title">Komponen Nilai Penjualan</h2><p class="panel-sub">{{ format_angka($totals->orders ?? 0) }} transaksi memiliki data keuangan pada filter ini</p></div>
     </div>
     <div class="panel-body pt-2">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile">
             <table class="table-mkt">
                 <thead><tr><th>#</th><th>Komponen</th><th>Nilai</th><th>Status Sumber Data</th></tr></thead>
                 <tbody>

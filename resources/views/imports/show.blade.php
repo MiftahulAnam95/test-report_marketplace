@@ -59,7 +59,7 @@
             <span id="progressBar" style="width:{{ $pct ?? 35 }}%"></span>
         </div>
 
-        <div class="stat-grid cols-6 mt-3 mb-0" style="grid-template-columns:repeat(6,minmax(0,1fr))">
+        <div class="stat-grid cols-6 mt-3 mb-0">
             <div class="stat-card neutral" style="min-height:76px;padding:12px 14px">
                 <div><div class="stat-label">Total Baris</div><div class="stat-value" id="statTotal" style="font-size:1.25rem">{{ format_angka($file->total_rows) }}</div></div>
             </div>

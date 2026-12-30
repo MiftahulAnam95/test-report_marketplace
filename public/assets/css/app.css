@@ -178,6 +178,10 @@ a:hover { color: var(--mkt-primary-dark); }
 
 .page-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head.page-head-center { align-items: center; }
+/* Blok teks page-head boleh menyusut pada baris yang sama dengan ikon:
+   flex-basis 0 + min-width 0 mencegah blok teks (base size max-content
+   subtitle yang panjang) turun ke baris bawah di layar sempit. */
+.page-head > div:not(.page-head-actions) { flex: 1 1 0; min-width: 0; }
 /* Grup ikon+judul dalam satu baris flex yang selalu sejajar tengah
    (ikon tidak turun baris / menempel atas di layar sempit). */
 .page-head-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -577,7 +581,11 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
      horizontal di dalam panel pada mobile — lebih terbaca daripada teks
      terjepit/pecah per huruf. Di desktop tetap tanpa scroll (wrap). */
   .table-scroll-mobile { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .table-scroll-mobile .table-mkt { min-width: 520px; }
+  /* DataTables memasang lebar kolom inline yang mengalahkan min-width
+     biasa, sehingga tabel tetap terjepit selebar layar. Paksa layout auto
+     + min-width agar tabel melebar dan bisa digeser horizontal. Tabel
+     data-dt-scroll-x dikecualikan — scroll-nya diurus DataTables sendiri. */
+  .table-scroll-mobile .table-mkt:not([data-dt-scroll-x]) { table-layout: auto !important; min-width: 640px !important; }
   /* Empty-state: tombol selebar penuh agar mudah di-tap. */
   .empty-actions .btn { flex: 1 1 100%; }
   .chart-box { height: 230px; }
@@ -608,7 +616,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .dt-container .dt-search input { flex: 1; min-width: 0; }
   /* Varian tabel sangat lebar (11–13 kolom): min-width lebih besar agar
      tiap kolom tetap terbaca saat digeser. */
-  .table-scroll-mobile.wide .table-mkt { min-width: 720px; }
+  .table-scroll-mobile.wide .table-mkt:not([data-dt-scroll-x]) { min-width: 860px !important; }
   /* Rekap Per File (mobile): tombol geser carousel bulan disembunyikan —
      geser langsung via swipe (scroll-snap), lebar track dipakai penuh
      untuk kartu bulan (2 kartu per layar jadi lebih lega). */
