@@ -118,7 +118,7 @@
     $orders = $r['orders'];
     $pct = fn ($n) => $orders > 0 ? round($n / $orders * 100, 1) : 0.0;
 @endphp
-<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+<div class="stat-grid cols-5">
     <div class="stat-card total">
         <span class="stat-ico"><x-icon name="layers" /></span>
         <div class="min-w-0">
@@ -169,7 +169,7 @@
             <h2 class="panel-title">Rekap File Periode: {{ $monthLabel }}</h2>
             <p class="panel-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ $files->count() }} file &nbsp;|&nbsp; Total {{ format_angka($orders) }} transaksi &nbsp;|&nbsp; Subtotal {{ format_rupiah($r['subtotal']) }}</p>
         </div>
-        <div class="panel-actions">
+        <div class="panel-actions recap-actions">
             @if ($files->isNotEmpty())
                 <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.file.transactions', array_filter(['shop' => $shopCode, 'marketplace' => $mp, 'year' => $year, 'month' => $month])) }}"><x-icon name="eye" /> Details Rekap File</a>
             @else
@@ -221,7 +221,7 @@
                 $totalItem = 0;
                 $totalNilai = 0.0;
             @endphp
-            <div class="table-wrap table-scroll-mobile">
+            <div class="table-wrap table-scroll-mobile wide">
                 <table class="table-mkt table-recap-file">
                     <thead>
                         <tr>

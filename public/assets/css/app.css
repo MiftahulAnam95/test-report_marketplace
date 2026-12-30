@@ -606,6 +606,22 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   /* Varian tabel sangat lebar (11–13 kolom): min-width lebih besar agar
      tiap kolom tetap terbaca saat digeser. */
   .table-scroll-mobile.wide .table-mkt { min-width: 720px; }
+  /* Rekap Per File (mobile): tombol geser carousel bulan disembunyikan —
+     geser langsung via swipe (scroll-snap), lebar track dipakai penuh
+     untuk kartu bulan (2 kartu per layar jadi lebih lega). */
+  .months-btn { display: none; }
+  .month-card { padding: 11px 10px 10px; gap: 5px; }
+  .month-line { flex-wrap: wrap; }
+  .month-num { font-size: 1.02rem; }
+  .month-pct { font-size: .7rem; }
+  .months-nav .nav-btn { min-height: 40px; padding: 8px 12px; }
+  /* Select tahun & marketplace selebar sisa baris agar mudah di-tap. */
+  #yearPeriodForm select { flex: 1; }
+  .page-head-actions form { flex: 1; }
+  .page-head-actions form select { flex: 1; }
+  /* Tombol aksi panel Rekap (Details/Upload/Unduh) sebaris penuh di mobile. */
+  .recap-actions { margin-left: 0; width: 100%; }
+  .recap-actions .btn { flex: 1; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */
