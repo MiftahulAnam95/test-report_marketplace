@@ -335,4 +335,14 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
         $this->assertStringContainsString('table-scroll-mobile', (string) file_get_contents(public_path('assets/js/transactions.js')));
     }
+
+    public function test_page_head_dashboard_terpusat_vertikal(): void
+    {
+        // Ikon header Dashboard sejajar tengah terhadap blok judul+subjudul
+        // (varian .page-head-center), bukan menempel di atas.
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        $this->assertStringContainsString('.page-head.page-head-center { align-items: center; }', $css);
+        $blade = (string) file_get_contents(resource_path('views/dashboard/index.blade.php'));
+        $this->assertStringContainsString('class="page-head page-head-center"', $blade);
+    }
 }
