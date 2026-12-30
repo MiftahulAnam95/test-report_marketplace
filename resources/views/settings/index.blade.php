@@ -16,7 +16,7 @@
         <div class="panel h-100">
             <div class="panel-head"><span class="panel-ico"><x-icon name="home" /></span><div><h2 class="panel-title">Toko &amp; Akun Marketplace</h2><p class="panel-sub">Dari seeder/config marketplace.shop (idempoten)</p></div></div>
             <div class="panel-body pt-2">
-                <div class="table-wrap">
+                <div class="table-wrap table-scroll-mobile">
                     <table class="table-mkt">
                         <thead><tr><th>Toko</th><th>Kode</th><th>Marketplace</th><th>Akun</th><th>Status</th></tr></thead>
                         <tbody>

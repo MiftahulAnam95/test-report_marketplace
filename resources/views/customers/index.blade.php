@@ -85,7 +85,7 @@
 
 {{-- Kartu ringkasan desain (5 kartu). --}}
 @php($sm = $summary)
-<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+<div class="stat-grid cols-5">
     <div class="stat-card total">
         <span class="stat-ico"><x-icon name="users" /></span>
         <div class="min-w-0">

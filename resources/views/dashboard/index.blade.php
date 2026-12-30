@@ -72,7 +72,7 @@
                 @if ($topCustomers === [])
                     <p class="text-muted-mkt mb-0">Belum ada data customer pada periode ini.</p>
                 @else
-                    <div class="table-wrap">
+                    <div class="table-wrap table-scroll-mobile">
                         <table class="table-mkt">
                             <thead><tr><th>No.</th><th>Username</th><th class="num">Pesanan</th><th class="num">Subtotal</th></tr></thead>
                             <tbody>
@@ -108,7 +108,7 @@
                 @if ($byShop === [])
                     <p class="text-muted-mkt mb-0">Belum ada transaksi pada periode ini.</p>
                 @else
-                    <div class="table-wrap">
+                    <div class="table-wrap table-scroll-mobile">
                         <table class="table-mkt">
                             <thead><tr><th>No.</th><th>Toko</th><th class="num">Pesanan</th><th class="num">Completed</th><th class="num">Omzet</th></tr></thead>
                             <tbody>
