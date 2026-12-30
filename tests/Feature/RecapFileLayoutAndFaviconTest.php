@@ -35,7 +35,7 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $html = $this->actingAs($this->admin)->get('/rekap-file?year=2026&month=10')->assertOk()->getContent();
 
         $posDaftar = strpos($html, 'Daftar Periode Upload');
-        $posKartu = strpos($html, '<div class="stat-grid"');
+        $posKartu = strpos($html, '<div class="stat-grid cols-5"');
         $posRekap = strpos($html, 'Rekap File Periode:');
 
         $this->assertNotFalse($posDaftar, 'panel Daftar Periode Upload harus tampil');
@@ -197,6 +197,28 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('mTrack.scrollBy({ left: mTrack.clientWidth', $js);
         // Auto-scroll ke kartu bulan terpilih saat halaman dibuka.
         $this->assertStringContainsString("querySelector('.month-card.is-active')", $js);
+    }
+
+    public function test_kartu_rekap_file_mobile(): void
+    {
+        $blade = (string) file_get_contents(resource_path('views/reports/recap-file.blade.php'));
+
+        // Kartu statistik: kelas cols-5 (bukan inline style 5 kolom yang
+        // menimpa media query mobile sehingga kartu terjepit di HP).
+        $this->assertStringContainsString('class="stat-grid cols-5"', $blade);
+        $this->assertStringNotContainsString('grid-template-columns:repeat(5', $blade);
+        // Tabel rekap 10 kolom + kolom aksi nowrap: varian wide.
+        $this->assertStringContainsString('table-wrap table-scroll-mobile wide', $blade);
+        // Tombol aksi panel rekap jadi satu baris penuh di mobile.
+        $this->assertStringContainsString('panel-actions recap-actions', $blade);
+
+        $css = (string) file_get_contents(public_path('assets/css/app.css'));
+        // Carousel bulan: tombol ‹ › disembunyikan di mobile (swipe langsung),
+        // kartu bulan & angka dipadatkan agar muat 2 per layar.
+        $this->assertStringContainsString('.months-btn { display: none; }', $css);
+        $this->assertStringContainsString('.month-num { font-size: 1.02rem; }', $css);
+        $this->assertStringContainsString('.recap-actions { margin-left: 0; width: 100%; }', $css);
+        $this->assertStringContainsString('#yearPeriodForm select { flex: 1; }', $css);
     }
 
     public function test_favicon_memakai_logo_sistem(): void
