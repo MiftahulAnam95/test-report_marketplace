@@ -5,11 +5,13 @@
 @section('content')
 <a class="page-back" href="{{ route('recap.file', $backParams) }}">← Kembali ke Rekap Per File</a>
 
-<div class="page-head">
-    <span class="page-head-icon"><x-icon name="file" /></span>
-    <div>
-        <h1 class="page-title">Detail Rekap File</h1>
-        <p class="page-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ format_angka($files->count()) }} File &nbsp;|&nbsp; Total {{ format_angka($monthRecap['orders']) }} Transaksi</p>
+<div class="page-head page-head-center">
+    <div class="page-head-main">
+        <span class="page-head-icon"><x-icon name="file" /></span>
+        <div class="page-head-text">
+            <h1 class="page-title">Detail Rekap File</h1>
+            <p class="page-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ format_angka($files->count()) }} File &nbsp;|&nbsp; Total {{ format_angka($monthRecap['orders']) }} Transaksi</p>
+        </div>
     </div>
 </div>
 
@@ -19,7 +21,7 @@
     $totalOrders = $r['orders'];
     $pct = fn ($n) => $totalOrders > 0 ? round($n / $totalOrders * 100, 1) : 0.0;
 @endphp
-<div class="stat-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+<div class="stat-grid cols-5">
     <div class="stat-card total">
         <span class="stat-ico"><x-icon name="layers" /></span>
         <div class="min-w-0">

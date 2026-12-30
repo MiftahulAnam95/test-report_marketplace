@@ -66,6 +66,11 @@ class RecapFileTransactionsTest extends TestCase
         ] as $x) {
             $this->assertStringContainsString($x, $html);
         }
+        // Kartu statistik memakai kelas cols-5 (bukan inline style 5 kolom
+        // yang menimpa media query mobile), header ikon+judul satu grup.
+        $this->assertStringContainsString('class="stat-grid cols-5"', $html);
+        $this->assertStringNotContainsString('grid-template-columns:repeat(5', $html);
+        $this->assertStringContainsString('class="page-head-main"', $html);
         // Cari, File & Baris sudah dihapus dari baris filter.
         $this->assertStringNotContainsString('id="dt-q"', $html);
         $this->assertStringNotContainsString('id="dt-file"', $html);
