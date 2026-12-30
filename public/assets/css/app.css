@@ -178,6 +178,10 @@ a:hover { color: var(--mkt-primary-dark); }
 
 .page-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head.page-head-center { align-items: center; }
+/* Grup ikon+judul dalam satu baris flex yang selalu sejajar tengah
+   (ikon tidak turun baris / menempel atas di layar sempit). */
+.page-head-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.page-head-main .page-head-text { min-width: 0; }
 .page-head-icon {
   width: 46px; height: 46px; border-radius: 12px;
   background: #EAF3FF; color: var(--mkt-primary);

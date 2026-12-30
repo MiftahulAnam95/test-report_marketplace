@@ -4,10 +4,12 @@
 
 @section('content')
 <div class="page-head page-head-center">
-    <span class="page-head-icon"><x-icon name="home" /></span>
-    <div>
-        <h1 class="page-title">Dashboard</h1>
-        <p class="page-sub">Ringkasan penjualan marketplace {{ $filter->label() }} · {{ $filter->rangeLabel() }}</p>
+    <div class="page-head-main">
+        <span class="page-head-icon"><x-icon name="home" /></span>
+        <div class="page-head-text">
+            <h1 class="page-title">Dashboard</h1>
+            <p class="page-sub">Ringkasan penjualan marketplace {{ $filter->label() }} · {{ $filter->rangeLabel() }}</p>
+        </div>
     </div>
     <div class="page-head-actions">
         @if (auth()->user()->canManage())
