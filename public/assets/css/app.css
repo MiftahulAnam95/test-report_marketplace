@@ -544,6 +544,9 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   /* 5 kartu statistik Dashboard: 2 kolom + kartu terakhir selebar penuh
      (2+2+1) agar tidak ada cell kosong setengah baris. */
   .stat-grid.cols-5 .stat-card:last-child { grid-column: span 2; }
+  /* Kartu terakhir selebar penuh: isi ikon+teksnya dipusatkan, tidak
+     menempel di kiri (mis. kartu Failed di Rekap Per File). */
+  .stat-grid.cols-5 .stat-card:last-child { justify-content: center; }
   /* Kartu statistik dipadatkan di mobile (ikon & angka lebih kecil). */
   .stat-card { padding: 12px; gap: 10px; min-height: 0; }
   .stat-card .stat-ico { width: 38px; height: 38px; flex-basis: 38px; }
