@@ -2,15 +2,35 @@
 (function () {
   'use strict';
 
-  // Sidebar mobile
+  // Sidebar mobile: drawer (<=1024px) + backdrop; backdrop, tautan nav,
+  // tombol Escape, dan klik di luar drawer menutupnya.
   var toggle = document.getElementById('sidebarToggle');
   var sidebar = document.getElementById('appSidebar');
+  var backdrop = document.getElementById('sidebarBackdrop');
   if (toggle && sidebar) {
-    toggle.addEventListener('click', function () { sidebar.classList.toggle('is-open'); });
+    var setSidebarOpen = function (open) {
+      sidebar.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (backdrop) backdrop.classList.toggle('is-visible', open);
+      document.body.classList.toggle('sidebar-open', open);
+    };
+    var sidebarIsOpen = function () { return sidebar.classList.contains('is-open'); };
+    toggle.addEventListener('click', function () { setSidebarOpen(!sidebarIsOpen()); });
+    if (backdrop) {
+      backdrop.addEventListener('click', function () { setSidebarOpen(false); });
+    }
     document.addEventListener('click', function (e) {
-      if (window.innerWidth <= 1024 && sidebar.classList.contains('is-open') && !sidebar.contains(e.target) && e.target !== toggle) {
-        sidebar.classList.remove('is-open');
+      if (window.innerWidth <= 1024 && sidebarIsOpen() && !sidebar.contains(e.target) && e.target !== toggle && !(backdrop && e.target === backdrop)) {
+        setSidebarOpen(false);
       }
+    });
+    sidebar.querySelectorAll('.app-nav-link, .app-nav-sub-link').forEach(function (link) {
+      link.addEventListener('click', function () {
+        if (window.innerWidth <= 1024) setSidebarOpen(false);
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sidebarIsOpen()) setSidebarOpen(false);
     });
   }
 

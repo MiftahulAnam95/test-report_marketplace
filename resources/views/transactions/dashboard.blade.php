@@ -52,7 +52,7 @@
         <div class="panel span-2">
             <div class="panel-head"><span class="panel-ico"><x-icon name="wallet" /></span><div><h2 class="panel-title">Penjualan per Toko</h2><p class="panel-sub">{{ $filter->label() }}</p></div></div>
             <div class="panel-body">
-                <div class="table-wrap">
+                <div class="table-wrap table-scroll-mobile">
                     <table class="table-mkt">
                         <thead><tr><th>No.</th><th>Toko</th><th class="num">Pesanan</th><th class="num">Completed</th><th class="num">Cancelled</th><th class="num">Failed Delivery</th><th class="num">Omzet (Completed)</th></tr></thead>
                         <tbody>

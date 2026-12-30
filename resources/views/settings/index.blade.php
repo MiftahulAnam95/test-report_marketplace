@@ -48,7 +48,7 @@
         <div class="panel">
             <div class="panel-head"><span class="panel-ico"><x-icon name="receipt" /></span><div><h2 class="panel-title">Konfigurasi Pajak</h2><p class="panel-sub">Jenis pajak, tarif (opsional), dan komponen dasar pengenaan. Tarif diisi setelah aturan akuntansi perusahaan ditetapkan.</p></div></div>
             <div class="panel-body pt-2">
-                <div class="table-wrap mb-3">
+                <div class="table-wrap table-scroll-mobile mb-3">
                     <table class="table-mkt">
                         <thead><tr><th>Nama</th><th>Jenis</th><th class="num">Tarif</th><th>Dasar</th><th>Berlaku</th><th>Status</th><th></th></tr></thead>
                         <tbody>

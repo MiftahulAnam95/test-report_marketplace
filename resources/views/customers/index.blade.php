@@ -148,7 +148,7 @@
         </div>
     </div>
     <div class="panel-body pt-2">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile wide">
             {{-- Footer DataTables: info + length di bawah, tanpa search bawaan
                  (pencarian lewat input Cari Username di panel-head). --}}
             <table class="table-mkt table-customer"

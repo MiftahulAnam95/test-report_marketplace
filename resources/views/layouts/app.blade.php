@@ -100,6 +100,7 @@
             @endforeach
         </nav>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
     <div class="app-main">
         <header class="app-topbar">

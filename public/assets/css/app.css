@@ -514,12 +514,25 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .stat-grid.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1024px) {
-  .app-sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-102%); transition: transform .2s; box-shadow: 0 0 40px rgba(23,43,77,.2); }
+  .app-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: min(268px, 85vw); transform: translateX(-102%); transition: transform .2s; box-shadow: 0 0 40px rgba(23,43,77,.2); }
   .app-sidebar.is-open { transform: none; }
   .topbar-menu-btn { display: inline-flex; }
   .sidebar-collapse-btn { display: none; }
   .chart-grid { grid-template-columns: 1fr; }
   .chart-grid .span-2 { grid-column: auto; }
+}
+
+/* Backdrop drawer sidebar mobile: latar redup di belakang drawer yang
+   terbuka (diklik untuk menutup), body dikunci scroll selama terbuka. */
+.sidebar-backdrop { display: none; }
+@media (max-width: 1024px) {
+  .sidebar-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 25;
+    background: rgba(15, 23, 42, .45);
+    opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .sidebar-backdrop.is-visible { opacity: 1; pointer-events: auto; }
+  body.sidebar-open { overflow: hidden; }
 }
 @media (max-width: 760px) {
   .stat-grid, .stat-grid.cols-4, .stat-grid.cols-5, .stat-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -535,7 +548,9 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .months-track .month-card { flex-basis: calc((100% - 12px) / 2); }
   .app-content { padding: 16px 14px 32px; }
   .app-topbar { padding: 0 14px; gap: 10px; }
-  .topbar-search { display: none; }
+  /* Pencarian tetap bisa dipakai di mobile (menyusut mengisi ruang):
+     nama & peran user disembunyikan, belum/avatar tetap tampil. */
+  .topbar-search { display: block; flex: 1 1 auto; min-width: 0; max-width: none; }
   .topbar-user-name, .topbar-user-role { display: none; }
   .page-title { font-size: 1.3rem; }
   /* Aksi page-head (mis. tombol Upload File) selebar penuh di bawah judul. */
@@ -559,6 +574,33 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .empty-actions .btn { flex: 1 1 100%; }
   .chart-box { height: 230px; }
   .chart-grid .panel > .panel-body > .chart-box { min-height: 230px; }
+  /* Target sentuh lebih lega di mobile (tombol utama saja; .btn-sm di tabel
+     tetap rapat). */
+  .btn:not(.btn-sm) { min-height: 42px; }
+  /* Font input/inputan 16px di mobile: mencegah zoom otomatis iOS Safari
+     saat fokus (input <16px memicu zoom). */
+  .form-control, .form-select, .topbar-search input,
+  .dt-container .dt-search input, .dt-container .dt-length select,
+  .date-range-btn, .dr-date input { font-size: 16px; }
+  /* Kartu filter Detail Rekap File: bertumpuk satu kolom di mobile
+     (3 kolom di layar 360px terlalu sempit untuk select). */
+  .filter-card-row { grid-template-columns: 1fr; }
+  .f-card { min-height: 0; }
+  /* Filter bar umum (semua halaman): item 2 kolom + baris tombol selebar
+     penuh — sama seperti filter-fill Dashboard di atas. */
+  .filter-bar .f-item { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .filter-bar > .d-flex { flex: 1 1 100%; }
+  .filter-bar > .d-flex .btn { flex: 1; }
+  /* Daftar pasangan label/nilai (halaman detail): label di atas nilai agar
+     nilai panjang (no. resi, checksum) tidak terjepit kolom 150px. */
+  .kv { grid-template-columns: 1fr; }
+  .kv dd { margin-bottom: 8px; }
+  /* Kontrol DataTables: kotak pencarian selebar penuh agar mudah di-tap. */
+  .dt-container .dt-search { flex: 1 1 100%; }
+  .dt-container .dt-search input { flex: 1; min-width: 0; }
+  /* Varian tabel sangat lebar (11–13 kolom): min-width lebih besar agar
+     tiap kolom tetap terbaca saat digeser. */
+  .table-scroll-mobile.wide .table-mkt { min-width: 720px; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */

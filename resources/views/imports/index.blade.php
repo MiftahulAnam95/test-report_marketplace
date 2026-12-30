@@ -61,7 +61,7 @@
 
 <div class="panel">
     <div class="panel-body pt-3">
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll-mobile wide">
             <table class="table-mkt">
                 <thead>
                     <tr>
