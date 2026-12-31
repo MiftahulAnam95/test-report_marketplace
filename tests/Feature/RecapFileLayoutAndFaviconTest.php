@@ -222,7 +222,10 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         // Dropdown marketplace tidak keluar layar & teksnya di tengah.
         $this->assertStringContainsString('.page-head-actions form select { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 42px; text-align: center; }', $css);
         $this->assertStringContainsString('.page-head-actions { justify-content: center; }', $css);
-        $this->assertStringContainsString('.recap-actions .btn { flex: none; min-width: 0; white-space: normal; }', $css);
+        $this->assertStringContainsString('.recap-actions .btn { flex: none; min-width: 0; white-space: normal; padding: .62rem 1.35rem; font-size: .95rem; min-height: 44px; }', $css);
+        // Judul panel Rekap File Periode di samping ikon (mobile).
+        $this->assertStringContainsString('.panel-head .panel-head-text { flex: 1 1 0; min-width: 0; }', $css);
+        $this->assertStringContainsString('class="panel-head-text"', $blade);
         // Kartu terakhir (Failed) selebar penuh di mobile: isinya dipusatkan.
         $this->assertStringContainsString('.stat-grid.cols-5 .stat-card:last-child { justify-content: center; }', $css);
         // Tabel Rekap File bisa digeser horizontal di mobile: layout auto

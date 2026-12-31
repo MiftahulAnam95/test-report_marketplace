@@ -665,10 +665,15 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
      terpilih ditengahkan. */
   .page-head-actions form select { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 42px; text-align: center; }
   .page-head-actions form select option { text-align: center; }
+  /* Judul panel Rekap File Periode tetap di samping ikon di mobile:
+     blok teksnya fleksibel menyusut (flex 1 1 0 + min-width 0) alih-alih
+     turun ke baris baru karena lebar subjudul. */
+  .panel-head .panel-head-text { flex: 1 1 0; min-width: 0; }
   /* Tombol aksi panel Rekap (Details/Upload/Unduh) ditumpuk vertikal 3
-     dengan alignment center di mobile. */
+     dengan alignment center di mobile, diperbesar sedikit agar mudah di-tap. */
   .recap-actions { margin-left: 0; width: 100%; flex-direction: column; align-items: center; }
-  .recap-actions .btn { flex: none; min-width: 0; white-space: normal; }
+  .recap-actions .btn { flex: none; min-width: 0; white-space: normal; padding: .62rem 1.35rem; font-size: .95rem; min-height: 44px; }
+  .recap-actions .btn svg { width: 17px; height: 17px; flex-basis: 17px; }
   /* Tabel Rekap File (mobile): DataTables memasang lebar kolom inline,
      sehingga min-width pada wrapper saja kalah dan tabel terjepit selebar
      layar (teks pecah per huruf). Paksa layout auto + batas lebar minimum

@@ -165,7 +165,7 @@
 <div class="panel">
     <div class="panel-head">
         <span class="panel-ico"><x-icon name="file" /></span>
-        <div>
+        <div class="panel-head-text">
             <h2 class="panel-title">Rekap File Periode: {{ $monthLabel }}</h2>
             <p class="panel-sub">Periode: {{ $rangeLabel }} &nbsp;|&nbsp; Total {{ $files->count() }} file &nbsp;|&nbsp; Total {{ format_angka($orders) }} transaksi &nbsp;|&nbsp; Subtotal {{ format_rupiah($r['subtotal']) }}</p>
         </div>
