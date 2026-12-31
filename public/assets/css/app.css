@@ -665,10 +665,10 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .table-recap-file th:nth-child(2), .table-recap-file td:nth-child(2) { min-width: 210px; overflow-wrap: break-word; }
   .table-recap-file th:nth-child(3), .table-recap-file td:nth-child(3) { min-width: 96px; }
   .table-recap-file th:nth-child(4), .table-recap-file td:nth-child(4) { min-width: 122px; }
-  .table-recap-file th:nth-child(5), .table-recap-file td:nth-child(5) { min-width: 52px; max-width: 60px; padding-left: 6px; padding-right: 6px; }
+  .table-recap-file th:nth-child(5), .table-recap-file td:nth-child(5) { min-width: 48px; max-width: 52px; padding-left: 4px; padding-right: 4px; }
   .table-recap-file th:nth-child(6), .table-recap-file td:nth-child(6) { min-width: 92px; }
   .table-recap-file th:nth-child(7), .table-recap-file td:nth-child(7) { min-width: 84px; }
-  .table-recap-file th:nth-child(8), .table-recap-file td:nth-child(8) { min-width: 104px; }
+  .table-recap-file th:nth-child(8), .table-recap-file td:nth-child(8) { min-width: 136px; }
   .table-recap-file th:nth-child(9), .table-recap-file td:nth-child(9) { min-width: 118px; }
   .table-recap-file th:nth-child(10), .table-recap-file td:nth-child(10) { min-width: 196px; }
   .table-recap-file td:nth-child(10) { white-space: normal; }
