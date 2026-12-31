@@ -217,12 +217,12 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         // kartu bulan & angka dipadatkan agar muat 2 per layar.
         $this->assertStringContainsString('.months-btn { display: none; }', $css);
         $this->assertStringContainsString('.month-num { font-size: 1.02rem; }', $css);
-        $this->assertStringContainsString('.recap-actions { margin-left: 0; width: 100%; }', $css);
+        $this->assertStringContainsString('.recap-actions { margin-left: 0; width: 100%; flex-direction: column; align-items: center; }', $css);
         $this->assertStringContainsString('#yearPeriodForm select { flex: 1 1 auto; min-width: 0; }', $css);
         // Dropdown marketplace tidak keluar layar & teksnya di tengah.
         $this->assertStringContainsString('.page-head-actions form select { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 42px; text-align: center; }', $css);
         $this->assertStringContainsString('.page-head-actions { justify-content: center; }', $css);
-        $this->assertStringContainsString('.recap-actions .btn { flex: 1 1 0; min-width: 0; white-space: normal; }', $css);
+        $this->assertStringContainsString('.recap-actions .btn { flex: none; min-width: 0; white-space: normal; }', $css);
         // Kartu terakhir (Failed) selebar penuh di mobile: isinya dipusatkan.
         $this->assertStringContainsString('.stat-grid.cols-5 .stat-card:last-child { justify-content: center; }', $css);
         // Tabel Rekap File bisa digeser horizontal di mobile: layout auto
