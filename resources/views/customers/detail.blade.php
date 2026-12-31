@@ -35,7 +35,7 @@
                             <td class="num">{{ format_angka($o->product_count) }}</td>
                             <td class="num">{{ format_rupiah($o->subtotal) }}</td>
                             <td class="num">{{ format_rupiah($o->returns->sum('refund_total')) }}</td>
-                            <td><a class="btn btn-mkt-soft btn-sm" href="{{ route('transactions.show', $o) }}">Buka</a></td>
+                            <td><a class="btn btn-mkt-soft btn-sm" href="{{ route('transactions.show', $o) }}" title="Buka detail pesanan" aria-label="Buka detail pesanan {{ $o->marketplace_order_no }}"><x-icon name="eye" /></a></td>
                         </tr>
                     @empty
                         <tr class="empty-row"><td colspan="9">Tidak ada pesanan pada rentang ini.</td></tr>

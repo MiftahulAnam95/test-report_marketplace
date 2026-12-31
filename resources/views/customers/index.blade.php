@@ -189,7 +189,7 @@
                             <td class="num">{{ format_rupiah($row['subtotal']) }}</td>
                             <td>{{ $row['last_order'] !== null ? \Carbon\Carbon::parse($row['last_order'])->format('d M Y') : '-' }}</td>
                             <td>
-                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'from' => $from, 'to' => $to, 'year' => $year, 'month' => $month, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}"><x-icon name="eye" /> Detail</a>
+                                <a class="btn btn-mkt-outline btn-sm" href="{{ route('recap.customer.detail', array_filter(['shop' => $shopCode, 'marketplace' => $marketplace, 'from' => $from, 'to' => $to, 'year' => $year, 'month' => $month, 'province' => $province, 'shipping' => $shipping, 'payment' => $payment, 'q' => $q, 'customer' => $row['buyer_username']])) }}" title="Detail customer" aria-label="Detail customer {{ $row['buyer_username'] }}"><x-icon name="eye" /></a>
                             </td>
                         </tr>
                     @empty
