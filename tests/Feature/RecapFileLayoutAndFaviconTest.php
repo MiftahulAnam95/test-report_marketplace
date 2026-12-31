@@ -233,7 +233,7 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         // Kolom No. diperlebar di mobile; tombol kolom Aksi icon-only
         // (label teks diganti title/aria-label).
         $this->assertStringContainsString('.table-recap-file th:nth-child(1), .table-recap-file td:nth-child(1) { min-width: 64px; }', $css);
-        $this->assertStringContainsString('.table-recap-file th:nth-child(5), .table-recap-file td:nth-child(5) { min-width: 68px; }', $css);
+        $this->assertStringContainsString('.table-recap-file th:nth-child(5), .table-recap-file td:nth-child(5) { min-width: 52px; max-width: 60px; padding-left: 6px; padding-right: 6px; }', $css);
         $this->assertStringContainsString('aria-label="History upload file ini"', $blade);
         $this->assertStringContainsString('aria-label="Hapus seluruh periode ini dari rekap"', $blade);
         $this->assertStringNotContainsString('name="clock" /> History', $blade);
