@@ -713,6 +713,18 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .table-mkt.table-detail-customer th:nth-child(7), .table-mkt.table-detail-customer td:nth-child(7) { min-width: 118px; white-space: nowrap; }
   .table-mkt.table-detail-customer th:nth-child(8), .table-mkt.table-detail-customer td:nth-child(8) { min-width: 118px; white-space: nowrap; }
   .table-mkt.table-detail-customer th:nth-child(9), .table-mkt.table-detail-customer td:nth-child(9) { min-width: 56px; }
+  /* Tabel Komponen Nilai Penjualan (Lapor Pajak, mobile): badge status
+     bertuliskan kalimat panjang dan nowrap, sehingga kolom Status melebar
+     berlebihan dan kolom Komponen/Nilai terjepit. Kunci layout fixed
+     dengan lebar kolom eksplisit (# 38px, Komponen 188px, Nilai 140px,
+     Status selebihnya) dan badge boleh membungkus dua baris. */
+  .table-scroll-mobile .table-mkt.table-tax-components { table-layout: fixed !important; min-width: 648px !important; }
+  .table-mkt.table-tax-components th, .table-mkt.table-tax-components td { padding-left: 8px; padding-right: 8px; }
+  .table-mkt.table-tax-components th:nth-child(1), .table-mkt.table-tax-components td:nth-child(1) { width: 38px; text-align: center; white-space: nowrap; }
+  .table-mkt.table-tax-components th:nth-child(2), .table-mkt.table-tax-components td:nth-child(2) { width: 188px; white-space: normal; overflow-wrap: normal; word-break: normal; }
+  .table-mkt.table-tax-components th:nth-child(3), .table-mkt.table-tax-components td:nth-child(3) { width: 140px; text-align: right; white-space: nowrap; }
+  .table-mkt.table-tax-components th:nth-child(4), .table-mkt.table-tax-components td:nth-child(4) { white-space: normal; overflow-wrap: normal; word-break: normal; }
+  .table-mkt.table-tax-components .badge-mkt { white-space: normal; max-width: 100%; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */

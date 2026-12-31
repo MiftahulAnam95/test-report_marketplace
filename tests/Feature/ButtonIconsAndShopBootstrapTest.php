@@ -361,6 +361,14 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $custDetailBlade = (string) file_get_contents(resource_path('views/customers/detail.blade.php'));
         $this->assertStringContainsString('title="Buka detail pesanan"', $custDetailBlade);
         $this->assertStringNotContainsString('>Buka</a>', $custDetailBlade);
+
+        // Tabel Komponen Nilai Penjualan (Lapor Pajak) mobile: layout fixed
+        // dengan lebar kolom eksplisit agar badge status yang panjang tidak
+        // melebar berlebihan; badge boleh membungkus dua baris.
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-tax-components { table-layout: fixed !important; min-width: 648px !important; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-tax-components th:nth-child(3), .table-mkt.table-tax-components td:nth-child(3) { width: 140px; text-align: right; white-space: nowrap; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-tax-components .badge-mkt { white-space: normal; max-width: 100%; }', $css);
+        $this->assertStringContainsString('class="table-mkt table-tax-components"', (string) file_get_contents(resource_path('views/reports/tax.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/recap-file.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/partials/file-history-table.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
