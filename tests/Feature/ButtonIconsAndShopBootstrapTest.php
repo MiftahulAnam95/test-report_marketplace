@@ -310,6 +310,10 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $appJs = (string) file_get_contents(public_path('assets/js/app.js'));
         $this->assertStringContainsString('sidebarBackdrop', $appJs);
         $this->assertStringContainsString('setSidebarOpen', $appJs);
+        // Tombol grup dropdown sidebar (mis. Rekap Data Per File) TIDAK boleh
+        // menutup drawer saat membuka submenu — hanya tautan <a> yang menutup.
+        $this->assertStringContainsString("a.app-nav-link, .app-nav-sub-link", $appJs);
+        $this->assertStringNotContainsString("querySelectorAll('.app-nav-link, .app-nav-sub-link')", $appJs);
 
         // Nama/role user topbar: !important menimpa .d-block Bootstrap agar
         // benar-benar sembunyi di mobile; di tablet nama satu baris ellipsis.

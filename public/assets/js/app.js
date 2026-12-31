@@ -24,7 +24,10 @@
         setSidebarOpen(false);
       }
     });
-    sidebar.querySelectorAll('.app-nav-link, .app-nav-sub-link').forEach(function (link) {
+    // Hanya tautan navigasi (<a>) yang menutup drawer. Tombol grup dropdown
+    // (.app-nav-group-btn, juga berkelas .app-nav-link tetapi berupa <button>)
+    // dikecualikan agar submenu tetap bisa dibuka di mobile.
+    sidebar.querySelectorAll('a.app-nav-link, .app-nav-sub-link').forEach(function (link) {
       link.addEventListener('click', function () {
         if (window.innerWidth <= 1024) setSidebarOpen(false);
       });
