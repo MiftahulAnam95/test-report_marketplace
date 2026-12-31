@@ -116,8 +116,8 @@ class ImportSupportingFilesTest extends TestCase
         $this->uploadOrderAll([$this->orderRow('A1')]);
 
         $file = $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
-            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk B', 'Biru M', '1', 'Selesai', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk B', 'Biru M', '1', 'Dana dikembalikan', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
         ], 'Return.xlsx'), 'return');
 
         $this->assertSame(ImportFile::STATUS_COMPLETED, $file->status);
@@ -144,6 +144,45 @@ class ImportSupportingFilesTest extends TestCase
         $this->assertSame('25.00', $fin->net_amount);
     }
 
+    /**
+     * Revisi Test Report poin 1+2: refund_amount hanya dihitung dari baris
+     * Return yang statusnya "Dana dikembalikan"; status lain (diproses/
+     * menunggu) tercatat tapi tidak mengurangi nilai bersih. Status & tipe
+     * pengembalian tampil di halaman Detail Pesanan.
+     */
+    public function test_refund_hanya_dihitung_bila_status_dana_dikembalikan(): void
+    {
+        $this->uploadOrderAll([$this->orderRow('A1')]); // subtotal 50.000, completed
+
+        // Status masih menunggu barang dikembalikan → refund belum dihitung.
+        $this->store($this->makeXlsx($this->returnHeaders(), [
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Menunggu pengembalian barang', 'Return Barang', 'Rusak', '25.000', null, 'Menunggu'],
+        ], 'Return-proses.xlsx'), 'return');
+
+        $order = SalesOrder::where('marketplace_order_no', 'A1')->firstOrFail();
+        $fin = TransactionFinancial::where('sales_order_id', $order->id)->firstOrFail();
+        $this->assertSame('25.00', (string) SalesReturn::firstOrFail()->refund_total);
+        $this->assertSame('0.00', $fin->refund_amount);
+        $this->assertSame('50.00', $fin->net_amount);
+
+        // Upload ulang: status menjadi "Dana dikembalikan" → refund dihitung.
+        $this->store($this->makeXlsx($this->returnHeaders(), [
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Rusak', '25.000', '2026-10-06 10:00:00', 'Diterima'],
+        ], 'Return-selesai.xlsx'), 'return');
+
+        $fin = TransactionFinancial::where('sales_order_id', $order->id)->firstOrFail();
+        $this->assertSame('25.00', $fin->refund_amount);
+        $this->assertSame('25.00', $fin->net_amount);
+
+        // Halaman Detail Pesanan menampilkan status & tipe pengembalian.
+        $this->actingAs($this->operator)
+            ->get(route('transactions.show', $order))
+            ->assertOk()
+            ->assertSee('Data Pengembalian (Refund)')
+            ->assertSee('Dana dikembalikan')
+            ->assertSee('Return Barang');
+    }
+
     public function test_satu_pesanan_boleh_punya_banyak_return_dan_upload_ulang_memperbarui(): void
     {
         $this->uploadOrderAll([$this->orderRow('A1')]);
@@ -160,7 +199,7 @@ class ImportSupportingFilesTest extends TestCase
 
         // Upload ulang RET-1 dengan status & refund selesai → diperbarui, tidak ganda.
         $file3 = $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Rusak', '15.000', '2026-11-05 09:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Rusak', '15.000', '2026-11-05 09:00:00', 'Diterima'],
         ], 'r3.xlsx'), 'return');
 
         $this->assertTrue($file3->is_reupload);
@@ -169,7 +208,7 @@ class ImportSupportingFilesTest extends TestCase
         $this->assertSame(2, SalesReturn::count());
         $this->assertSame(2, SalesReturnItem::count());
         $ret1 = SalesReturn::where('marketplace_return_no', 'RET-1')->firstOrFail();
-        $this->assertSame('Selesai', $ret1->status);
+        $this->assertSame('Dana dikembalikan', $ret1->status);
         $this->assertSame('15.00', $ret1->refund_total);
         $this->assertNotNull($ret1->refund_completed_at);
     }
@@ -177,7 +216,7 @@ class ImportSupportingFilesTest extends TestCase
     public function test_return_untuk_pesanan_belum_ada_tetap_tercatat_tanpa_link_ke_order(): void
     {
         $file = $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-9', 'BELUM-ADA', '2026-10-20 08:15:00', 'Produk Z', '', '1', 'Selesai', 'Refund Saja', 'Rusak', '8.000', '2026-11-01 10:00:00', '-'],
+            ['RET-9', 'BELUM-ADA', '2026-10-20 08:15:00', 'Produk Z', '', '1', 'Dana dikembalikan', 'Refund Saja', 'Rusak', '8.000', '2026-11-01 10:00:00', '-'],
         ], 'r9.xlsx'), 'return');
 
         $this->assertSame(ImportFile::STATUS_COMPLETED, $file->status);
@@ -232,7 +271,7 @@ class ImportSupportingFilesTest extends TestCase
     public function test_return_ekstensi_xls_isi_xlsx_tetap_dibaca(): void
     {
         $file = $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 10:00:00', 'Produk A', 'M', '1', 'Dikembalikan', 'Return Barang', 'Rusak', '25.000', '2026-10-03 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 10:00:00', 'Produk A', 'M', '1', 'Dana dikembalikan', 'Return Barang', 'Rusak', '25.000', '2026-10-03 10:00:00', 'Diterima'],
         ], 'Return.xls'), 'return');
 
         $this->assertNotSame(ImportFile::STATUS_FAILED, $file->status);
@@ -242,7 +281,7 @@ class ImportSupportingFilesTest extends TestCase
     public function test_return_csv_dengan_ekstensi_xls_tetap_dibaca(): void
     {
         $file = $this->store($this->makeCsv($this->returnHeaders(), [
-            ['RET-2', 'A9', '2026-10-02 09:00:00', 'Produk B', 'L', '2', 'Dikembalikan', 'Return Barang', 'Tidak sesuai', '50.000', '2026-10-04 09:00:00', 'Diterima'],
+            ['RET-2', 'A9', '2026-10-02 09:00:00', 'Produk B', 'L', '2', 'Dana dikembalikan', 'Return Barang', 'Tidak sesuai', '50.000', '2026-10-04 09:00:00', 'Diterima'],
         ], 'Return.xls'), 'return');
 
         $this->assertNotSame(ImportFile::STATUS_FAILED, $file->status);

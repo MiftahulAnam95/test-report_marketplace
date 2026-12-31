@@ -45,7 +45,7 @@ class ImportArchiveYearTest extends TestCase
         ], 'Order.all.xlsx'), 'order_all');
 
         $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
         ], 'return.xlsx'), 'return');
 
         return $orderFile;
@@ -139,7 +139,7 @@ class ImportArchiveYearTest extends TestCase
             $this->orderRow('B1', [3 => '2025-12-20 08:15:00', 14 => '2025-12-25 10:00:00']),
         ], 'Order.all-lama.xlsx'), 'order_all');
         $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-X', 'B1', '2025-12-20 08:15:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Rusak', '40.000', '2026-01-05 10:00:00', 'Diterima'],
+            ['RET-X', 'B1', '2025-12-20 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Rusak', '40.000', '2026-01-05 10:00:00', 'Diterima'],
         ], 'return-lama.xlsx'), 'return');
 
         $order = SalesOrder::where('marketplace_order_no', 'B1')->firstOrFail();

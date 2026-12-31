@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Models\SalesReturn;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -60,6 +61,7 @@ class CustomerReportService
         $names = $rows->pluck('buyer_username')->all();
         $returnAgg = [];
         if ($names !== []) {
+            [$completedRefundSql, $completedRefundBindings] = SalesReturn::completedRefundCondition('r.status');
             $returnAgg = DB::table('sales_returns as r')
                 ->join('sales_orders as o', 'o.id', '=', 'r.sales_order_id')
                 ->whereIn('o.buyer_username', $names)
@@ -71,7 +73,7 @@ class CustomerReportService
                 ->when($shipping !== '', fn ($q) => $q->where('o.shipping_option', $shipping))
                 ->when($payment !== '', fn ($q) => $q->where('o.payment_method', $payment))
                 ->groupBy('o.buyer_username')
-                ->selectRaw('o.buyer_username, COUNT(DISTINCT r.id) as returns, COALESCE(SUM(r.refund_total), 0) as refund')
+                ->selectRaw("o.buyer_username, COUNT(DISTINCT r.id) as returns, COALESCE(SUM(CASE WHEN {$completedRefundSql} THEN r.refund_total ELSE 0 END), 0) as refund", $completedRefundBindings)
                 ->get()
                 ->keyBy('buyer_username')
                 ->all();
@@ -200,7 +202,7 @@ class CustomerReportService
         [$start, $end] = $filter->range();
 
         return \App\Models\SalesOrder::query()
-            ->with(['shop:id,name', 'returns:id,sales_order_id,refund_total,refund_completed_at'])
+            ->with(['shop:id,name', 'returns:id,sales_order_id,status,refund_total,refund_completed_at'])
             ->where('buyer_username', $username)
             ->where('order_created_at', '>=', $start)
             ->where('order_created_at', '<', $end)

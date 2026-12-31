@@ -101,7 +101,7 @@ class RecapFileDeleteTest extends TestCase
             ['A1', 'Batal', 'Pembeli mengajukan pembatalan', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', '50.000', '50.000'],
         ], 'Cancel.xlsx'), 'cancel');
         $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
         ], 'return.xlsx'), 'return');
 
         $this->assertSame(3, ImportFile::count());
@@ -180,7 +180,7 @@ class RecapFileDeleteTest extends TestCase
     {
         $this->uploadOneOrder();
         $returnFile = $this->store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:15:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Barang rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
         ], 'return.xlsx'), 'return');
         $this->assertSame(1, SalesReturn::count());
         $this->assertSame('25.00', TransactionFinancial::firstOrFail()->refund_amount);

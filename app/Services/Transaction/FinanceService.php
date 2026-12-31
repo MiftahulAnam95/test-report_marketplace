@@ -3,6 +3,7 @@
 namespace App\Services\Transaction;
 
 use App\Models\SalesOrder;
+use App\Models\SalesReturn;
 use App\Models\TaxConfiguration;
 use App\Models\TransactionFinancial;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  *   sales_amount        = Σ subtotal item pesanan (nilai penjualan setelah diskon per item)
  *   cancelled_amount    = subtotal bila status cancelled, selain itu 0
  *   refund_amount       = Σ Total Pengembalian Dana dari sales_returns pesanan ini
+ *                           yang berstatus dana sudah dikembalikan ("Dana dikembalikan";
+ *                           status lain seperti menunggu/diproses/ditolak tidak dihitung)
  *   compensation_amount = Jumlah Kompensasi dari file Failed Delivery
  *   net_amount          = sales_amount − cancelled_amount − refund_amount
  *
@@ -60,7 +63,8 @@ class FinanceService
         $sales = $salesAmount !== null
             ? $salesAmount
             : (float) DB::table('sales_order_items')->where('sales_order_id', $order->id)->sum('subtotal');
-        $refund = (float) DB::table('sales_returns')->where('sales_order_id', $order->id)->sum('refund_total');
+        [$completedRefundSql, $completedRefundBindings] = SalesReturn::completedRefundCondition('status');
+        $refund = (float) DB::table('sales_returns')->where('sales_order_id', $order->id)->whereRaw($completedRefundSql, $completedRefundBindings)->sum('refund_total');
         $cancelled = $order->status === 'cancelled' ? $sales : 0.0;
         $compensation = (float) $order->compensation_amount;
         $net = $sales - $cancelled - $refund;
@@ -116,8 +120,10 @@ class FinanceService
             ->selectRaw('sales_order_id, SUM(subtotal) as total')
             ->groupBy('sales_order_id')
             ->pluck('total', 'sales_order_id');
+        [$completedRefundSql, $completedRefundBindings] = SalesReturn::completedRefundCondition('status');
         $refundByOrder = DB::table('sales_returns')
             ->whereIn('sales_order_id', $ids)
+            ->whereRaw($completedRefundSql, $completedRefundBindings)
             ->selectRaw('sales_order_id, SUM(refund_total) as total')
             ->groupBy('sales_order_id')
             ->pluck('total', 'sales_order_id');

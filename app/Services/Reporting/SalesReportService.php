@@ -52,7 +52,8 @@ class SalesReportService
             ->where('order_created_at', '<', $end)
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId));
         $filter->applyMarketplace($returnsQuery);
-        $ret = (clone $returnsQuery)->selectRaw('COUNT(*) as returns, COALESCE(SUM(refund_total), 0) as refund')->first();
+        [$completedRefundSql, $completedRefundBindings] = SalesReturn::completedRefundCondition('status');
+        $ret = (clone $returnsQuery)->selectRaw("COUNT(*) as returns, COALESCE(SUM(CASE WHEN {$completedRefundSql} THEN refund_total ELSE 0 END), 0) as refund", $completedRefundBindings)->first();
 
         $orders = (int) ($row->orders ?? 0);
         $completed = (int) ($row->completed ?? 0);
@@ -316,12 +317,13 @@ class SalesReportService
             ->get()
             ->keyBy('m');
 
+        [$completedRefundSql, $completedRefundBindings] = SalesReturn::completedRefundCondition('status');
         $returnRows = DB::table('sales_returns')
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($filter->shopId !== null, fn ($q) => $q->where('shop_id', $filter->shopId))
             ->tap(fn ($q) => $filter->applyMarketplace($q))
-            ->selectRaw("{$monthExpr} as m, COUNT(*) as returns, COALESCE(SUM(refund_total),0) as refund")
+            ->selectRaw("{$monthExpr} as m, COUNT(*) as returns, COALESCE(SUM(CASE WHEN {$completedRefundSql} THEN refund_total ELSE 0 END),0) as refund", $completedRefundBindings)
             ->groupByRaw($monthExpr)
             ->get()
             ->keyBy('m');
