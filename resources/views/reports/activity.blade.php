@@ -30,7 +30,7 @@
 <div class="panel">
     <div class="panel-body pt-3">
         <div class="table-wrap table-scroll-mobile">
-            <table class="table-mkt">
+            <table class="table-mkt table-activity-log">
                 <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Keterangan</th><th>IP</th></tr></thead>
                 <tbody>
                     @forelse ($logs as $log)

@@ -725,6 +725,19 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .table-mkt.table-tax-components th:nth-child(3), .table-mkt.table-tax-components td:nth-child(3) { width: 140px; text-align: right; white-space: nowrap; }
   .table-mkt.table-tax-components th:nth-child(4), .table-mkt.table-tax-components td:nth-child(4) { white-space: normal; overflow-wrap: normal; word-break: normal; }
   .table-mkt.table-tax-components .badge-mkt { white-space: normal; max-width: 100%; }
+  /* Tabel Log Aktivitas (mobile): tanpa lebar kolom eksplisit, kolom
+     Keterangan yang berisi kalimat panjang mengembang mendominasi tabel
+     dan kolom lain terjepit. Kunci layout fixed: Waktu 150px selalu
+     satu baris, Pengguna 128px (email panjang boleh pecah kata), Aksi
+     132px muat badge terpanjang (product_mapping/import_completed),
+     IP 136px mono, Keterangan selebihnya membungkus per kata. */
+  .table-scroll-mobile .table-mkt.table-activity-log { table-layout: fixed !important; min-width: 800px !important; }
+  .table-mkt.table-activity-log th, .table-mkt.table-activity-log td { padding-left: 8px; padding-right: 8px; }
+  .table-mkt.table-activity-log th:nth-child(1), .table-mkt.table-activity-log td:nth-child(1) { width: 150px; white-space: nowrap; }
+  .table-mkt.table-activity-log th:nth-child(2), .table-mkt.table-activity-log td:nth-child(2) { width: 128px; overflow-wrap: anywhere; }
+  .table-mkt.table-activity-log th:nth-child(3), .table-mkt.table-activity-log td:nth-child(3) { width: 132px; overflow-wrap: normal; word-break: normal; }
+  .table-mkt.table-activity-log th:nth-child(4), .table-mkt.table-activity-log td:nth-child(4) { overflow-wrap: anywhere; }
+  .table-mkt.table-activity-log th:nth-child(5), .table-mkt.table-activity-log td:nth-child(5) { width: 136px; overflow-wrap: anywhere; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */

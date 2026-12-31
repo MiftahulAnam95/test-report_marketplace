@@ -369,6 +369,13 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.table-mkt.table-tax-components th:nth-child(3), .table-mkt.table-tax-components td:nth-child(3) { width: 140px; text-align: right; white-space: nowrap; }', $css);
         $this->assertStringContainsString('.table-mkt.table-tax-components .badge-mkt { white-space: normal; max-width: 100%; }', $css);
         $this->assertStringContainsString('class="table-mkt table-tax-components"', (string) file_get_contents(resource_path('views/reports/tax.blade.php')));
+
+        // Tabel Log Aktivitas mobile: layout fixed dengan lebar kolom
+        // eksplisit agar kolom Keterangan yang panjang tidak mendominasi.
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-activity-log { table-layout: fixed !important; min-width: 800px !important; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-activity-log th:nth-child(1), .table-mkt.table-activity-log td:nth-child(1) { width: 150px; white-space: nowrap; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-activity-log th:nth-child(5), .table-mkt.table-activity-log td:nth-child(5) { width: 136px; overflow-wrap: anywhere; }', $css);
+        $this->assertStringContainsString('class="table-mkt table-activity-log"', (string) file_get_contents(resource_path('views/reports/activity.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/recap-file.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/partials/file-history-table.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
