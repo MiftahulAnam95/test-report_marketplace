@@ -529,6 +529,14 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .sidebar-collapse-btn { display: none; }
   .chart-grid { grid-template-columns: 1fr; }
   .chart-grid .span-2 { grid-column: auto; }
+  /* Topbar tablet/mobile: pencarian menyusut (bukan nama user yang wrap),
+     nama satu baris dengan ellipsis, peran disembunyikan. !important
+     menimpa .d-block Bootstrap pada span nama/role. */
+  .app-topbar { padding: 0 14px; }
+  .topbar-search { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .topbar-user { min-width: 0; }
+  .topbar-user-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .topbar-user-role { display: none !important; }
 }
 
 /* Backdrop drawer sidebar mobile: latar redup di belakang drawer yang
@@ -563,7 +571,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   /* Pencarian tetap bisa dipakai di mobile (menyusut mengisi ruang):
      nama & peran user disembunyikan, belum/avatar tetap tampil. */
   .topbar-search { display: block; flex: 1 1 auto; min-width: 0; max-width: none; }
-  .topbar-user-name, .topbar-user-role { display: none; }
+  .topbar-user-name, .topbar-user-role { display: none !important; }
   .page-title { font-size: 1.3rem; }
   /* Aksi page-head (mis. tombol Upload File) selebar penuh di bawah judul. */
   .page-head-actions { margin-left: 0; width: 100%; }

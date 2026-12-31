@@ -311,6 +311,12 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('sidebarBackdrop', $appJs);
         $this->assertStringContainsString('setSidebarOpen', $appJs);
 
+        // Nama/role user topbar: !important menimpa .d-block Bootstrap agar
+        // benar-benar sembunyi di mobile; di tablet nama satu baris ellipsis.
+        $this->assertStringContainsString('.topbar-user-name, .topbar-user-role { display: none !important; }', $css);
+        $this->assertStringContainsString('.topbar-user-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }', $css);
+        $this->assertStringContainsString('.topbar-user-role { display: none !important; }', $css);
+
         // Pencarian topbar tetap tampil & menyusut di mobile (bukan disembunyikan).
         $this->assertStringContainsString('.topbar-search { display: block; flex: 1 1 auto; min-width: 0; max-width: none; }', $css);
 
