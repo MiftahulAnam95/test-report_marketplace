@@ -137,7 +137,7 @@
         </div>
         <div class="panel-body pt-2">
             <div class="table-wrap table-scroll-mobile">
-                <table class="table-mkt">
+                <table class="table-mkt table-dashboard-files">
                     <thead><tr><th>No.</th><th>Waktu</th><th>Toko</th><th>Jenis</th><th>Nama File</th><th>Periode</th><th>Status</th><th class="num">Baris</th></tr></thead>
                     <tbody>
                         @foreach ($recentFiles as $f)

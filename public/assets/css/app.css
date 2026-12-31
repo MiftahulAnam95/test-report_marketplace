@@ -665,9 +665,10 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
      terpilih ditengahkan. */
   .page-head-actions form select { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 42px; text-align: center; }
   .page-head-actions form select option { text-align: center; }
-  /* Tombol aksi panel Rekap (Details/Upload/Unduh) sebaris penuh di mobile. */
-  .recap-actions { margin-left: 0; width: 100%; }
-  .recap-actions .btn { flex: 1 1 0; min-width: 0; white-space: normal; }
+  /* Tombol aksi panel Rekap (Details/Upload/Unduh) ditumpuk vertikal 3
+     dengan alignment center di mobile. */
+  .recap-actions { margin-left: 0; width: 100%; flex-direction: column; align-items: center; }
+  .recap-actions .btn { flex: none; min-width: 0; white-space: normal; }
   /* Tabel Rekap File (mobile): DataTables memasang lebar kolom inline,
      sehingga min-width pada wrapper saja kalah dan tabel terjepit selebar
      layar (teks pecah per huruf). Paksa layout auto + batas lebar minimum
@@ -749,6 +750,19 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .table-mkt.table-activity-log th:nth-child(3), .table-mkt.table-activity-log td:nth-child(3) { width: 132px; overflow-wrap: normal; word-break: normal; }
   .table-mkt.table-activity-log th:nth-child(4), .table-mkt.table-activity-log td:nth-child(4) { overflow-wrap: anywhere; }
   .table-mkt.table-activity-log th:nth-child(5), .table-mkt.table-activity-log td:nth-child(5) { width: 136px; overflow-wrap: anywhere; }
+  /* Tabel File Terbaru (Dashboard, mobile): layout fixed dengan lebar
+     kolom eksplisit — Nama File selebihnya membungkus rapi, Waktu &
+     Periode selalu satu baris, Baris rata kanan. */
+  .table-scroll-mobile .table-mkt.table-dashboard-files { table-layout: fixed !important; min-width: 860px !important; }
+  .table-mkt.table-dashboard-files th, .table-mkt.table-dashboard-files td { padding-left: 8px; padding-right: 8px; }
+  .table-mkt.table-dashboard-files th:nth-child(1), .table-mkt.table-dashboard-files td:nth-child(1) { width: 40px; text-align: center; white-space: nowrap; }
+  .table-mkt.table-dashboard-files th:nth-child(2), .table-mkt.table-dashboard-files td:nth-child(2) { width: 124px; white-space: nowrap; }
+  .table-mkt.table-dashboard-files th:nth-child(3), .table-mkt.table-dashboard-files td:nth-child(3) { width: 104px; white-space: normal; overflow-wrap: normal; word-break: normal; }
+  .table-mkt.table-dashboard-files th:nth-child(4), .table-mkt.table-dashboard-files td:nth-child(4) { width: 104px; white-space: normal; overflow-wrap: normal; word-break: normal; }
+  .table-mkt.table-dashboard-files th:nth-child(5), .table-mkt.table-dashboard-files td:nth-child(5) { overflow-wrap: anywhere; }
+  .table-mkt.table-dashboard-files th:nth-child(6), .table-mkt.table-dashboard-files td:nth-child(6) { width: 104px; white-space: nowrap; }
+  .table-mkt.table-dashboard-files th:nth-child(7), .table-mkt.table-dashboard-files td:nth-child(7) { width: 116px; }
+  .table-mkt.table-dashboard-files th:nth-child(8), .table-mkt.table-dashboard-files td:nth-child(8) { width: 64px; white-space: nowrap; }
 }
 
 /* ============ DataTables (diselaraskan dengan tema aplikasi) ============ */

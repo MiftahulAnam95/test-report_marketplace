@@ -376,6 +376,12 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.table-mkt.table-activity-log th:nth-child(1), .table-mkt.table-activity-log td:nth-child(1) { width: 150px; white-space: nowrap; }', $css);
         $this->assertStringContainsString('.table-mkt.table-activity-log th:nth-child(5), .table-mkt.table-activity-log td:nth-child(5) { width: 136px; overflow-wrap: anywhere; }', $css);
         $this->assertStringContainsString('class="table-mkt table-activity-log"', (string) file_get_contents(resource_path('views/reports/activity.blade.php')));
+
+        // Tabel File Terbaru (Dashboard) mobile: layout fixed lebar kolom
+        // eksplisit; tombol aksi Rekap Per File ditumpuk vertikal center.
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-dashboard-files { table-layout: fixed !important; min-width: 860px !important; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-dashboard-files th:nth-child(2), .table-mkt.table-dashboard-files td:nth-child(2) { width: 124px; white-space: nowrap; }', $css);
+        $this->assertStringContainsString('class="table-mkt table-dashboard-files"', (string) file_get_contents(resource_path('views/dashboard/index.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/recap-file.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/partials/file-history-table.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
