@@ -111,7 +111,7 @@
             <table class="table-mkt" id="tbl-detail-rekap" data-dt-page-length="25" data-dt-scroll-x="1">
                 <thead>
                     <tr>
-                        <th>No. Pesanan</th><th>No. Resi</th><th>Opsi Pengiriman</th><th>Waktu Pesanan Dibuat</th>
+                        <th>No.</th><th>No. Pesanan</th><th>No. Resi</th><th>Opsi Pengiriman</th><th>Waktu Pesanan Dibuat</th>
                         <th>Metode Pembayaran</th><th>Nama Produk</th><th>Nomor Referensi SKU</th><th>Nama Variasi</th>
                         <th class="num">Harga Setelah Diskon</th><th class="num">Jumlah</th><th class="num">Subtotal Pesanan</th>
                         <th>Username (Pembeli)</th><th>Kota/Kabupaten</th><th>Provinsi</th><th>Waktu Pesanan Selesai</th>
@@ -121,6 +121,7 @@
                     @forelse ($orders as $o)
                         @php $firstItem = $o->items->first(); @endphp
                         <tr>
+                            <td>{{ $loop->iteration }}</td>
                             <td class="mono">{{ $o->marketplace_order_no }}</td>
                             <td class="mono">{{ $o->tracking_no ?? '-' }}</td>
                             <td>{{ $o->shipping_option ?? '-' }}</td>
@@ -147,7 +148,7 @@
                             <td>{{ $o->order_completed_at ?? '-' }}</td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td colspan="15">Tidak ada transaksi yang cocok dengan filter/pencarian.</td></tr>
+                        <tr class="empty-row"><td colspan="16">Tidak ada transaksi yang cocok dengan filter/pencarian.</td></tr>
                     @endforelse
                 </tbody>
             </table>

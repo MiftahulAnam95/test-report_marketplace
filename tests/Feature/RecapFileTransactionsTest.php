@@ -55,7 +55,7 @@ class RecapFileTransactionsTest extends TestCase
             'stat-grid', 'Total Transaksi', 'Success', 'Cancel', 'Return', 'Failed',
             'Pesanan selesai', 'Pesanan dibatalkan', 'Gagal kirim', 'Refund Rp',
             // Tabel daftar transaksi.
-            'Daftar Transaksi', 'No. Pesanan', 'No. Resi', 'Opsi Pengiriman', 'Waktu Pesanan Dibuat',
+            'Daftar Transaksi', '<th>No.</th>', 'No. Pesanan', 'No. Resi', 'Opsi Pengiriman', 'Waktu Pesanan Dibuat',
             'Metode Pembayaran', 'Nama Produk', 'Nomor Referensi SKU', 'Nama Variasi',
             'Harga Setelah Diskon', 'Jumlah', 'Subtotal Pesanan', 'Username (Pembeli)',
             'Kota/Kabupaten', 'Provinsi', 'Waktu Pesanan Selesai',
@@ -172,11 +172,11 @@ class RecapFileTransactionsTest extends TestCase
         $this->assertStringContainsString('table.table-mkt.dataTable[data-dt-scroll-x] th', $css);
         $this->assertStringNotContainsString('table.table-mkt[data-dt-scroll-x] th', $css);
 
-        // Halaman detail tanpa data tetap menampilkan baris empty colspan 15.
+        // Halaman detail tanpa data tetap menampilkan baris empty colspan 16 (No. + 15 kolom lama).
         $html = $this->get('/rekap-file/transaksi?shop=bertamed&year=2026&month=10')
             ->assertOk()
             ->getContent();
-        $this->assertMatchesRegularExpression('/<tr class="empty-row"><td colspan="15">/', $html);
+        $this->assertMatchesRegularExpression('/<tr class="empty-row"><td colspan="16">/', $html);
         $this->assertStringContainsString('Tidak ada transaksi yang cocok dengan filter/pencarian.', $html);
     }
 }
