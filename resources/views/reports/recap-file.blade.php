@@ -276,6 +276,7 @@
                                     @endif
                                 </td>
                                 <td class="text-nowrap">
+                                    <div class="recap-action-buttons">
                                     <button class="btn btn-mkt-outline btn-sm js-file-history" type="button"
                                             data-url="{{ route('recap.file.history', $f) }}"
                                             data-name="{{ $f->original_name }}"
@@ -288,6 +289,7 @@
                                             <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus seluruh periode ini dari rekap" aria-label="Hapus seluruh periode ini dari rekap"><x-icon name="trash" /></button>
                                         </form>
                                     @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

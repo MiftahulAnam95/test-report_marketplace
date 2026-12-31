@@ -235,6 +235,10 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('.table-recap-file th:nth-child(1), .table-recap-file td:nth-child(1) { min-width: 64px; }', $css);
         $this->assertStringContainsString('.table-recap-file th:nth-child(5), .table-recap-file td:nth-child(5) { min-width: 48px; max-width: 52px; padding-left: 4px; padding-right: 4px; }', $css);
         $this->assertStringContainsString('.table-recap-file th:nth-child(8), .table-recap-file td:nth-child(8) { min-width: 136px; }', $css);
+        // Tombol Aksi ditumpuk 2x2 agar kolom Aksi ramping (mobile 96px).
+        $this->assertStringContainsString('.recap-action-buttons { display: inline-grid; grid-template-columns: repeat(2, 34px); gap: 4px; justify-content: center; vertical-align: middle; }', $css);
+        $this->assertStringContainsString('.table-recap-file th:nth-child(10), .table-recap-file td:nth-child(10) { min-width: 96px; }', $css);
+        $this->assertStringContainsString('class="recap-action-buttons"', $blade);
         $this->assertStringContainsString('aria-label="History upload file ini"', $blade);
         $this->assertStringContainsString('aria-label="Hapus seluruh periode ini dari rekap"', $blade);
         $this->assertStringNotContainsString('name="clock" /> History', $blade);
