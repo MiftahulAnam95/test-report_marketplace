@@ -58,6 +58,7 @@
                         @endif
                     </td>
                     <td class="text-nowrap">
+                        <div class="recap-action-buttons">
                         <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}" title="Detail file" aria-label="Detail file"><x-icon name="eye" /></a>
                         <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli" aria-label="Unduh file asli"><x-icon name="download" /></a>
                         @if (auth()->user()->canManage())
@@ -66,6 +67,7 @@
                                 <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus seluruh periode ini dari rekap" aria-label="Hapus seluruh periode ini dari rekap"><x-icon name="trash" /></button>
                             </form>
                         @endif
+                        </div>
                     </td>
                 </tr>
             @empty

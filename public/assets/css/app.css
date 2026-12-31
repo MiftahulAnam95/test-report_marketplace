@@ -407,6 +407,12 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .table-mkt.table-recap-file th:nth-child(10),
 .table-mkt.table-recap-file td:nth-child(10) { text-align: center; }
 
+/* Tombol kolom Aksi Rekap File ditumpuk 2x2 (4 tombol icon-only: History,
+   Detail, Unduh, Hapus) agar kolom Aksi ramping; form Hapus ikut menjadi
+   item grid dan tombolnya selebar kolom grid-nya. */
+.recap-action-buttons { display: inline-grid; grid-template-columns: repeat(2, 34px); gap: 4px; justify-content: center; vertical-align: middle; }
+.recap-action-buttons .btn { width: 100%; padding-left: 0; padding-right: 0; }
+
 /* Kolom Total Pesanan (6) rata kanan — th dan td isi. Di tfoot, sel pertama
    memakai colspan=4 sehingga sel Total Pesanan menjadi anak ke-3 (bukan
    ke-6); karena itu sel numerik tfoot (.num) juga dipaksa rata kanan.
@@ -678,7 +684,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .table-recap-file th:nth-child(7), .table-recap-file td:nth-child(7) { min-width: 84px; }
   .table-recap-file th:nth-child(8), .table-recap-file td:nth-child(8) { min-width: 136px; }
   .table-recap-file th:nth-child(9), .table-recap-file td:nth-child(9) { min-width: 118px; }
-  .table-recap-file th:nth-child(10), .table-recap-file td:nth-child(10) { min-width: 196px; }
+  .table-recap-file th:nth-child(10), .table-recap-file td:nth-child(10) { min-width: 96px; }
   .table-recap-file td:nth-child(10) { white-space: normal; }
   /* Tabel Daftar Customer (mobile): 13 kolom hanya mengandalkan min-width
      wrapper 860px, sehingga lebar inline DataTables menekan kolom secara
