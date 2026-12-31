@@ -140,7 +140,7 @@
         <div>
             <h2 class="panel-title">Daftar Customer</h2>
         </div>
-        <div class="panel-actions">
+        <div class="panel-actions panel-actions-customer-search">
             <div class="input-group input-group-sm" style="min-width: 250px">
                 <span class="input-group-text bg-white"><x-icon name="search" /></span>
                 <input class="form-control" type="search" id="f-q" name="q" form="custFilter" value="{{ $q }}" placeholder="Cari Username" aria-label="Cari Username">

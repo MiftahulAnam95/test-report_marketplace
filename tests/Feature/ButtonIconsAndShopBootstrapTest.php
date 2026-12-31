@@ -351,6 +351,10 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-detail-customer { table-layout: auto !important; min-width: 820px !important; }', $css);
         $this->assertStringContainsString('.table-mkt.table-detail-customer th:nth-child(2), .table-mkt.table-detail-customer td:nth-child(2) { min-width: 150px; white-space: nowrap; overflow-wrap: normal; word-break: normal; }', $css);
         $custIndexBlade = (string) file_get_contents(resource_path('views/customers/index.blade.php'));
+        // Search Cari Username rata kiri khusus mobile (desktop tetap kanan
+        // lewat margin-left:auto .panel-actions).
+        $this->assertStringContainsString('.panel-actions-customer-search { margin-left: 0; justify-content: flex-start; }', $css);
+        $this->assertStringContainsString('class="panel-actions panel-actions-customer-search"', $custIndexBlade);
         $this->assertStringContainsString('title="Detail customer"', $custIndexBlade);
         $this->assertStringContainsString('aria-label="Detail customer ', $custIndexBlade);
         $this->assertStringNotContainsString('<x-icon name="eye" /> Detail</a>', $custIndexBlade);
