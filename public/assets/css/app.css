@@ -393,6 +393,11 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .table-mkt.table-detail-customer th:nth-child(9),
 .table-mkt.table-detail-customer td:nth-child(9) { text-align: center; }
 
+/* Tabel Daftar Transaksi (Detail Rekap File) — kolom No. (1) rata tengah,
+   th & td. */
+.table-mkt#tbl-detail-rekap th:nth-child(1),
+.table-mkt#tbl-detail-rekap td:nth-child(1) { text-align: center; }
+
 /* Rekap File (tabel utama + tabel modal History) — rata tengah untuk kolom
    Jenis File (3), Status Parsing (9), dan Aksi (10), th & td. */
 .table-mkt.table-recap-file th:nth-child(3),
