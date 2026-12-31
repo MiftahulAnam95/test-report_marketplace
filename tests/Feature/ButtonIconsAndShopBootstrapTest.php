@@ -355,6 +355,15 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertGreaterThanOrEqual(3, substr_count($dashBlade, 'table-wrap table-scroll-mobile'));
         $this->assertGreaterThanOrEqual(2, substr_count((string) file_get_contents(resource_path('views/settings/index.blade.php')), 'table-wrap table-scroll-mobile'));
         $this->assertGreaterThanOrEqual(2, substr_count((string) file_get_contents(resource_path('views/reports/tax.blade.php')), 'table-wrap table-scroll-mobile'));
+
+        // Halaman tidak bergeser horizontal: body dikunci overflow-x clip
+        // (sticky topbar tetap jalan), chart tidak melebar melewati panel,
+        // dan geseran horizontal di tabel tidak menyeret halaman.
+        $this->assertStringContainsString('overflow-x: clip;', $css);
+        $this->assertStringContainsString('.chart-grid { grid-template-columns: minmax(0, 1fr); }', $css);
+        $this->assertStringContainsString('.chart-grid .panel { min-width: 0; }', $css);
+        $this->assertStringContainsString('.chart-box canvas { max-width: 100%; }', $css);
+        $this->assertStringContainsString('overscroll-behavior-x: contain;', $css);
     }
 
     public function test_page_head_dashboard_terpusat_vertikal(): void

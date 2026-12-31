@@ -35,6 +35,11 @@ body.app-body {
   color: var(--mkt-text);
   font-size: .925rem;
   margin: 0;
+  /* Halaman tidak boleh bergeser horizontal; yang boleh scroll-x hanya
+     wrapper tabel/carousel tertentu. `clip` (bukan hidden) agar tidak
+     membuat scroll container sehingga sticky topbar tetap jalan. */
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 a { color: var(--mkt-primary); text-decoration: none; }
 a:hover { color: var(--mkt-primary-dark); }
@@ -474,12 +479,14 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
 .chart-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .chart-grid .span-2 { grid-column: span 2; }
 .chart-box { position: relative; height: 270px; }
+.chart-box canvas { max-width: 100%; }
 .chart-box.sm { height: 220px; }
 /* Panel chart pada chart-grid: baris grid mengikuti panel tertinggi (mis. chart
    berdampingan dengan tabel Customer Teratas) — body panel mengisi sisa tinggi
    dan chart-box meregang (flex) sehingga TIDAK ADA ruang kosong di bawah chart;
    Chart.js (responsive) ikut mengisi dan chart tampil terpusat memenuhi panel. */
 .chart-grid .panel { display: flex; flex-direction: column; }
+.chart-grid .panel { min-width: 0; }
 .chart-grid .panel > .panel-body { flex: 1; display: flex; flex-direction: column; }
 .chart-grid .panel > .panel-body > .chart-box { flex: 1; height: auto; min-height: 270px; }
 .chart-grid .panel > .panel-body > .chart-box.sm { min-height: 220px; }
@@ -527,7 +534,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .app-sidebar.is-open { transform: none; }
   .topbar-menu-btn { display: inline-flex; }
   .sidebar-collapse-btn { display: none; }
-  .chart-grid { grid-template-columns: 1fr; }
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
   .chart-grid .span-2 { grid-column: auto; }
   /* Topbar tablet/mobile: pencarian menyusut (bukan nama user yang wrap),
      nama satu baris dengan ellipsis, peran disembunyikan. !important
@@ -588,7 +595,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   /* Tabel lebar Dashboard (Penjualan per Toko, File Terbaru): boleh digeser
      horizontal di dalam panel pada mobile — lebih terbaca daripada teks
      terjepit/pecah per huruf. Di desktop tetap tanpa scroll (wrap). */
-  .table-scroll-mobile { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-scroll-mobile { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; -webkit-overflow-scrolling: touch; }
   /* DataTables memasang lebar kolom inline yang mengalahkan min-width
      biasa, sehingga tabel tetap terjepit selebar layar. Paksa layout auto
      + min-width agar tabel melebar dan bisa digeser horizontal. Tabel
