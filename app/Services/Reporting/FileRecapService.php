@@ -4,6 +4,7 @@ namespace App\Services\Reporting;
 
 use App\Models\ImportFile;
 use App\Models\MarketplaceAccount;
+use App\Models\SalesReturn;
 use App\Models\Shop;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -74,13 +75,14 @@ class FileRecapService
             ->get()
             ->keyBy('m');
 
+        [$completedRefundSql, $completedRefundBindings] = SalesReturn::completedRefundCondition('status');
         $returnRows = DB::table('sales_returns')
             ->where('order_created_at', '>=', $year.'-01-01 00:00:00')
             ->where('order_created_at', '<', ($year + 1).'-01-01 00:00:00')
             ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
             ->when($marketplace !== null, fn ($q) => $q->whereIn('marketplace_account_id',
                 MarketplaceAccount::query()->where('marketplace', $marketplace)->pluck('id')->all()))
-            ->selectRaw("{$monthExpr} as m, COUNT(*) as returns, COALESCE(SUM(refund_total),0) as refund")
+            ->selectRaw("{$monthExpr} as m, COUNT(*) as returns, COALESCE(SUM(CASE WHEN {$completedRefundSql} THEN refund_total ELSE 0 END),0) as refund", $completedRefundBindings)
             ->groupByRaw($monthExpr)
             ->get()
             ->keyBy('m');

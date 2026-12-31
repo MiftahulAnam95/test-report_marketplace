@@ -64,7 +64,7 @@ class ReportingFiltersAndComparisonTest extends TestCase
 
         // Return utk S1 (Shopee) supaya filter marketplace juga menguji sales_returns.
         $store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-S1', 'S1', '2026-10-01 08:00:00', 'Produk A', 'Merah L', '1', 'Selesai', 'Return Barang', 'Rusak', '20.000', '2026-10-20 10:00:00', 'Diterima'],
+            ['RET-S1', 'S1', '2026-10-01 08:00:00', 'Produk A', 'Merah L', '1', 'Dana dikembalikan', 'Return Barang', 'Rusak', '20.000', '2026-10-20 10:00:00', 'Diterima'],
         ], 'Return.Okt.xlsx'), 'return');
     }
 

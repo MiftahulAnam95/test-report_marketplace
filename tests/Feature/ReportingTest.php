@@ -45,7 +45,7 @@ class ReportingTest extends TestCase
         ], 'Failed.Okt.xlsx'), 'failed_delivery');
 
         $store($this->makeXlsx($this->returnHeaders(), [
-            ['RET-1', 'A1', '2026-10-01 08:00:00', 'Produk A', 'M', '1', 'Selesai', 'Return Barang', 'Rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
+            ['RET-1', 'A1', '2026-10-01 08:00:00', 'Produk A', 'M', '1', 'Dana dikembalikan', 'Return Barang', 'Rusak', '25.000', '2026-11-02 10:00:00', 'Diterima'],
         ], 'Return.Okt.xlsx'), 'return');
     }
 

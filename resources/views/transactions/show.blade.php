@@ -124,5 +124,36 @@
             </div>
         </div>
     </div>
+
+    {{-- Data Pengembalian (Refund) dari file Return: status pembatalan/
+         pengembalian dan tipe pengembalian (sebagian/seluruh). --}}
+    @if ($order->returns->isNotEmpty())
+    <div class="panel mt-4">
+        <div class="panel-head">
+            <span class="panel-ico"><x-icon name="wallet" /></span>
+            <div><h2 class="panel-title">Data Pengembalian (Refund)</h2></div>
+        </div>
+        <div class="panel-body pt-2">
+            <div class="table-wrap table-scroll-mobile">
+                <table class="table-mkt">
+                    <thead><tr><th>No. Pengembalian</th><th>Status Pembatalan/Pengembalian</th><th>Tipe Pengembalian</th><th>Alasan</th><th class="num">Total Pengembalian Dana</th><th>Dana Selesai Pada</th></tr></thead>
+                    <tbody>
+                        @foreach ($order->returns as $ret)
+                            <tr>
+                                <td class="mono small">{{ $ret->marketplace_return_no }}</td>
+                                <td><span class="badge-mkt {{ \App\Models\SalesReturn::isCompletedRefundStatus($ret->status) ? 'ok' : 'neutral' }}">{{ $ret->status ?? '-' }}</span></td>
+                                <td>{{ $ret->return_type ?? '-' }}</td>
+                                <td>{{ $ret->reason ?? '-' }}</td>
+                                <td class="num">{{ format_rupiah((float) $ret->refund_total) }}</td>
+                                <td>{{ $ret->refund_completed_at?->format('d M Y H:i') ?? '-' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted small mb-0 mt-2">Nominal refund hanya dihitung dari pengembalian berstatus "Dana dikembalikan".</p>
+        </div>
+    </div>
+    @endif
 </div>
 @endsection
