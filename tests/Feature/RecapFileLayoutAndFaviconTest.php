@@ -230,6 +230,14 @@ class RecapFileLayoutAndFaviconTest extends TestCase
         $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-recap-file { table-layout: auto !important; min-width: 720px !important; }', $css);
         $this->assertStringContainsString('.table-recap-file th:nth-child(2), .table-recap-file td:nth-child(2) { min-width: 210px; overflow-wrap: break-word; }', $css);
         $this->assertStringContainsString('.table-recap-file td:nth-child(10) { white-space: normal; }', $css);
+        // Kolom No. diperlebar di mobile; tombol kolom Aksi icon-only
+        // (label teks diganti title/aria-label).
+        $this->assertStringContainsString('.table-recap-file th:nth-child(1), .table-recap-file td:nth-child(1) { min-width: 64px; }', $css);
+        $this->assertStringContainsString('aria-label="History upload file ini"', $blade);
+        $this->assertStringContainsString('aria-label="Hapus seluruh periode ini dari rekap"', $blade);
+        $this->assertStringNotContainsString('name="clock" /> History', $blade);
+        $this->assertStringNotContainsString('name="eye" /> Detail</a>', $blade);
+        $this->assertStringNotContainsString('name="trash" /> Hapus Periode', $blade);
     }
 
     public function test_favicon_memakai_logo_sistem(): void
