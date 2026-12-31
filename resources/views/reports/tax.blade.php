@@ -63,7 +63,7 @@
     </div>
     <div class="panel-body pt-2">
         <div class="table-wrap table-scroll-mobile">
-            <table class="table-mkt">
+            <table class="table-mkt table-tax-components">
                 <thead><tr><th>#</th><th>Komponen</th><th>Nilai</th><th>Status Sumber Data</th></tr></thead>
                 <tbody>
                     <tr><td>1</td><td>Nilai penjualan (Σ subtotal item)</td><td class="num">{{ format_rupiah($totals->sales_amount ?? 0) }}</td><td><span class="badge-mkt ok">Tersedia — Order.all</span></td></tr>
