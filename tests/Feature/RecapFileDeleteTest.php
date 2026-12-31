@@ -58,7 +58,7 @@ class RecapFileDeleteTest extends TestCase
             ->assertOk()
             ->assertSee('Order.all.xlsx')
             ->assertSee('/rekap-file/'.$file->id, false)
-            ->assertSee('Hapus Periode', false);
+            ->assertSee('aria-label="Hapus seluruh periode ini dari rekap"', false);
 
         $this->actingAs($this->operator)
             ->delete(route('recap.file.destroy', $file))

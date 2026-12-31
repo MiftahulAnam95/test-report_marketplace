@@ -661,7 +661,7 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
      dalam wrapper table-scroll-mobile. Kolom aksi tombolnya boleh wrap
      dua baris agar tidak terlalu lebar. */
   .table-scroll-mobile .table-mkt.table-recap-file { table-layout: auto !important; min-width: 720px !important; }
-  .table-recap-file th:nth-child(1), .table-recap-file td:nth-child(1) { min-width: 40px; }
+  .table-recap-file th:nth-child(1), .table-recap-file td:nth-child(1) { min-width: 64px; }
   .table-recap-file th:nth-child(2), .table-recap-file td:nth-child(2) { min-width: 210px; overflow-wrap: break-word; }
   .table-recap-file th:nth-child(3), .table-recap-file td:nth-child(3) { min-width: 96px; }
   .table-recap-file th:nth-child(4), .table-recap-file td:nth-child(4) { min-width: 122px; }

@@ -279,13 +279,13 @@
                                     <button class="btn btn-mkt-outline btn-sm js-file-history" type="button"
                                             data-url="{{ route('recap.file.history', $f) }}"
                                             data-name="{{ $f->original_name }}"
-                                            title="History upload file ini"><x-icon name="clock" /> History</button>
-                                    <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}"><x-icon name="eye" /> Detail</a>
-                                    <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli"><x-icon name="download" /></a>
+                                            title="History upload file ini" aria-label="History upload file ini"><x-icon name="clock" /></button>
+                                    <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.show', $f) }}" title="Detail file" aria-label="Detail file"><x-icon name="eye" /></a>
+                                    <a class="btn btn-mkt-outline btn-sm" href="{{ route('imports.download', $f) }}" title="Unduh file asli" aria-label="Unduh file asli"><x-icon name="download" /></a>
                                     @if (auth()->user()->canManage())
                                         <form method="post" action="{{ route('recap.file.destroy', $f) }}" class="d-inline" data-confirm="Hapus seluruh periode ini? Semua file pada periode ini (Order All, Cancel, Failed Delivery, Return) beserta data transaksi pesanan dan return pada bulan ini akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.">
                                             @csrf @method('DELETE')
-                                            <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus seluruh periode ini dari rekap"><x-icon name="trash" /> Hapus Periode</button>
+                                            <button class="btn btn-mkt-outline btn-sm text-danger" type="submit" title="Hapus seluruh periode ini dari rekap" aria-label="Hapus seluruh periode ini dari rekap"><x-icon name="trash" /></button>
                                         </form>
                                     @endif
                                 </td>
