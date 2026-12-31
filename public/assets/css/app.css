@@ -585,6 +585,9 @@ table.table-mkt.dataTable[data-dt-scroll-x] td { white-space: nowrap; overflow-w
   .page-head-actions .btn { flex: 1; }
   /* Padding panel dipadatkan agar konten lebih lega di layar kecil. */
   .panel-head { padding: 14px 16px 0; }
+  /* Search "Cari Username" (Rekap Customer) rata kiri di mobile: matikan
+     margin-left:auto yang di desktop mendorongnya ke kanan. */
+  .panel-actions-customer-search { margin-left: 0; justify-content: flex-start; }
   .panel-body { padding: 14px 16px 16px; }
   .panel-pad { padding: 16px; }
   /* Filter bar Dashboard (filter-fill): 2 kolom + baris tombol selebar penuh. */
