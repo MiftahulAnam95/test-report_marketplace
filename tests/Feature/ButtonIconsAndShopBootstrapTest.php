@@ -340,6 +340,23 @@ class ButtonIconsAndShopBootstrapTest extends TestCase
         $this->assertStringContainsString('.table-scroll-mobile.wide .table-mkt:not([data-dt-scroll-x]) { min-width: 860px !important; }', $css);
         $this->assertStringContainsString('table-wrap table-scroll-mobile wide', (string) file_get_contents(resource_path('views/customers/index.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile wide', (string) file_get_contents(resource_path('views/imports/index.blade.php')));
+
+        // Tabel customer mobile: lebar minimum eksplisit per kolom (13 kolom
+        // Daftar Customer + 9 kolom Detail) agar kolom tidak terjepit tidak
+        // rata oleh lebar inline DataTables; Total Nominal rata kanan di
+        // mobile mengikuti isinya; tombol Aksi icon-only dengan label aksesibel.
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-customer { table-layout: auto !important; min-width: 1060px !important; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-customer th:nth-child(3), .table-mkt.table-customer td:nth-child(3) { min-width: 104px; white-space: normal; overflow-wrap: normal; word-break: normal; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-customer th:nth-child(11), .table-mkt.table-customer td:nth-child(11) { min-width: 124px; text-align: right; white-space: nowrap; }', $css);
+        $this->assertStringContainsString('.table-scroll-mobile .table-mkt.table-detail-customer { table-layout: auto !important; min-width: 820px !important; }', $css);
+        $this->assertStringContainsString('.table-mkt.table-detail-customer th:nth-child(2), .table-mkt.table-detail-customer td:nth-child(2) { min-width: 150px; white-space: nowrap; overflow-wrap: normal; word-break: normal; }', $css);
+        $custIndexBlade = (string) file_get_contents(resource_path('views/customers/index.blade.php'));
+        $this->assertStringContainsString('title="Detail customer"', $custIndexBlade);
+        $this->assertStringContainsString('aria-label="Detail customer ', $custIndexBlade);
+        $this->assertStringNotContainsString('<x-icon name="eye" /> Detail</a>', $custIndexBlade);
+        $custDetailBlade = (string) file_get_contents(resource_path('views/customers/detail.blade.php'));
+        $this->assertStringContainsString('title="Buka detail pesanan"', $custDetailBlade);
+        $this->assertStringNotContainsString('>Buka</a>', $custDetailBlade);
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/recap-file.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/reports/partials/file-history-table.blade.php')));
         $this->assertStringContainsString('table-wrap table-scroll-mobile', (string) file_get_contents(resource_path('views/transactions/index.blade.php')));
